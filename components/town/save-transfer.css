@@ -1,0 +1,79 @@
+.wb-transfer {
+  margin: 16px 0;
+  padding: 14px 0;
+  border-block: 1px solid #dacaab;
+}
+.wb-transfer h3,
+.wb-transfer h4 {
+  margin: 0 0 8px;
+  color: var(--wb-ink);
+}
+.wb-transfer h3 {
+  font-size: 16px;
+}
+.wb-transfer h4 {
+  font-size: 14px;
+}
+.wb-transfer-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.wb-transfer button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 7px 12px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  color: #304c38;
+  background: #fffbee;
+  border: 1px solid #b4ad93;
+  border-radius: 9px;
+  cursor: pointer;
+}
+.wb-transfer button:hover:not(:disabled) {
+  background: #f5ebcf;
+}
+.wb-transfer button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+.wb-transfer .wb-confirm-restore {
+  background: #3e6049;
+  color: white;
+  border-color: #304c38;
+}
+.wb-transfer .wb-confirm-restore:hover:not(:disabled) {
+  background: #304c38;
+}
+.wb-transfer .wb-previous {
+  border: 0;
+  background: transparent;
+  padding-inline: 0;
+}
+.wb-transfer-confirm {
+  padding: 12px;
+  background: #f6ebd4;
+  border-radius: 9px;
+}
+.wb-transfer-confirm p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 9px;
+  margin: 5px 0;
+  font-size: 13px;
+}
+.wb-transfer-confirm .wb-transfer-hint {
+  margin: 9px 0 12px;
+  color: #55614c;
+}
+.wb-transfer output:not(:empty) {
+  display: block;
+  margin-top: 8px;
+  color: #45573f;
+  font-size: 12px;
+}

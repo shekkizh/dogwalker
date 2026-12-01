@@ -44,3 +44,8 @@
 .combo-decay.at-risk{animation:patiencepulse 1s ease-in-out infinite}
 .lost-dim{position:absolute;inset:0;pointer-events:none;background:#1a1420;opacity:.28;backdrop-filter:saturate(.55);z-index:4;animation:lostfade 1.2s ease-out 1}
 @keyframes lostfade{0%{opacity:0}100%{opacity:.28}}
+
+.game-header .walk-home,.walk-reward{display:inline-flex;align-items:center;justify-content:center;color:#fff5dc;background:#344a3a;border:1px solid #fffcdf70;text-decoration:none;border-radius:22px;font:700 12px/1.2 system-ui,sans-serif;padding:10px 13px}
+.game-header .location-label{margin-right:auto}
+.walk-reward{margin:0 auto 10px}
+@media(max-width:640px){.game-header .walk-home{font-size:11px;padding:8px}.game-header .location-label{padding:8px;gap:4px}.game-header .location-divider,.game-header .location-divider+span{display:none}}

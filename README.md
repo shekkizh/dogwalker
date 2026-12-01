@@ -1,0 +1,39 @@
+# Willowbrook
+
+Willowbrook is a single-player browser game about growing a riverside town with Maya and her dog Mochi. The first resident needs wheat for the morning market. Harvest the starter field, deliver the order, and decide whether to reinvest in the farm, bake bread, or claim a neighboring district.
+
+## Playing
+
+- Select a building to collect its batch, start a recipe, or upgrade its output. Fields, orchards and dairies restart after collection. The bakery uses wheat and the creamery uses milk.
+- Deliver resident orders or sell surplus goods from Storage. New orders draw on the production chains available in your town.
+- Use Build to develop an open plot. Explore opens the district atlas. New districts add six sites and a local production specialty. Town works builds landmarks and permanently increases the local harvest payout.
+- Select **Walk with Maya & Mochi** in Explore for the original 3D walks. A completed walk earns town coins and XP.
+- Drag the map, use the zoom controls, or use the arrow keys while a map control has focus. Keys **1–4** open the town tools. **Escape** closes a panel.
+
+The town saves to this browser after each action. Settings can export the town as a JSON file or restore it on another browser. Restoring shows the incoming town for confirmation and keeps a recoverable copy of the previous town. Production uses real-world time, including time spent away. A completed batch waits for collection. Districts, building upgrades and civic projects can keep growing after the introductory unlocks.
+
+## Running locally
+
+Use Node.js 22.13 or later.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open the local address printed by the dev server. The town lives at `/` and the 3D city walks live at `/walk`. For a production build, run `npm run build` followed by `npm start`.
+
+## Checking a change
+
+```sh
+npm run typecheck
+npm run lint
+npm test
+npm run build
+npx playwright install chromium
+npm run test:e2e
+```
+
+The unit tests cover the economy, district growth and save recovery. Playwright plays the opening production and expansion loop, checks the narrow-screen controls, and travels into a city walk and back. Set `WILLOWBROOK_E2E_PRODUCTION=1` after building to exercise the production bundle locally. The CI workflow installs Chromium with its system dependencies on Linux.
+
+The town artwork ships as local WebP assets and the town synthesizes its sound cues in the browser. Source prompts and interface atlas specifications are in [the art notes](docs/art-direction.md).

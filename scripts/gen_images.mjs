@@ -1,8 +1,11 @@
 // Generate hand-painted game textures with gpt-image-1
 import { writeFileSync, mkdirSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
-const OUT = new URL('../public/textures/', import.meta.url).pathname;
+const OUT = fileURLToPath(new URL('../public/textures/', import.meta.url));
 mkdirSync(OUT, { recursive: true });
+execFileSync('cwebp', ['-version'], {stdio: 'ignore'});
 
 const SIZE = '1024x1024';
 const STYLE = 'Hand-painted stylized mobile-game texture, soft painterly shading, warm and charming, subtle ambient occlusion in crevices, clean edges, evenly lit with no directional shadows, NO text, NO watermark, NO border.';
@@ -37,6 +40,8 @@ async function gen(name, prompt, size = SIZE) {
   const b64 = data.data?.[0]?.b64_json;
   if (!b64) { console.error(`FAIL ${name}: no b64`); return false; }
   writeFileSync(`${OUT}${name}.png`, Buffer.from(b64, 'base64'));
+  // Retain the authored source and generate the texture loaded by the game.
+  execFileSync('cwebp', ['-quiet', '-resize', '512', '512', '-q', '82', `${OUT}${name}.png`, '-o', `${OUT}${name}.webp`]);
   console.log(`OK ${name}`);
   return true;
 }
