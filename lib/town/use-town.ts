@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   applyAction,
+  BUILDINGS,
   createTown,
+  getLevel,
   type ActionResult,
   type Town,
   type TownAction,
@@ -11,10 +13,13 @@ import {
 
 import {
   readSave,
+  replaceTownSave,
   writeSave,
   withSaveLock,
   SAVE_KEY,
   STORAGE_WARNING,
+  CONFLICT_WARNING,
+  saveDiverged,
 } from './storage';
 
 const CHANGED = 'willowbrook-town-saved';
@@ -34,6 +39,7 @@ export function useTown() {
   const [saveWarning, setSaveWarning] = useState('');
   const current = useRef(town);
   const unsaved = useRef(false);
+  const lastDurable = useRef<Town | null>(null);
   const initialized = useRef(false);
 
   const updateTown = useCallback((next: Town) => {
@@ -45,14 +51,28 @@ export function useTown() {
     let mounted = true;
     const storage = storageArea();
     function reload() {
-      if (unsaved.current) return;
       const saved = readSave(storage);
+      if (unsaved.current) {
+        if (
+          saved.warning !== STORAGE_WARNING &&
+          saveDiverged(lastDurable.current, saved.town)
+        )
+          setSaveWarning(CONFLICT_WARNING);
+        return;
+      }
+      lastDurable.current = saved.town;
       if (saved.town) updateTown(saved.town);
       if (saved.warning) setSaveWarning(saved.warning);
     }
     function onLocalSave(event: Event) {
       const next = (event as CustomEvent<Town>).detail;
-      if (!unsaved.current && next !== current.current) updateTown(next);
+      if (unsaved.current) {
+        if (saveDiverged(lastDurable.current, next))
+          setSaveWarning(CONFLICT_WARNING);
+        return;
+      }
+      lastDurable.current = next;
+      if (next !== current.current) updateTown(next);
     }
     function onStorage(event: StorageEvent) {
       if (event.key === SAVE_KEY || event.key === null) reload();
@@ -66,10 +86,13 @@ export function useTown() {
       const saved = readSave(storage);
       const next = saved.town ?? createTown(timestamp);
       let warning = saved.warning;
-      if (!saved.town && !writeSave(storage, null, next)) {
+      if (
+        !saved.town &&
+        (saved.warning === STORAGE_WARNING || !writeSave(storage, null, next))
+      ) {
         warning = STORAGE_WARNING;
         unsaved.current = true;
-      }
+      } else lastDurable.current = next;
       updateTown(next);
       setNow(timestamp);
       setSaveWarning(warning);
@@ -104,6 +127,24 @@ export function useTown() {
       const storage = storageArea();
       const transact = () => {
         const saved = readSave(storage);
+        if (
+          unsaved.current &&
+          saved.warning !== STORAGE_WARNING &&
+          saveDiverged(lastDurable.current, saved.town)
+        ) {
+          setSaveWarning(CONFLICT_WARNING);
+          return { ok: false, message: CONFLICT_WARNING };
+        }
+        if (!unsaved.current && saved.town) lastDurable.current = saved.town;
+        if (saved.town && saved.town.generation !== seen.generation) {
+          unsaved.current = false;
+          updateTown(saved.town);
+          return {
+            ok: false,
+            message:
+              'The town was restored in another tab. Try the action again.',
+          };
+        }
         const previous = unsaved.current
           ? current.current
           : (saved.town ?? current.current);
@@ -133,20 +174,89 @@ export function useTown() {
         setNow(timestamp);
         updateTown(result.town);
         if (result.town !== previous) {
-          const stored = writeSave(storage, previous, result.town);
+          const stored =
+            saved.warning !== STORAGE_WARNING &&
+            writeSave(storage, previous, result.town);
           unsaved.current = !stored;
+          if (stored) lastDurable.current = result.town;
           setSaveWarning(stored ? '' : STORAGE_WARNING);
           if (stored)
             window.dispatchEvent(
               new CustomEvent(CHANGED, { detail: result.town }),
             );
         }
-        return { ok: result.ok, message: result.message };
+        let message = result.message;
+        const before = getLevel(previous.xp);
+        const after = getLevel(result.town.xp);
+        if (result.ok && after > before) {
+          const unlocks = Object.values(BUILDINGS).filter(
+            (b) => b.level > before && b.level <= after,
+          );
+          message += ` Level ${after}!`;
+          if (unlocks.length)
+            message += ` ${unlocks.map((b) => b.name).join(' and ')} unlocked.`;
+        }
+        return { ok: result.ok, message };
       };
       return withSaveLock(transact);
     },
     [updateTown],
   );
 
-  return { town, now, ready, perform, saveWarning };
+  const restore = useCallback(
+    (incoming: Town, expectedRevision: number): Promise<ActionResult> => {
+      return withSaveLock(() => {
+        const storage = storageArea();
+        const saved = readSave(storage);
+        if (
+          unsaved.current &&
+          saved.warning !== STORAGE_WARNING &&
+          saveDiverged(lastDurable.current, saved.town)
+        ) {
+          setSaveWarning(CONFLICT_WARNING);
+          return { ok: false, message: CONFLICT_WARNING };
+        }
+        const previous = unsaved.current
+          ? current.current
+          : (saved.town ?? current.current);
+        if (saved.warning === STORAGE_WARNING)
+          return {
+            ok: false,
+            message:
+              'Browser storage is unavailable. Your current town is still open.',
+          };
+        if (
+          previous.revision !== expectedRevision ||
+          (saved.town && saved.town.generation !== current.current.generation)
+        ) {
+          if (saved.town) updateTown(saved.town);
+          return {
+            ok: false,
+            message:
+              'Your town changed. Review the new totals and confirm again.',
+          };
+        }
+        const next = replaceTownSave(storage, previous, incoming);
+        if (!next)
+          return {
+            ok: false,
+            message:
+              'There is not enough writable storage for both towns. Your current town is still open.',
+          };
+        unsaved.current = false;
+        lastDurable.current = next;
+        updateTown(next);
+        setNow(Date.now());
+        setSaveWarning('');
+        window.dispatchEvent(new CustomEvent(CHANGED, { detail: next }));
+        return {
+          ok: true,
+          message: 'Town restored. Your previous town is available below.',
+        };
+      });
+    },
+    [updateTown],
+  );
+
+  return { town, now, ready, perform, restore, saveWarning };
 }

@@ -10,7 +10,7 @@ Willowbrook is a single-player browser game about growing a riverside town with 
 - Select **Walk with Maya & Mochi** in Explore for the original 3D walks. A completed walk earns town coins and XP.
 - Drag the map, use the zoom controls, or use the arrow keys while a map control has focus. Keys **1–4** open the town tools. **Escape** closes a panel.
 
-The town saves to this browser after each action. Production uses real-world time, including time spent away. A completed batch waits for collection. Districts, building upgrades and civic projects can keep growing after the introductory unlocks.
+The town saves to this browser after each action. Settings can export the town as a JSON file or restore it on another browser. Restoring shows the incoming town for confirmation and keeps a recoverable copy of the previous town. Production uses real-world time, including time spent away. A completed batch waits for collection. Districts, building upgrades and civic projects can keep growing after the introductory unlocks.
 
 ## Running locally
 
@@ -34,6 +34,6 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-The unit tests cover the economy, district growth and save recovery. Playwright plays the opening production and expansion loop and checks the narrow-screen controls. The CI workflow installs Chromium with its system dependencies on Linux.
+The unit tests cover the economy, district growth and save recovery. Playwright plays the opening production and expansion loop, checks the narrow-screen controls, and travels into a city walk and back. Set `WILLOWBROOK_E2E_PRODUCTION=1` after building to exercise the production bundle locally. The CI workflow installs Chromium with its system dependencies on Linux.
 
 The town artwork ships as local WebP assets and the town synthesizes its sound cues in the browser. Source prompts and interface atlas specifications are in [the art notes](docs/art-direction.md).

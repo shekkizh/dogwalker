@@ -2,8 +2,17 @@ import { decodeTown, type Town } from './simulation';
 
 export const SAVE_KEY = 'willowbrook-town-v1';
 const BACKUP_KEY = SAVE_KEY + '-previous';
+export const RESTORE_BACKUP_KEY = SAVE_KEY + '-before-restore';
 export const STORAGE_WARNING =
-  'Town storage is unavailable. Progress is held in this tab.';
+  'Storage is unavailable. Export your town in Settings before leaving this page.';
+export const CONFLICT_WARNING =
+  'Another tab saved a different town. Export this page in Settings, then reload to open the saved town. You can import your exported file after reloading.';
+
+export function saveDiverged(base: Town | null, saved: Town | null) {
+  return (
+    base?.revision !== saved?.revision || base?.generation !== saved?.generation
+  );
+}
 
 export function readSave(storage: Storage | null) {
   if (!storage) return { town: null, warning: STORAGE_WARNING };
@@ -11,7 +20,14 @@ export function readSave(storage: Storage | null) {
     const raw = storage.getItem(SAVE_KEY);
     const town = decodeTown(raw);
     if (town) return { town, warning: '' };
-    const backup = decodeTown(storage.getItem(BACKUP_KEY));
+    const rolling = decodeTown(storage.getItem(BACKUP_KEY));
+    const restored = decodeTown(storage.getItem(RESTORE_BACKUP_KEY));
+    const backup =
+      rolling && restored
+        ? rolling.revision >= restored.revision
+          ? rolling
+          : restored
+        : (rolling ?? restored);
     if (backup)
       return { town: backup, warning: 'Restored your previous town save.' };
     return {
@@ -22,6 +38,37 @@ export function readSave(storage: Storage | null) {
     };
   } catch {
     return { town: null, warning: STORAGE_WARNING };
+  }
+}
+
+export function replaceTownSave(
+  storage: Storage | null,
+  previous: Town,
+  incoming: Town,
+): Town | null {
+  if (!storage) return null;
+  const next: Town = {
+    ...incoming,
+    revision: previous.revision + 1,
+    generation: previous.generation + 1,
+    pendingWalks: [],
+  };
+  try {
+    const oldBackup = storage.getItem(RESTORE_BACKUP_KEY);
+    const encoded = JSON.stringify(next);
+    storage.setItem(RESTORE_BACKUP_KEY, JSON.stringify(previous));
+    try {
+      storage.setItem(SAVE_KEY, encoded);
+    } catch {
+      // The primary write is atomic. Put the backup key back, too, when
+      // both snapshots won't fit together.
+      if (oldBackup === null) storage.removeItem(RESTORE_BACKUP_KEY);
+      else storage.setItem(RESTORE_BACKUP_KEY, oldBackup);
+      return null;
+    }
+    return next;
+  } catch {
+    return null;
   }
 }
 

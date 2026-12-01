@@ -15,7 +15,14 @@ const { outputFiles } = await build({
   platform: 'browser',
   write: false,
 });
-const { readSave, writeSave, withSaveLock, SAVE_KEY } = await import(
+const {
+  readSave,
+  writeSave,
+  replaceTownSave,
+  withSaveLock,
+  SAVE_KEY,
+  RESTORE_BACKUP_KEY,
+} = await import(
   'data:text/javascript;base64,' +
     Buffer.from(outputFiles[0].contents).toString('base64')
 );
@@ -96,4 +103,35 @@ test('concurrent windows cannot fill the same order twice, and transaction failu
     }),
   );
   assert.equal(calls, 1);
+});
+
+test('portable restores retain the displaced town after play and failed imports preserve all saved copies', () => {
+  const storage = new QuotaStorage();
+  const original = createTown(1);
+  writeSave(storage, null, original);
+  const incoming = applyAction(original, { type: 'collect', plot: 0 }, 1).town;
+  incoming.pendingWalks.push('from-another-device');
+  const restored = replaceTownSave(storage, original, incoming);
+  assert.equal(restored.inventory.wheat, 5);
+  assert.equal(restored.generation, original.generation + 1);
+  assert.deepEqual(restored.pendingWalks, []);
+  assert.deepEqual(JSON.parse(storage.getItem(RESTORE_BACKUP_KEY)), original);
+  const next = applyAction(restored, { type: 'deliver', slot: 0 }, 1).town;
+  assert.equal(writeSave(storage, restored, next), true);
+  assert.deepEqual(JSON.parse(storage.getItem(RESTORE_BACKUP_KEY)), original);
+
+  const preFailure = new Map(storage.values);
+  storage.quota =
+    [...preFailure.values()].reduce((n, v) => n + v.length, 0) + 10;
+  const large = {
+    ...original,
+    districts: Array.from({ length: 40 }, (_, id) => ({
+      ...original.districts[0],
+      id,
+    })),
+  };
+  assert.equal(replaceTownSave(storage, next, large), null);
+  assert.deepEqual(storage.values, preFailure);
+  assert.deepEqual(readSave(storage).town, next);
+  assert.equal(replaceTownSave(null, next, incoming), null);
 });

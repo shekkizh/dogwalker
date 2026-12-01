@@ -192,12 +192,6 @@
   animation: none !important;
   transition: none !important;
 }
-@media (prefers-reduced-motion: reduce) {
-  .wb-map * {
-    animation: none !important;
-    transition: none !important;
-  }
-}
 @media (max-width: 650px) {
   .wb-map::after {
     box-shadow: none;
@@ -462,12 +456,6 @@
 .wb-map[data-still] .wb-atmosphere,
 .wb-map[data-still] .wb-oven-smoke {
   display: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  .wb-atmosphere,
-  .wb-oven-smoke {
-    display: none;
-  }
 }
 
 .wb-map-plane[data-landscape='riverbend'] {

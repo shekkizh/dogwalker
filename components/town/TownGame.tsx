@@ -11,7 +11,7 @@ import {
   type ReactNode,
 } from 'react';
 import Image from 'next/image';
-import Link from 'next/link';
+import { GameRouteLink } from '@/components/game-route-link';
 import {
   ArrowDownToLine,
   ArrowRight,
@@ -60,6 +60,7 @@ import {
 } from '@/lib/town/simulation';
 import { useTown } from '@/lib/town/use-town';
 import TownMap from './TownMap';
+import { SaveTransfer } from './SaveTransfer';
 import { CivicProject } from './CivicProject';
 import './town.css';
 
@@ -259,7 +260,7 @@ function plotStatus(plot: Plot, now: number) {
 }
 
 function TownGame() {
-  const { town, ready, now, perform, saveWarning } = useTown();
+  const { town, ready, now, perform, restore, saveWarning } = useTown();
   const [section, setSection] = useState<Section | null>(null);
   const [selected, setSelected] = useState(0);
   const [orderSlot, setOrderSlot] = useState(0);
@@ -1088,14 +1089,14 @@ function TownGame() {
               </span>
               <ChevronRight size={16} />
             </button>
-            <Link prefetch={false} className="wb-walk" href="/walk">
+            <GameRouteLink className="wb-walk" href="/walk">
               <Art name="maya" />
               <span>
                 <b>Walk with Maya &amp; Mochi</b>
                 <small>Finish a city walk for 35 coins and 14 XP.</small>
               </span>
               <ArrowRight size={17} />
-            </Link>
+            </GameRouteLink>
           </Sheet>
         )}
 
@@ -1159,6 +1160,7 @@ function TownGame() {
                 <i />
               </button>
             </div>
+            <SaveTransfer town={town} restore={restore} />
             <div className="wb-guide">
               <h3>Playing Willowbrook</h3>
               <p>
@@ -1177,11 +1179,11 @@ function TownGame() {
                 1–4 open the town tools.
               </p>
             </div>
-            <Link prefetch={false} className="wb-subtle-link" href="/walk">
+            <GameRouteLink className="wb-subtle-link" href="/walk">
               <PawPrint size={15} />
               City walks with Maya &amp; Mochi
               <ArrowRight size={14} />
-            </Link>
+            </GameRouteLink>
           </Sheet>
         )}
 

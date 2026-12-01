@@ -38,8 +38,10 @@ test('a resident delivery funds a new district and its buildings survive reload'
   await expect(
     page.getByRole('region', { name: 'Clover Meadow interactive map' }),
   ).toBeVisible();
-  await expect(page.getByText('Level 2', {exact:true})).toBeVisible();
-  await expect(page.getByRole('status').filter({hasText:/Dairy farm/i})).toBeVisible();
+  await expect(page.getByText('Level 2', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('status').filter({ hasText: /Dairy farm/i }),
+  ).toBeVisible();
 
   await tools(page).getByRole('button', { name: 'Build' }).click();
   await dialog(page)
@@ -77,6 +79,7 @@ test('a compact screen keeps the toolbar, settings and harvest reachable', async
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 600 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
   await expect(
     page.getByRole('heading', { name: 'Willowbrook' }),
@@ -89,6 +92,17 @@ test('a compact screen keeps the toolbar, settings and harvest reachable', async
   const sounds = dialog(page).getByRole('switch', { name: 'Game sounds' });
   await sounds.click();
   await expect(sounds).not.toBeChecked();
+  const motion = dialog(page).getByRole('switch', { name: 'World animations' });
+  await expect(motion).not.toBeChecked();
+  await expect(page.locator('.wb-promenade')).toHaveCSS(
+    'animation-name',
+    'none',
+  );
+  await motion.click();
+  await expect(page.locator('.wb-promenade')).toHaveCSS(
+    'animation-name',
+    'wb-promenade',
+  );
   await dialog(page).getByRole('button', { name: 'Close panel' }).click();
 
   await page.getByRole('button', { name: 'Resident order' }).click();
@@ -102,4 +116,26 @@ test('a compact screen keeps the toolbar, settings and harvest reachable', async
   await expect(
     tools(page).getByRole('button', { name: 'Storage' }),
   ).toBeFocused();
+});
+
+test('a player can leave the town for a 3D walk and return with town progress', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Visit wheat field' }).click();
+  await dialog(page).getByRole('button', { name: 'Collect 3 wheat' }).click();
+  await tools(page).getByRole('button', { name: 'Explore' }).click();
+  await dialog(page)
+    .getByRole('link', { name: /Walk with Maya/ })
+    .click();
+  await expect(page).toHaveURL(/\/walk$/);
+  await page.getByRole('link', { name: /← Willowbrook/ }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await tools(page).getByRole('button', { name: 'Storage' }).click();
+  await expect(
+    dialog(page).getByRole('button', { name: /Wheat, 5 in stock/ }),
+  ).toBeVisible();
+  expect(errors).toEqual([]);
 });
