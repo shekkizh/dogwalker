@@ -37,3 +37,7 @@ next-env.d.ts
 /.wrangler/
 /outputs/
 /work/
+
+# Local browser verification
+/test-results/
+/playwright-report/
