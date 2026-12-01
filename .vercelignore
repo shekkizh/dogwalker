@@ -1,0 +1,11 @@
+.next/
+.vinext/
+.wrangler/
+dist/
+out/
+outputs/
+work/
+test-results/
+playwright-report/
+*.tsbuildinfo
+.env*

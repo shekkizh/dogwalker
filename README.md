@@ -28,6 +28,8 @@ npm run dev
 
 Open the local address printed by the dev server. The town lives at `/` and the 3D city walks live at `/walk`. For a production build, run `npm run build` followed by `npm start`.
 
+Vercel builds both routes as static pages using the checked-in `vercel.json`. To reproduce that export locally, run `WILLOWBROOK_STATIC=1 npm run build`. The pages and game assets are in `dist/client`.
+
 ## Checking a change
 
 ```sh
