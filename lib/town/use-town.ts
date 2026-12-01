@@ -196,7 +196,17 @@ export function useTown() {
           if (unlocks.length)
             message += ` ${unlocks.map((b) => b.name).join(' and ')} unlocked.`;
         }
-        return { ok: result.ok, message };
+        if (
+          result.ok &&
+          ('plot' in intended || intended.type === 'fundProject')
+        ) {
+          const id = intended.district ?? previous.activeDistrict;
+          const prior = previous.districts[id].gathering;
+          const next = result.town.districts[id].gathering;
+          if (next.offered?.length && next.progress > prior.progress)
+            message += ' Your district gathering is ready.';
+        }
+        return { ok: result.ok, message, harvest: result.harvest };
       };
       return withSaveLock(transact);
     },

@@ -14,23 +14,28 @@ import { Check, Clock3, Hammer, Landmark, Plus, Wheat } from 'lucide-react';
 import {
   BUILDINGS,
   districtName,
+  getGathering,
+  GATHERINGS,
   productionDuration,
+  type Good,
   type Plot,
   type Town,
 } from '@/lib/town/simulation';
+import { terrainArt } from '@/lib/town/landscape';
+import { DistrictLife } from './DistrictLife';
+import { GatheringArt } from './GatheringView';
 import { civicArt } from './CivicProject';
 import './map.css';
 
 type Point = { x: number; y: number };
 type Layout = {
-  art: string;
   aspect: number;
   sites: readonly (readonly [number, number])[];
-  walk: Point;
+  civic: readonly [number, number];
+  gathering: readonly [number, number];
 };
 const landscapes: Layout[] = [
   {
-    art: 'riverbend',
     aspect: 1.5,
     sites: [
       [44, 50],
@@ -40,10 +45,10 @@ const landscapes: Layout[] = [
       [49, 72],
       [77, 70],
     ],
-    walk: { x: 39, y: 57 },
+    civic: [42, 34],
+    gathering: [55.8, 67.4],
   },
   {
-    art: 'windmill-valley',
     aspect: 1672 / 941,
     sites: [
       [36, 45],
@@ -53,10 +58,10 @@ const landscapes: Layout[] = [
       [44, 85],
       [78, 74],
     ],
-    walk: { x: 49, y: 58 },
+    civic: [35, 27],
+    gathering: [59, 72],
   },
   {
-    art: 'coastal-harbor',
     aspect: 1752 / 897,
     sites: [
       [49, 55],
@@ -66,7 +71,21 @@ const landscapes: Layout[] = [
       [50, 86],
       [79, 86],
     ],
-    walk: { x: 39, y: 61 },
+    civic: [40, 35],
+    gathering: [61, 71],
+  },
+  {
+    aspect: 1672 / 941,
+    sites: [
+      [46, 51],
+      [19, 51],
+      [75, 50],
+      [19, 81],
+      [46, 80],
+      [79, 81],
+    ],
+    civic: [63, 35],
+    gathering: [59, 65],
   },
 ];
 
@@ -80,6 +99,15 @@ interface Props {
   resetViewKey: number;
   reducedMotion: boolean;
   onSelectCivic: () => void;
+  onSelectGathering: () => void;
+  harvestReward?: {
+    id: number;
+    district: number;
+    plot: number;
+    good: Good;
+    amount: number;
+    cargo?: number;
+  } | null;
 }
 
 function spriteFor(plot: Plot | null, now: number, district: number) {
@@ -103,12 +131,26 @@ export default function TownMap(props: Props) {
   const [failedDistrict, setFailedDistrict] = useState<number | null>(null);
   const [attempt, setAttempt] = useState(0);
   const target = props.districtIndex;
-  const traveling = displayed !== target;
+  const sceneIndex = props.town.districts[displayed] ? displayed : target;
+  const traveling = sceneIndex !== target;
+  const targetArt = terrainArt(props.town.districts[target]?.terrain ?? 0);
+  const failed = failedDistrict === target;
+  const [retry, setRetry] = useState({ district: -1, attempt: 0 });
+  const terrainUrl = (artName: string, id: number) =>
+    '/town/' +
+    artName +
+    '.webp' +
+    (id === retry.district ? '?retry=' + retry.attempt : '');
+  const targetUrl = terrainUrl(targetArt, target);
+  const sceneUrl = terrainUrl(
+    terrainArt(props.town.districts[sceneIndex].terrain),
+    sceneIndex,
+  );
   useEffect(() => {
     if (!traveling) return;
     let current = true;
     const next = new window.Image();
-    next.src = '/town/' + landscapes[target % landscapes.length].art + '.webp';
+    next.src = targetUrl;
     // Decode before switching the terrain, buildings, and hit targets as one scene.
     void next
       .decode()
@@ -124,7 +166,7 @@ export default function TownMap(props: Props) {
     return () => {
       current = false;
     };
-  }, [target, traveling, attempt]);
+  }, [target, targetUrl, traveling, attempt]);
 
   return (
     <>
@@ -135,23 +177,30 @@ export default function TownMap(props: Props) {
       >
         <DistrictScene
           {...props}
-          districtIndex={displayed}
+          districtIndex={sceneIndex}
+          terrainUrl={sceneUrl}
+          onTerrainError={() => setFailedDistrict(sceneIndex)}
           focusedPlot={traveling ? null : props.focusedPlot}
         />
       </div>
-      {traveling && (
+      {(traveling || failed) && (
         <div className="wb-travel">
           <output>
-            {failedDistrict === target
+            {failed
               ? 'The district map could not load.'
               : 'Opening ' + districtName(target) + '…'}
           </output>
-          {failedDistrict === target && (
+          {failed && (
             <button
               type="button"
               onClick={() => {
                 setFailedDistrict(null);
-                setAttempt((n) => n + 1);
+                if (traveling) setAttempt((n) => n + 1);
+                else
+                  setRetry((previous) => ({
+                    district: target,
+                    attempt: previous.attempt + 1,
+                  }));
               }}
             >
               Retry
@@ -173,7 +222,11 @@ function DistrictScene({
   resetViewKey,
   reducedMotion,
   onSelectCivic,
-}: Props) {
+  onSelectGathering,
+  harvestReward,
+  terrainUrl,
+  onTerrainError,
+}: Props & { terrainUrl: string; onTerrainError: () => void }) {
   const host = useRef<HTMLElement>(null);
   const plane = useRef<HTMLDivElement>(null);
   const center = useRef<Point>({ x: 0, y: 0 });
@@ -185,9 +238,11 @@ function DistrictScene({
   } | null>(null);
   const suppressClick = useRef(false);
   const [view, setView] = useState({ w: 0, h: 0 });
-  const layout = landscapes[districtIndex % landscapes.length];
-  const mirrored = Math.floor(districtIndex / landscapes.length) % 2 === 1;
   const district = town.districts[districtIndex];
+  const terrain = district.terrain;
+  const art = terrainArt(terrain);
+  const layout = landscapes[terrain];
+  const mirrored = Math.floor(districtIndex / 3) % 2 === 1;
   const width = Math.max(view.w, view.h * layout.aspect) * Math.max(1, zoom);
   const height = width / layout.aspect;
   const maxX = Math.max(0, (width - view.w) / 2);
@@ -288,12 +343,20 @@ function DistrictScene({
       event.currentTarget.releasePointerCapture(event.pointerId);
   }
 
-  const civicSites = [
-    [42, 34],
-    [35, 27],
-    [40, 35],
-  ];
-  const [civicX, civicY] = civicSites[districtIndex % landscapes.length];
+  const [civicX, civicY] = layout.civic;
+  const [gatheringX, gatheringY] = layout.gathering;
+  const gathering = getGathering(town, districtIndex);
+  const bakery = district.plots.findIndex(
+    (plot) =>
+      plot?.kind === 'bakery' && plot.readyAt != null && plot.readyAt > now,
+  );
+  const bakerySite = bakery >= 0 ? site(bakery) : null;
+  const bakeryDoor = bakerySite
+    ? ([
+        (mirrored ? 100 - bakerySite.x : bakerySite.x) + 2,
+        bakerySite.y + 1,
+      ] as const)
+    : undefined;
   const civicStage = district?.civicStage ?? 0;
   const districtLabel = districtName(districtIndex);
   function panWithKeys(event: KeyboardEvent<HTMLButtonElement>) {
@@ -335,7 +398,7 @@ function DistrictScene({
       <div
         ref={plane}
         className="wb-map-plane"
-        data-landscape={layout.art}
+        data-landscape={art}
         style={width ? { width, height } : {}}
       >
         <NextImage
@@ -343,9 +406,10 @@ function DistrictScene({
           width={1536}
           height={1024}
           loading="eager"
-          key={layout.art}
+          key={terrainUrl}
+          onError={onTerrainError}
           className="wb-map-terrain"
-          src={'/town/' + layout.art + '.webp'}
+          src={terrainUrl}
           alt=""
           draggable={false}
           fetchPriority="high"
@@ -357,57 +421,20 @@ function DistrictScene({
                 : undefined,
           }}
         />
-        <div
-          className="wb-atmosphere"
-          aria-hidden="true"
-          style={{ transform: mirrored ? 'scaleX(-1)' : undefined }}
-        >
-          {(districtIndex % 3 === 0
-            ? [
-                [13, 23],
-                [28, 19],
-                [76, 27],
-                [84, 28],
-              ]
-            : districtIndex % 3 === 1
-              ? [
-                  [11, 53],
-                  [12, 62],
-                  [15, 76],
-                  [18, 85],
-                ]
-              : [
-                  [38, 17],
-                  [60, 20],
-                  [73, 13],
-                  [92, 23],
-                ]
-          ).map(([x, y], i) => (
-            <span
-              key={i}
-              className="wb-water-ring"
-              style={{
-                left: x + '%',
-                top: y + '%',
-                animationDelay: -i * 1.9 + 's',
-              }}
-            />
-          ))}
-          <span className="wb-swallow">
-            <NextImage
-              unoptimized
-              width={70}
-              height={55}
-              src="/town/swallow.webp"
-              alt=""
-              draggable={false}
-            />
-          </span>
-        </div>
+        <DistrictLife
+          terrain={terrain}
+          still={reducedMotion}
+          mirrored={mirrored}
+          bakeryDoor={bakeryDoor}
+        />
         {district?.plots.map((plot, index) => {
           const p = site(index);
           const ready = plot?.readyAt != null && now >= plot.readyAt;
           const idle = plot?.readyAt === null;
+          const trained =
+            plot && district.trainedGood === BUILDINGS[plot.kind].good
+              ? district.trainingRank
+              : 0;
           const name = plot ? BUILDINGS[plot.kind].name : 'Open plot';
           const label = plot
             ? ready
@@ -431,7 +458,14 @@ function DistrictScene({
                   zIndex: Math.round(p.y),
                 } as CSSProperties
               }
-              aria-label={name + ', plot ' + (index + 1) + ', ' + label}
+              aria-label={
+                name +
+                ', plot ' +
+                (index + 1) +
+                ', ' +
+                label +
+                (trained ? ', charter training rank ' + trained : '')
+              }
               onFocus={(event) => {
                 if (event.currentTarget.matches(':focus-visible'))
                   centerSite(index);
@@ -451,6 +485,18 @@ function DistrictScene({
                 alt=""
                 draggable={false}
               />
+              {!!trained && (
+                <span className="wb-training-ribbon" aria-hidden="true">
+                  <NextImage
+                    unoptimized
+                    width={17}
+                    height={17}
+                    src="/town/ui/star.webp"
+                    alt=""
+                  />
+                  {trained}
+                </span>
+              )}
               {plot?.kind === 'bakery' && !ready && !idle && (
                 <span className="wb-oven-smoke" aria-hidden="true">
                   <i />
@@ -458,6 +504,26 @@ function DistrictScene({
                   <i />
                 </span>
               )}
+              {harvestReward?.district === districtIndex &&
+                harvestReward.plot === index && (
+                  <span
+                    key={harvestReward.id}
+                    className="wb-plot-reward"
+                    aria-hidden="true"
+                  >
+                    <NextImage
+                      unoptimized
+                      src={'/town/ui/' + harvestReward.good + '.webp'}
+                      alt=""
+                      width={23}
+                      height={23}
+                    />
+                    +{harvestReward.amount}
+                    {!!harvestReward.cargo && (
+                      <small>{harvestReward.cargo} for charter</small>
+                    )}
+                  </span>
+                )}
               <span
                 className={
                   'wb-site-pin' +
@@ -518,23 +584,56 @@ function DistrictScene({
             Town works
           </span>
         </button>
-        <div
-          className="wb-promenade"
-          style={{
-            left: (mirrored ? 100 - layout.walk.x : layout.walk.x) + '%',
-            top: layout.walk.y + '%',
-          }}
-          aria-hidden="true"
-        >
-          <NextImage
-            unoptimized
-            width={460}
-            height={460}
-            src="/town/maya-mochi.webp"
-            alt=""
-            draggable={false}
-          />
-        </div>
+        {(gathering.ready || gathering.active) && (
+          <button
+            {...mapControls}
+            type="button"
+            className="wb-gathering-site"
+            data-theme={gathering.active ?? 'ready'}
+            aria-label={
+              gathering.active
+                ? GATHERINGS[gathering.active].name + ' in ' + districtLabel
+                : 'Choose a gathering in ' + districtLabel
+            }
+            style={{
+              left: (mirrored ? 100 - gatheringX : gatheringX) + '%',
+              top: gatheringY + '%',
+              zIndex: Math.round(gatheringY),
+            }}
+            onFocus={(event) => {
+              if (event.currentTarget.matches(':focus-visible'))
+                pan(
+                  width *
+                    (0.5 - (mirrored ? 100 - gatheringX : gatheringX) / 100),
+                  height * (0.56 - gatheringY / 100),
+                );
+            }}
+            onClick={(event) => {
+              if (!suppressClick.current || event.detail === 0)
+                onSelectGathering();
+            }}
+          >
+            {gathering.active ? (
+              <GatheringArt kind={gathering.active} />
+            ) : (
+              <span className="wb-invite-stake" aria-hidden="true">
+                <NextImage
+                  unoptimized
+                  width={42}
+                  height={40}
+                  src="/town/ui/orders.webp"
+                  alt=""
+                  draggable={false}
+                />
+              </span>
+            )}
+            <span className="wb-site-caption" aria-hidden="true">
+              {gathering.active
+                ? GATHERINGS[gathering.active].name
+                : 'Choose a gathering'}
+            </span>
+          </button>
+        )}
       </div>
     </section>
   );

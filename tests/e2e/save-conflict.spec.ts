@@ -10,7 +10,7 @@ test('a recovering tab preserves both its exportable town and a newer durable sa
     name: 'Pinned resident order',
   });
   await expect(
-    pinned.getByRole('button', { name: 'Visit wheat field' }),
+    pinned.getByRole('button', { name: 'Harvest 3 wheat' }),
   ).toBeEnabled();
   const second = await context.newPage();
   await second.goto('/');
@@ -35,11 +35,7 @@ test('a recovering tab preserves both its exportable town and a newer durable sa
       setItem.call(this, key, value);
     };
   });
-  await pinned.getByRole('button', { name: 'Visit wheat field' }).click();
-  await page
-    .getByRole('dialog')
-    .getByRole('button', { name: 'Collect 3 wheat' })
-    .click();
+  await pinned.getByRole('button', { name: 'Harvest 3 wheat' }).click();
   await expect(page.locator('.wb-storage-alert')).toContainText(
     'Storage is unavailable',
   );

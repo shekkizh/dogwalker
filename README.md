@@ -7,8 +7,10 @@ Willowbrook is a single-player browser game about growing a riverside town with 
 - Select a building to collect its batch, start a recipe, or upgrade its output. Fields, orchards and dairies restart after collection. The bakery uses wheat and the creamery uses milk.
 - Deliver resident orders or sell surplus goods from Storage. New orders draw on the production chains available in your town.
 - Use Build to develop an open plot. Explore opens the district atlas. New districts add six sites and a local production specialty. Town works builds landmarks and permanently increases the local harvest payout.
+- Prepare a gathering by collecting or starting production locally. Host a picnic, makers’ fair or lantern walk to change the next four local collections. Each gathering earns its own illustrated scene on the map.
+- After claiming a second district, open Regional trade charters in Orders. Pick a route, load both stops from local production, and dispatch the cargo to train the destination. A new trade can deepen its current specialty or train another industry.
 - Select **Walk with Maya & Mochi** in Explore for the original 3D walks. A completed walk earns town coins and XP.
-- Drag the map, use the zoom controls, or use the arrow keys while a map control has focus. Keys **1–4** open the town tools. **Escape** closes a panel.
+- Drag the map, use the zoom controls, or use the arrow keys while a map control has focus. Keys **1–5** open the town tools. **Escape** closes a panel.
 
 The town saves to this browser after each action. Settings can export the town as a JSON file or restore it on another browser. Restoring shows the incoming town for confirmation and keeps a recoverable copy of the previous town. Production uses real-world time, including time spent away. A completed batch waits for collection. Districts, building upgrades and civic projects can keep growing after the introductory unlocks.
 

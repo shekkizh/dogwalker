@@ -30,6 +30,7 @@ import {
   MapPin,
   Minus,
   PawPrint,
+  Route,
   Plus,
   Settings,
   Sprout,
@@ -40,6 +41,10 @@ import {
 import {
   BUILDINGS,
   GOODS,
+  getGathering,
+  getTradeBoard,
+  charterReady,
+  GATHERINGS,
   canAfford,
   districtName,
   districtSpecialty,
@@ -51,17 +56,24 @@ import {
   productionDuration,
   salePrice,
   upgradeCost,
+  type ActionResult,
   type Basket,
   type BuildingKind,
+  type District,
   type Good,
   type Order,
   type Plot,
   type TownAction,
+  type TradeStop,
 } from '@/lib/town/simulation';
 import { useTown } from '@/lib/town/use-town';
+import { terrainArt } from '@/lib/town/landscape';
+import { createTownSound, type TownSoundCue } from '@/lib/town/sound';
 import TownMap from './TownMap';
 import { SaveTransfer } from './SaveTransfer';
+import { CharterSummary, TradeCharters } from './TradeCharters';
 import { CivicProject } from './CivicProject';
+import { GatheringArt, GatheringView } from './GatheringView';
 import './town.css';
 
 type Section =
@@ -71,17 +83,34 @@ type Section =
   | 'districts'
   | 'plot'
   | 'settings'
-  | 'civic';
+  | 'civic'
+  | 'gathering'
+  | 'charter';
 const tools = [
   { section: 'build', label: 'Build' },
   { section: 'stock', label: 'Storage' },
   { section: 'orders', label: 'Orders' },
   { section: 'districts', label: 'Explore' },
+  { section: 'gathering', label: 'Gatherings' },
 ] as const;
+const actionCues: Partial<Record<TownAction['type'], TownSoundCue>> = {
+  collect: 'collect',
+  deliver: 'deliver',
+  sell: 'deliver',
+  build: 'build',
+  upgrade: 'build',
+  fundProject: 'build',
+  expand: 'build',
+  hostGathering: 'gathering',
+  acceptCharter: 'open',
+  cancelCharter: 'open',
+  dispatchCharter: 'deliver',
+  produce: 'open',
+  visit: 'open',
+};
 const buildings = Object.keys(BUILDINGS) as BuildingKind[];
 const goods = Object.keys(GOODS) as Good[];
 const format = new Intl.NumberFormat('en-US');
-const landscapes = ['riverbend', 'windmill-valley', 'coastal-harbor'];
 const producerFor = (good: Good) =>
   buildings.find((kind) => BUILDINGS[kind].good === good)!;
 
@@ -253,6 +282,17 @@ function Sheet({
   );
 }
 
+function districtProduction(district: District, now: number) {
+  const production = district.plots.flatMap((plot) =>
+    plot?.readyAt == null ? [] : [plot.readyAt],
+  );
+  const ready = production.filter((deadline) => deadline <= now).length;
+  if (ready) return `${ready} ${ready === 1 ? 'batch' : 'batches'} ready`;
+  if (production.length)
+    return `Next batch in ${Math.ceil((Math.min(...production) - now) / 1000)}s`;
+  return 'Workshops are idle';
+}
+
 function plotStatus(plot: Plot, now: number) {
   if (plot.readyAt === null) return 'Ready to start';
   if (plot.readyAt <= now) return 'Ready to collect';
@@ -278,6 +318,7 @@ function TownGame() {
     id: number;
     message: string;
     ok: boolean;
+    origin: Section | null;
   } | null>(null);
   const storedSound = useSyncExternalStore(
     subscribeDisplay,
@@ -294,8 +335,16 @@ function TownGame() {
   const sound = soundOverride ?? storedSound;
   const motion = motionOverride ?? storedMotion;
   const [busy, setBusy] = useState(false);
+  const [harvestReward, setHarvestReward] = useState<{
+    id: number;
+    district: number;
+    plot: number;
+    good: Good;
+    amount: number;
+    cargo?: number;
+  } | null>(null);
   const working = useRef(false);
-  const audio = useRef<AudioContext | null>(null);
+  const audio = useRef<ReturnType<typeof createTownSound> | null>(null);
   const district = town.districts[town.activeDistrict];
   const freePlots = district.plots.flatMap((plot, index) =>
     plot ? [] : [index],
@@ -303,7 +352,29 @@ function TownGame() {
   const level = levelProgress(town.xp);
   const orders = getOrders(town);
   const ticket = orders[orderSlot] ?? orders[0];
+  const outstanding = (Object.keys(ticket.needs) as Good[]).flatMap((good) => {
+    const shortage = (ticket.needs[good] ?? 0) - town.inventory[good];
+    return shortage > 0
+      ? [`${shortage} more ${GOODS[good].toLowerCase()}`]
+      : [];
+  });
   const currentPlot = district.plots[selected];
+  const gathering = getGathering(town, district.id);
+  const tradeBoard = getTradeBoard(town);
+  const currentCharter = tradeBoard?.offers.find(
+    (offer) => offer.id === tradeBoard.selected,
+  );
+  const waitingCharter = tradeBoard && charterReady(tradeBoard);
+  const gatheringBadge = gathering.active
+    ? String(gathering.remaining)
+    : gathering.ready
+      ? 'Host'
+      : `${gathering.progress}/${gathering.required}`;
+  const gatheringLabel = gathering.active
+    ? `${GATHERINGS[gathering.active].name} · ${gathering.remaining} collections left`
+    : gathering.ready
+      ? 'Ready to host a gathering'
+      : `${gathering.progress} of ${gathering.required} preparation points`;
   const location = districtName(district.id);
   const nextDistrict = town.districts.length;
   const costToExpand = expansionCost(town);
@@ -315,7 +386,8 @@ function TownGame() {
 
   useEffect(() => {
     return () => {
-      if (audio.current) void audio.current.close().catch(() => {});
+      audio.current?.dispose();
+      audio.current = null;
     };
   }, []);
 
@@ -325,40 +397,31 @@ function TownGame() {
     return () => clearTimeout(timer);
   }, [toast]);
 
-  function playCue(type: 'collect' | 'confirm' | 'open', force = false) {
-    if (!force && !sound) return;
-    try {
-      const context = (audio.current ??= new AudioContext());
-      if (context.state !== 'running') void context.resume().catch(() => {});
-      const notes =
-        type === 'collect'
-          ? [523.25, 659.25, 783.99]
-          : type === 'confirm'
-            ? [440, 659.25]
-            : [523.25];
-      notes.forEach((frequency, index) => {
-        const at = context.currentTime + 0.075 * index;
-        const tone = context.createOscillator();
-        const gain = context.createGain();
-        tone.type = 'sine';
-        tone.frequency.value = frequency;
-        gain.gain.setValueAtTime(0.0001, at);
-        gain.gain.exponentialRampToValueAtTime(0.045, at + 0.012);
-        gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.23);
-        tone.connect(gain).connect(context.destination);
-        tone.onended = () => {
-          tone.disconnect();
-          gain.disconnect();
-        };
-        tone.start(at);
-        tone.stop(at + 0.25);
-      });
-    } catch {
-      /* Sound is optional on browsers without Web Audio. */
-    }
+  useEffect(() => {
+    if (!harvestReward) return;
+    const timer = setTimeout(() => setHarvestReward(null), 1600);
+    return () => clearTimeout(timer);
+  }, [harvestReward]);
+
+  useEffect(() => {
+    if (!sound) audio.current?.setEnabled(false);
+  }, [sound]);
+  useEffect(() => {
+    audio.current?.setTerrain(district.terrain);
+  }, [district.terrain]);
+
+  // Arm audio from a real player gesture; a saved preference or a timer
+  // alone should never make the opening screen begin playing.
+  function playCue(cue?: TownSoundCue, enable = sound) {
+    if (!enable) return;
+    const player = (audio.current ??= createTownSound());
+    player.setTerrain(district.terrain);
+    player.setEnabled(true);
+    if (cue) player.play(cue);
   }
 
   function show(next: Section) {
+    playCue('open');
     if (next === 'build') setSelected(freePlots[0] ?? 0);
     setSection(next);
   }
@@ -392,25 +455,31 @@ function TownGame() {
     return () => window.removeEventListener('keydown', onKey);
   }, [section, district, ready]);
 
-  async function act(action: TownAction, after?: () => void) {
+  async function act(
+    action: TownAction,
+    after?: (result: ActionResult) => void,
+  ) {
     if (working.current || !ready) return;
     working.current = true;
+    playCue();
     setBusy(true);
     try {
       const result = await perform(action);
-      setToast((previous) => ({ id: (previous?.id ?? 0) + 1, ...result }));
+      setToast((previous) => ({
+        id: (previous?.id ?? 0) + 1,
+        origin: section,
+        ...result,
+      }));
       if (result.ok) {
-        playCue(
-          action.type === 'collect' || action.type === 'deliver'
-            ? 'collect'
-            : 'confirm',
-        );
-        after?.();
+        const cue = actionCues[action.type];
+        if (cue) audio.current?.play(cue);
+        after?.(result);
       }
     } catch {
       setToast((previous) => ({
         id: (previous?.id ?? 0) + 1,
         ok: false,
+        origin: section,
         message: 'That action was interrupted. Please try again.',
       }));
     } finally {
@@ -419,17 +488,47 @@ function TownGame() {
     }
   }
 
+  function collectPlot(index: number, center = false) {
+    const plot = district.plots[index];
+    if (!plot) return;
+    void act(
+      { type: 'collect', plot: index, district: district.id },
+      (result) => {
+        const receipt = result.harvest ?? {
+          good: BUILDINGS[plot.kind].good,
+          amount: productionAmount(plot, district),
+        };
+        setHarvestReward((previous) => ({
+          id: (previous?.id ?? 0) + 1,
+          district: district.id,
+          plot: index,
+          ...receipt,
+        }));
+        if (center) setFocusPlot(index);
+        close();
+      },
+    );
+  }
+
   function selectPlot(index: number) {
+    const plot = district.plots[index];
+    if (plot?.readyAt != null && plot.readyAt <= now) {
+      collectPlot(index);
+      return;
+    }
     setSelected(index);
     setFocusPlot(index);
     setSection(district.plots[index] ? 'plot' : 'build');
   }
 
-  function findGoods(good: Good) {
-    const producingDistricts = [
-      district,
-      ...town.districts.filter((item) => item.id !== district.id),
-    ];
+  function findGoods(good: Good, restrictedDistrict?: number) {
+    const producingDistricts =
+      restrictedDistrict == null
+        ? [
+            district,
+            ...town.districts.filter((item) => item.id !== district.id),
+          ]
+        : [town.districts[restrictedDistrict]];
     const sources = producingDistricts.flatMap((source) =>
       source.plots.flatMap((plot, index) =>
         plot && BUILDINGS[plot.kind].good === good
@@ -460,19 +559,34 @@ function TownGame() {
     const missing = (Object.keys(order.needs) as Good[]).find(
       (g) => town.inventory[g] < (order.needs[g] ?? 0),
     );
+    const waiting = missing
+      ? district.plots.findIndex(
+          (plot) =>
+            plot?.readyAt != null &&
+            plot.readyAt <= now &&
+            BUILDINGS[plot.kind].good === missing,
+        )
+      : -1;
+    const waitingPlot = district.plots[waiting];
+    const label =
+      waitingPlot && missing
+        ? `${Object.keys(BUILDINGS[waitingPlot.kind].inputs).length ? 'Collect' : 'Harvest'} ${productionAmount(waitingPlot, district)} ${GOODS[missing].toLowerCase()}`
+        : missing
+          ? `Visit ${BUILDINGS[producerFor(missing)].name.toLowerCase()}`
+          : 'Deliver order';
     return (
       <button
         className="wb-primary"
         disabled={unavailable}
         onClick={() =>
-          missing
-            ? findGoods(missing)
-            : void act({ type: 'deliver', slot: order.slot, id: order.id })
+          waiting >= 0
+            ? collectPlot(waiting, true)
+            : missing
+              ? findGoods(missing)
+              : void act({ type: 'deliver', slot: order.slot, id: order.id })
         }
       >
-        {missing
-          ? `Visit ${BUILDINGS[producerFor(missing)].name.toLowerCase()}`
-          : 'Deliver order'}
+        {label}
         <ArrowRight size={16} />
       </button>
     );
@@ -492,6 +606,7 @@ function TownGame() {
     if (which === 'sound') {
       setSound(value);
       if (value) playCue('open', true);
+      else audio.current?.setEnabled(false);
     } else setMotion(value);
     try {
       localStorage.setItem(`willowbrook-${which}`, value ? 'on' : 'off');
@@ -512,6 +627,22 @@ function TownGame() {
       (good) => town.inventory[good] < (recipe.inputs[good] ?? 0),
     );
     const cost = upgradeCost(plot);
+    const baseYield = productionAmount(plot);
+    const training =
+      district.trainedGood === recipe.good ? district.trainingRank : 0;
+    const gatheringBonus =
+      productionAmount(plot, district) - baseYield - training;
+    const match =
+      currentCharter?.stops.findIndex(
+        (stop) => stop.district === district.id && stop.good === recipe.good,
+      ) ?? -1;
+    const toCargo =
+      tradeBoard && currentCharter && match >= 0
+        ? Math.min(
+            productionAmount(plot, district),
+            currentCharter.stops[match].quantity - tradeBoard.loaded[match],
+          )
+        : 0;
     return (
       <>
         <div className="wb-producer">
@@ -539,13 +670,26 @@ function TownGame() {
           <div>
             <b>{plotStatus(plot, now)}</b>
             <span>
-              {productionAmount(plot)} {GOODS[recipe.good].toLowerCase()}
+              {productionAmount(plot, district)}{' '}
+              {GOODS[recipe.good].toLowerCase()}
             </span>
           </div>
           <div className="wb-progress">
             <i style={{ width: `${progress * 100}%` }} />
           </div>
         </div>
+        {training > 0 && (
+          <p className="wb-trade-note">
+            <Flag size={13} />
+            Regional training adds {training} per batch.
+          </p>
+        )}
+        {toCargo > 0 && (
+          <p className="wb-trade-note">
+            <Flag size={13} />
+            {toCargo} from this batch will load your trade charter.
+          </p>
+        )}
         {idle && (
           <Ingredients needs={recipe.inputs} inventory={town.inventory} />
         )}
@@ -553,14 +697,10 @@ function TownGame() {
           <button
             className="wb-primary"
             disabled={unavailable}
-            onClick={() =>
-              void act(
-                { type: 'collect', plot: selected, district: district.id },
-                close,
-              )
-            }
+            onClick={() => collectPlot(selected, true)}
           >
-            Collect {productionAmount(plot)} {GOODS[recipe.good].toLowerCase()}
+            Collect {productionAmount(plot, district)}{' '}
+            {GOODS[recipe.good].toLowerCase()}
             <ArrowDownToLine size={16} />
           </button>
         ) : idle ? (
@@ -590,7 +730,13 @@ function TownGame() {
         <div className="wb-upgrade">
           <div>
             <b>Upgrade to level {plot.level + 1}</b>
-            <small>Produce {productionAmount(plot) + 1} per batch.</small>
+            <small>
+              Base yield {baseYield} → {baseYield + 1} per batch.
+              {training > 0 ? ` Regional training adds ${training}.` : ''}
+              {gatheringBonus > 0
+                ? ` The gathering adds ${gatheringBonus}.`
+                : ''}
+            </small>
           </div>
           <button
             className="wb-price"
@@ -626,7 +772,7 @@ function TownGame() {
   }
 
   return (
-    <Feedback.Provider value={toast?.message ?? ''}>
+    <Feedback.Provider value={toast?.origin === section ? toast.message : ''}>
       <main className={`wb-game${motion ? '' : ' wb-still'}`}>
         <TownMap
           town={town}
@@ -634,6 +780,8 @@ function TownGame() {
           now={now}
           onSelectPlot={selectPlot}
           onSelectCivic={() => setSection('civic')}
+          onSelectGathering={() => setSection('gathering')}
+          harvestReward={harvestReward}
           zoom={zoom}
           resetViewKey={viewKey}
           reducedMotion={!motion}
@@ -700,6 +848,20 @@ function TownGame() {
             <span>Resident order</span>
             <ChevronDown size={16} className="wb-fold-arrow" />
           </button>
+          {folded && compact && (
+            <div className="wb-pocket-order" id="wb-ticket-body">
+              <div>
+                <ResidentPortrait resident={ticket.resident} />
+                <span>
+                  <strong>{ticket.resident}</strong>
+                  {outstanding.length
+                    ? ` needs ${outstanding.join(' and ')}`
+                    : '’s order is ready'}
+                </span>
+              </div>
+              {orderAction(ticket)}
+            </div>
+          )}
           {!folded && (
             <div className="wb-ticket-body" id="wb-ticket-body">
               <div className="wb-resident">
@@ -723,10 +885,29 @@ function TownGame() {
         )}
 
         <div className="wb-place">
-          <button
-            onClick={() => show('districts')}
-            aria-label={`Explore districts. Current district ${location}`}
-          >
+          {currentCharter && tradeBoard && (
+            <div>
+              <button
+                className="wb-freight-pin"
+                disabled={unavailable}
+                onClick={() =>
+                  waitingCharter
+                    ? void act({
+                        type: 'dispatchCharter',
+                        id: currentCharter.id,
+                      })
+                    : show('charter')
+                }
+              >
+                <Route size={15} />
+                {waitingCharter
+                  ? 'Dispatch charter'
+                  : `Cargo ${tradeBoard.loaded[0] + tradeBoard.loaded[1]}/${currentCharter.stops[0].quantity + currentCharter.stops[1].quantity}`}
+                <ChevronRight size={13} />
+              </button>
+            </div>
+          )}
+          <button onClick={() => show('districts')} title="Explore districts">
             <span className="wb-compass">
               <Compass size={27} strokeWidth={1.5} />
             </span>
@@ -743,14 +924,41 @@ function TownGame() {
               key={tool.section}
               onClick={() => show(tool.section)}
               aria-keyshortcuts={String(i + 1)}
+              title={tool.section === 'gathering' ? gatheringLabel : undefined}
             >
               <span className="wb-tool-art">
-                <Art name={tool.section} />
-                {tool.section === 'orders' && claims > 0 && (
-                  <i aria-label={`${claims} ready to deliver`}>{claims}</i>
+                {tool.section === 'gathering' ? (
+                  <>
+                    <GatheringArt
+                      kind={gathering.active ?? gathering.choices[0]}
+                      className="wb-art"
+                    />
+                    <i
+                      className={`wb-gathering-badge${gathering.ready ? ' wb-gathering-ready' : ''}`}
+                    >
+                      {gatheringBadge}
+                    </i>
+                  </>
+                ) : (
+                  <Art name={tool.section} />
                 )}
+                {tool.section === 'orders' &&
+                  (claims > 0 || waitingCharter) && (
+                    <i
+                      aria-label={
+                        waitingCharter
+                          ? 'Charter ready to dispatch'
+                          : `${claims} ready to deliver`
+                      }
+                    >
+                      {waitingCharter ? <Flag size={10} /> : claims}
+                    </i>
+                  )}
               </span>
               <span>{tool.label}</span>
+              {tool.section === 'gathering' && (
+                <span className="wb-sr">{gatheringLabel}</span>
+              )}
             </button>
           ))}
         </nav>
@@ -849,7 +1057,7 @@ function TownGame() {
                           }
                           aria-label={
                             locked
-                              ? `${entry.name} unlocks at level ${entry.level}`
+                              ? `Lv. ${entry.level} unlocks ${entry.name}`
                               : `Build ${entry.name} for ${entry.cost} coins`
                           }
                           onClick={() => {
@@ -923,7 +1131,7 @@ function TownGame() {
                     <button
                       className="wb-stock-item"
                       onClick={() => findGoods(good)}
-                      aria-label={`${GOODS[good]}, ${town.inventory[good]} in stock. Find ${BUILDINGS[kind].name}`}
+                      title="Manage the building that produces this good."
                     >
                       <span className="wb-stock-count">
                         {format.format(town.inventory[good])}
@@ -935,12 +1143,12 @@ function TownGame() {
                     <button
                       className="wb-sell"
                       disabled={unavailable || town.inventory[good] === 0}
-                      aria-label={`Sell one ${GOODS[good].toLowerCase()} for ${salePrice(good)} coins`}
+                      aria-label={`Sell 1 for ${salePrice(good)} coins · ${GOODS[good]}`}
                       onClick={() =>
                         void act({ type: 'sell', good, quantity: 1 })
                       }
                     >
-                      Sell 1<Art name="coin" />
+                      Sell 1 for <Art name="coin" />
                       {salePrice(good)}
                     </button>
                   </div>
@@ -961,6 +1169,12 @@ function TownGame() {
             icon={<Art name="orders" />}
             close={close}
           >
+            {tradeBoard && (
+              <CharterSummary
+                board={tradeBoard}
+                onOpen={() => show('charter')}
+              />
+            )}
             <div className="wb-order-list">
               {orders.map((order) => (
                 <article key={order.id} className="wb-order-row">
@@ -991,6 +1205,39 @@ function TownGame() {
                 </article>
               ))}
             </div>
+            {!tradeBoard && (
+              <CharterSummary board={null} onOpen={() => show('districts')} />
+            )}
+          </Sheet>
+        )}
+
+        {section === 'charter' && (
+          <Sheet
+            title="Regional trade charters"
+            context="Order board"
+            icon={<Art name="districts" />}
+            close={close}
+          >
+            {tradeBoard ? (
+              <TradeCharters
+                now={now}
+                onCollect={(index) => collectPlot(index, true)}
+                town={town}
+                board={tradeBoard}
+                busy={unavailable}
+                onAccept={(id) => void act({ type: 'acceptCharter', id })}
+                onCancel={(id) => void act({ type: 'cancelCharter', id })}
+                onDispatch={(id) => void act({ type: 'dispatchCharter', id })}
+                onVisit={(stop: TradeStop) =>
+                  findGoods(stop.good, stop.district)
+                }
+              />
+            ) : (
+              <button className="wb-primary" onClick={() => show('districts')}>
+                Explore neighboring districts
+                <ArrowRight size={16} />
+              </button>
+            )}
           </Sheet>
         )}
 
@@ -1013,14 +1260,19 @@ function TownGame() {
                     width={120}
                     height={80}
                     alt=""
-                    src={`/town/${landscapes[item.id % 3]}.webp`}
+                    src={`/town/${terrainArt(item.terrain)}.webp`}
                   />
                   <span>
                     <b>{districtName(item.id)}</b>
                     <small>
                       {item.plots.filter(Boolean).length} of {item.plots.length}{' '}
-                      plots in use
+                      plots in use · {districtProduction(item, now)}
                     </small>
+                    {item.trainedGood && (
+                      <small className="wb-trained">
+                        {GOODS[item.trainedGood]} training +{item.trainingRank}
+                      </small>
+                    )}
                   </span>
                   {item.id === district.id ? (
                     <span className="wb-tag">Here</span>
@@ -1039,7 +1291,7 @@ function TownGame() {
                 height={130}
                 alt=""
                 className="wb-next-art"
-                src={`/town/${landscapes[nextDistrict % 3]}.webp`}
+                src={`/town/${terrainArt(nextDistrict % 4)}.webp`}
               />
               <div className="wb-small-label">
                 <MapPin size={12} /> Neighboring district
@@ -1100,6 +1352,46 @@ function TownGame() {
           </Sheet>
         )}
 
+        {section === 'gathering' && (
+          <Sheet
+            title="District gatherings"
+            context={location}
+            icon={
+              <GatheringArt
+                kind={gathering.active ?? gathering.choices[0]}
+                className="wb-art"
+              />
+            }
+            close={close}
+          >
+            <GatheringView
+              gathering={gathering}
+              district={district}
+              now={now}
+              busy={unavailable}
+              onHost={(kind) =>
+                void act(
+                  {
+                    type: 'hostGathering',
+                    district: district.id,
+                    round: gathering.round,
+                    kind,
+                  },
+                  close,
+                )
+              }
+              onPlot={(index) => {
+                const plot = district.plots[index];
+                if (plot?.readyAt != null && plot.readyAt <= now) {
+                  collectPlot(index, true);
+                  return;
+                }
+                selectPlot(index);
+              }}
+            />
+          </Sheet>
+        )}
+
         {section === 'civic' && (
           <Sheet
             title="Town works"
@@ -1132,7 +1424,7 @@ function TownGame() {
               <Headphones size={20} />
               <span>
                 <b>Game sounds</b>
-                <small>Musical cues for town actions</small>
+                <small>District ambience and action sounds</small>
               </span>
               <button
                 role="switch"
@@ -1165,8 +1457,8 @@ function TownGame() {
               <h3>Playing Willowbrook</h3>
               <p>
                 <Sprout size={16} />
-                Select a field to collect goods. Workshops turn ingredients into
-                new products.
+                Tap a ready building to collect its batch. Select a growing
+                building or visit its producer from Storage to manage upgrades.
               </p>
               <p>
                 <Flag size={16} />
@@ -1176,7 +1468,7 @@ function TownGame() {
               <p>
                 <Hand size={16} />
                 Drag to explore. Use the zoom controls for a closer look. Keys
-                1–4 open the town tools.
+                1–5 open the town tools.
               </p>
             </div>
             <GameRouteLink className="wb-subtle-link" href="/walk">

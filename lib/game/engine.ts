@@ -31,7 +31,7 @@ class Sfx{
    this.enabled=v;
    if(v){this.ensure();void this.ctx?.resume().catch(()=>{});}
    if(this.master) this.master.gain.value=v ? .55 : 0;
-   if(!v) this.quiet();
+   if(!v){this.quiet();void this.ctx?.suspend().catch(()=>{});}
  }
  ensure(){if(this.ctx)return;try{this.ctx=new AudioContext();this.master=this.ctx.createGain();this.master.gain.value=.55;this.master.connect(this.ctx.destination);const len=2*this.ctx.sampleRate;this.noise=this.ctx.createBuffer(1,len,this.ctx.sampleRate);const d=this.noise.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1}catch{this.ctx=null}}
  quiet(){for(const token of this.timers)window.clearTimeout(token);this.timers.clear();this.stopPad();this.stopRain()}
@@ -60,7 +60,7 @@ const clamp=THREE.MathUtils.clamp;
 function panTo(g:WalkGame,x:number,z:number){const dx=x-g.maya.position.x,dz=z-g.maya.position.z;return clamp((dx*.9-dz*.42)/7,-1,1)}
 export class WalkGame{
  renderer:THREE.WebGLRenderer;scene=new THREE.Scene();camera:THREE.OrthographicCamera;composer:EffectComposer|null=null;bloom:UnrealBloomPass|null=null;world=new THREE.Group();host:HTMLElement;emit:(s:WalkState)=>void;
- state:WalkState;keys=new Set<string>();lastFrameTime:number|null=null;frame=0;private raf=0;resize:ResizeObserver;disposed=false;age=0;lastEmit=0;
+ state:WalkState;keys=new Set<string>();lastFrameTime:number|null=null;frame=0;private raf:number|null=null;resize:ResizeObserver;disposed=false;age=0;lastEmit=0;
  maya=new THREE.Group();dog=new THREE.Group();legs:THREE.Mesh[]=[];doglegs:THREE.Mesh[]=[];tail=new THREE.Group();leash!:THREE.Line;private leashHand=new THREE.Vector3();private leashCollar=new THREE.Vector3();
  vel=new THREE.Vector3();dazed=0;shake=0;hitStop=0;spanCur=13;
  cars:Moving[]=[];people:Moving[]=[];riders:Moving[]=[];obstacles:Obstacle[]=[];stops:Stop[]=[];treats:THREE.Group[]=[];lamps:THREE.Mesh[]=[];distractions:THREE.Group[]=[];puddles:THREE.Mesh[]=[];fadeBuildings:THREE.Group[]=[];
@@ -75,7 +75,7 @@ export class WalkGame{
  this.camera=new THREE.OrthographicCamera(-18,18,13,-13,.1,300);
  this.resize=new ResizeObserver(()=>this.size());this.resize.observe(host);this.size();
  window.addEventListener('keydown',this.down);window.addEventListener('keyup',this.up);window.addEventListener('blur',this.blur);document.addEventListener('visibilitychange',this.visibility);
- this.loadTextures();this.load(0);this.loop();
+ this.loadTextures();this.load(0);
  if(typeof window!=='undefined')(window as unknown as Record<string,unknown>).__game=this;
  }
  loadTextures(){const loader=new THREE.TextureLoader();loader.setPath('/textures/');const maxAniso=this.renderer.capabilities.getMaxAnisotropy();for(const name of ['facade-ny-brick','facade-ny-walkup','facade-paris','facade-tokyo','roof-gravel','road-asphalt','sidewalk-pavers','sidewalk-tokyo','grass-park','plaza-ground']){const t=loader.load(`${name}.webp`);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=Math.min(8,maxAniso);this.textures[name]=t}}
@@ -191,16 +191,38 @@ export class WalkGame{
  person(color:number,umbrella=false){const g=new THREE.Group();this.cyl(g,.2,.6,color,0,.88,0,.17);this.sphere(g,.18,0xb98c71,0,1.35,0);this.sphere(g,.19,0x51454a,0,1.44,.03,[1,.55,1]);for(const x of [-.12,.12])this.box(g,.12,.5,.16,0x5d5b65,x,.38,0);if(umbrella){this.cyl(g,.025,1.3,0xa7a1b4,.2,1.1,0);const u=new THREE.Mesh(new THREE.ConeGeometry(.75,.3,10),this.material(color,{side:THREE.DoubleSide}));u.position.set(.2,1.83,0);g.add(u)}return g}
  bone(){const g=new THREE.Group();this.box(g,.32,.1,.12,0xffe0a0,0,0,0,{emissive:0xcaa25c,emissiveIntensity:.3});for(const x of [-.19,.19])for(const z of [-.07,.07])this.sphere(g,.1,0xffe0a0,x,0,z);return g}
  createParticles(city:number){const n=city===2?360:65;const pos=new Float32Array(n*3);for(let i=0;i<n;i++){pos[i*3]=(this.rand()-.5)*33;pos[i*3+1]=this.rand()*15;pos[i*3+2]=8-this.rand()*66}const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));this.particles=new THREE.Points(geo,new THREE.PointsMaterial({color:city===2?0xbcccf3:0xf0d295,size:city===2?.055:.09,transparent:true,opacity:city===2?.5:.7}));this.world.add(this.particles)}
- size(){const w=this.host.clientWidth,h=this.host.clientHeight;this.renderer.setSize(w,h);this.composer?.setSize(w,h);const aspect=w/Math.max(h,1);const span=this.spanCur;this.camera.left=-span*aspect;this.camera.right=span*aspect;this.camera.top=span;this.camera.bottom=-span;this.camera.updateProjectionMatrix()}
+ size(){const w=this.host.clientWidth,h=this.host.clientHeight;this.renderer.setSize(w,h);this.composer?.setSize(w,h);const aspect=w/Math.max(h,1);const span=this.spanCur;this.camera.left=-span*aspect;this.camera.right=span*aspect;this.camera.top=span;this.camera.bottom=-span;this.camera.updateProjectionMatrix();this.requestFrame()}
  setCamera(instant=false,dt=.016){const playing=this.state.mode!=='ready';const lead=playing?new THREE.Vector3(this.vel.x*.45,0,this.vel.z*.45).clampLength(0,2.4):new THREE.Vector3();const p=playing?this.maya.position.clone().add(lead).multiplyScalar(this.host.clientWidth<600?1:.85).setY(0):new THREE.Vector3(0,0,-7);if(instant)this.camTarget.copy(p);else this.camTarget.lerp(p,1-Math.exp(-dt*4.5));
  const aspect=this.host.clientWidth/Math.max(this.host.clientHeight,1);const mobile=this.host.clientWidth<600;const spanTarget=(!playing?(mobile?12.8:13.2):this.vel.length()>5?(mobile?9.8:11.2):(mobile?9.2:10.3))+this.spanPunch;this.spanCur+=(spanTarget-this.spanCur)*(1-Math.exp(-dt*3));this.camera.left=-this.spanCur*aspect;this.camera.right=this.spanCur*aspect;this.camera.top=this.spanCur;this.camera.bottom=-this.spanCur;this.camera.updateProjectionMatrix();
  this.camera.position.copy(this.camTarget).add(new THREE.Vector3(11.5,24,25));if(this.shake>0)this.camera.position.add(new THREE.Vector3((Math.random()-.5)*this.shake,(Math.random()-.5)*this.shake*.6,(Math.random()-.5)*this.shake));this.camera.lookAt(this.camTarget)}
- start(){if(this.state.mode!=='ready')return;this.state.mode='playing';this.size();this.state.message='Ooh! Follow the golden arrow to our first sniff stop.';this.messageTime=5;this.cars.forEach((car,i)=>car.group.position.z=[3,0,-13,-17,-32,-36][i]);this.emit({...this.state});this.sfx.setEnabled(this.soundPreferred);this.sfx.startPad(this.state.city);this.sfx.rain(this.state.city===2);this.sfx.tone(440,.1)}
- pause(){if(this.state.mode==='playing'){this.state.mode='paused';this.keys.clear()}else if(this.state.mode==='paused')this.state.mode='playing';this.emit({...this.state})}
- key(k:string,v:boolean){if(v)this.keys.add(k.toLowerCase());else this.keys.delete(k.toLowerCase())}
- down=(e:KeyboardEvent)=>{if(e.target instanceof HTMLElement&&(['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName)||e.target.closest('[role="dialog"]')))return;const k=e.key.toLowerCase();if([' ','arrowup','arrowdown','arrowleft','arrowright','w','a','s','d','e','shift'].includes(k)){e.preventDefault();this.key(k,true)}if((k==='escape'||k==='p')&&!e.repeat)this.pause();if(k==='r'&&(this.state.mode==='won'||this.state.mode==='lost'))this.load(this.state.city)};
- up=(e:KeyboardEvent)=>this.key(e.key,false);blur=()=>{this.keys.clear();if(this.state.mode==='playing')this.pause()};visibility=()=>{if(document.hidden)this.blur()};
- setSound(v:boolean){this.soundPreferred=v;this.sfx.setEnabled(v);if(v){this.sfx.startPad(this.state.city);this.sfx.rain(this.state.city===2);this.sfx.chime()}}
+ start(){if(this.state.mode!=='ready')return;this.state.mode='playing';this.size();this.state.message='Ooh! Follow the golden arrow to our first sniff stop.';this.messageTime=5;this.cars.forEach((car,i)=>car.group.position.z=[3,0,-13,-17,-32,-36][i]);this.emit({...this.state});this.syncSound();this.sfx.tone(440,.1)}
+ pause(){
+   if(this.state.mode==='playing'){
+     this.state.mode='paused';
+     this.keys.clear();
+     this.stopFrames();
+   }else if(this.state.mode==='paused'&&!document.hidden){
+     this.state.mode='playing';
+   }else return;
+   this.syncSound();
+   this.requestFrame();
+   this.emit({...this.state});
+ }
+ key(k:string,v:boolean){if(v&&this.state.mode==='playing')this.keys.add(k.toLowerCase());else this.keys.delete(k.toLowerCase())}
+ down=(e:KeyboardEvent)=>{if(e.metaKey||e.ctrlKey||e.altKey)return;if(e.target instanceof HTMLElement&&(['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName)||e.target.closest('[role="dialog"]')))return;const k=e.key.toLowerCase();if(this.state.mode==='playing'&&[' ','arrowup','arrowdown','arrowleft','arrowright','w','a','s','d','e','shift'].includes(k)){e.preventDefault();this.key(k,true)}if((k==='escape'||k==='p')&&!e.repeat)this.pause();if(k==='r'&&(this.state.mode==='won'||this.state.mode==='lost'))this.load(this.state.city)};
+ up=(e:KeyboardEvent)=>this.key(e.key,false);blur=()=>{this.keys.clear();if(this.state.mode==='playing')this.pause()};visibility=()=>{
+   if(document.hidden){
+     this.blur();
+     this.stopFrames();
+     this.sfx.setEnabled(false);
+   }else this.requestFrame();
+ };
+ private syncSound(){
+   const audible=this.soundPreferred&&this.state.mode==='playing'&&!document.hidden;
+   this.sfx.setEnabled(audible);
+   if(audible){this.sfx.startPad(this.state.city);this.sfx.rain(this.state.city===2);}
+ }
+ setSound(v:boolean){this.soundPreferred=v;this.syncSound();if(v)this.sfx.chime()}
  say(text:string,duration=3.5,prio=1){if(prio<this.msgPrio&&this.messageTime>0)return;this.state.message=text;this.messageTime=duration;this.msgPrio=prio}
  touchAward(a:number,bonus=6){this.lastAward=a;this.cleanTime=Math.min(110,this.cleanTime+bonus)}
  distance(a:THREE.Vector3,b:{x:number;z:number}){return Math.hypot(a.x-b.x,a.z-b.z)}
@@ -224,8 +246,40 @@ export class WalkGame{
  if(win){const st=this.state;if(st.city===2&&!this.gotWet){st.dryPaws=true;st.score+=100*st.combo}this.winDelay=1.25;this.spanPunch=-1.7;this.sfx.win();const n=240,positions=new Float32Array(n*3),colors=new Float32Array(n*3);for(let i=0;i<n;i++){positions[i*3]=this.maya.position.x;positions[i*3+1]=2+this.rand()*2;positions[i*3+2]=this.maya.position.z;const c=new THREE.Color([0xe84d3d,0x2ea8a0,0xf2c14e,0xcfd0e8,0x9b59b6,0xff8a5c][i%6]);c.toArray(colors,i*3);this.confVel.push(new THREE.Vector3((this.rand()-.5)*7,3+this.rand()*5,(this.rand()-.5)*7))}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(positions,3));g.setAttribute('color',new THREE.BufferAttribute(colors,3));this.confetti=new THREE.Points(g,new THREE.PointsMaterial({size:13,sizeAttenuation:false,vertexColors:true,transparent:true,opacity:.98,toneMapped:false,depthWrite:false}));this.world.add(this.confetti)}
  else{this.state.mode='lost';this.sfx.lose();this.emit({...this.state})}}
  applyWin(){this.state.mode='won';this.emit({...this.state})}
- loop=(timestamp=performance.now())=>{if(this.disposed)return;this.raf=requestAnimationFrame(this.loop);this.frame++;let dt=this.lastFrameTime===null?0:Math.min(.045,Math.max(0,(timestamp-this.lastFrameTime)/1000));this.lastFrameTime=timestamp;if(this.hitStop>0){this.hitStop-=dt;dt*=.1}this.update(dt);if(this.composer)this.composer.render();else this.renderer.render(this.scene,this.camera);this.lastEmit+=dt;if(this.lastEmit>.1){this.emit({...this.state});this.lastEmit=0}};
- dispose(){if(this.disposed)return;this.disposed=true;cancelAnimationFrame(this.raf);window.removeEventListener('keydown',this.down);window.removeEventListener('keyup',this.up);window.removeEventListener('blur',this.blur);document.removeEventListener('visibilitychange',this.visibility);this.resize.disconnect();this.sfx.setEnabled(false);this.clearWorld();this.disposeComposer();Object.values(this.textures).forEach(texture=>texture.dispose());this.textures={};this.renderer.dispose();this.renderer.domElement.remove();void this.sfx.ctx?.close().catch(()=>{});const globals=window as unknown as Record<string,unknown>;if(globals.__game===this)delete globals.__game}
+ private stopFrames(){
+   if(this.raf!==null)cancelAnimationFrame(this.raf);
+   this.raf=null;
+   this.lastFrameTime=null;
+   this.lastEmit=0;
+ }
+ private requestFrame(){
+   if(this.raf===null&&!this.disposed&&!document.hidden)this.raf=requestAnimationFrame(this.loop);
+ }
+ private renderFrame(){
+   if(this.composer)this.composer.render();
+   else this.renderer.render(this.scene,this.camera);
+   this.frame++;
+ }
+ loop=(timestamp:number)=>{
+   this.raf=null;
+   if(this.disposed||document.hidden)return;
+   if(this.state.mode==='paused'){
+     // A resize clears the drawing buffer. Paint it once with the frozen camera.
+     this.renderFrame();
+     return;
+   }
+   let dt=this.lastFrameTime===null?0:Math.min(.045,Math.max(0,(timestamp-this.lastFrameTime)/1000));
+   this.lastFrameTime=timestamp;
+   if(this.hitStop>0){this.hitStop-=dt;dt*=.1}
+   this.update(dt);
+   this.renderFrame();
+   if(this.state.mode==='playing'){
+     this.lastEmit+=dt;
+     if(this.lastEmit>.1){this.emit({...this.state});this.lastEmit=0;}
+   }
+   this.requestFrame();
+ };
+ dispose(){if(this.disposed)return;this.disposed=true;this.stopFrames();window.removeEventListener('keydown',this.down);window.removeEventListener('keyup',this.up);window.removeEventListener('blur',this.blur);document.removeEventListener('visibilitychange',this.visibility);this.resize.disconnect();this.sfx.setEnabled(false);this.clearWorld();this.disposeComposer();Object.values(this.textures).forEach(texture=>texture.dispose());this.textures={};this.renderer.dispose();this.renderer.domElement.remove();void this.sfx.ctx?.close().catch(()=>{});const globals=window as unknown as Record<string,unknown>;if(globals.__game===this)delete globals.__game}
  update(dt:number){const s=this.state,playing=s.mode==='playing';this.age+=dt;const a=this.age;
  if(this.shake>0)this.shake=Math.max(0,this.shake-dt*1.6);if(!this.finished||this.spanPunch>0)this.spanPunch*=Math.exp(-dt*(this.spanPunch<0?3.5:6));
  // floaters, bursts, shockwaves run in every mode so a win screen keeps sparkling

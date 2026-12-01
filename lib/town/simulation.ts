@@ -93,8 +93,57 @@ export interface Plot {
 
 export interface District {
   id: number;
+  terrain: 0 | 1 | 2 | 3;
   plots: (Plot | null)[];
   civicStage: number;
+  gathering: GatheringState;
+  trainedGood: Good | null;
+  trainingRank: number;
+}
+
+export type GatheringKind = 'growers' | 'makers' | 'lanterns';
+
+interface GatheringState {
+  round: number;
+  progress: number;
+  active: GatheringKind | null;
+  remaining: number;
+  offered?: GatheringKind[];
+}
+
+const LANTERN_COINS = 18;
+
+export const GATHERINGS: Record<
+  GatheringKind,
+  { name: string; description: string; benefit: string }
+> = {
+  growers: {
+    name: 'Growers’ picnic',
+    description: 'Share a harvest lunch with the farmers and orchard keepers.',
+    benefit: '+2 goods from each field, orchard or dairy collection.',
+  },
+  makers: {
+    name: 'Makers’ fair',
+    description:
+      'Invite the bakers and cheesemakers to fill the market tables.',
+    benefit: '+2 finished goods from each bakery or creamery collection.',
+  },
+  lanterns: {
+    name: 'Lantern walk',
+    description: 'Light the river path and invite neighbors out with Mochi.',
+    benefit: `+${LANTERN_COINS} coins from every local collection.`,
+  },
+};
+const REQUIRED_GATHERING_POINTS = 5;
+const GATHERING_COLLECTIONS = 4;
+
+function firstGathering(districtId: number): GatheringState {
+  return {
+    round: 1,
+    progress: districtId === 0 ? 3 : 0,
+    active: null,
+    remaining: 0,
+  };
 }
 
 export interface Order {
@@ -122,6 +171,26 @@ export interface Town {
   built: number;
   walks: number;
   pendingWalks: string[];
+  trade: TradeBoard | null;
+}
+
+export interface TradeStop {
+  district: number;
+  good: Good;
+  quantity: number;
+}
+export interface TradeOffer {
+  id: string;
+  stops: [TradeStop, TradeStop];
+  coins: number;
+  xp: number;
+  trainingRank: number;
+}
+export interface TradeBoard {
+  round: number;
+  offers: [TradeOffer, TradeOffer];
+  selected: string | null;
+  loaded: [number, number];
 }
 
 export type TownAction =
@@ -129,7 +198,16 @@ export type TownAction =
   | { type: 'collect' | 'produce' | 'upgrade'; plot: number; district?: number }
   | { type: 'deliver'; slot: number; id?: string }
   | { type: 'sell'; good: Good; quantity: number }
+  | { type: 'acceptCharter'; id: string }
+  | { type: 'cancelCharter'; id: string }
+  | { type: 'dispatchCharter'; id: string }
   | { type: 'fundProject'; district: number; stage: number }
+  | {
+      type: 'hostGathering';
+      district: number;
+      round: number;
+      kind: GatheringKind;
+    }
   | { type: 'beginWalk'; token: string }
   | { type: 'walkReward'; token: string }
   | { type: 'expand' }
@@ -138,6 +216,7 @@ export type TownAction =
 export interface ActionResult {
   ok: boolean;
   message: string;
+  harvest?: { good: Good; amount: number; cargo: number };
 }
 
 export const PLOTS_PER_DISTRICT = 6;
@@ -311,8 +390,56 @@ export function upgradeCost(plot: Plot) {
   return Math.round(BUILDINGS[plot.kind].cost * (0.55 + plot.level * 0.25));
 }
 
-export function productionAmount(plot: Plot) {
-  return BUILDINGS[plot.kind].yield + plot.level - 1;
+function gatheringChoices(town: Town, district: District) {
+  const kinds = district.plots.flatMap((plot) => (plot ? [plot.kind] : []));
+  const available: GatheringKind[] = [];
+  if (kinds.some((kind) => !workshop(kind))) available.push('growers');
+  // The original wheat field feeds every bakery. A creamery also needs
+  // a dairy somewhere in the connected town to use its fair repeatedly.
+  if (
+    kinds.includes('bakery') ||
+    (kinds.includes('creamery') &&
+      town.districts.some((d) => d.plots.some((p) => p?.kind === 'dairy')))
+  )
+    available.push('makers');
+  available.push('lanterns');
+  const offset =
+    (district.gathering.round - 1 + district.id) % available.length;
+  return [...available.slice(offset), ...available.slice(0, offset)].slice(
+    0,
+    2,
+  );
+}
+
+export function getGathering(town: Town, districtId = town.activeDistrict) {
+  const district = town.districts[districtId];
+  const gathering = district.gathering;
+  return {
+    ...gathering,
+    required: REQUIRED_GATHERING_POINTS,
+    ready:
+      gathering.active === null &&
+      gathering.progress === REQUIRED_GATHERING_POINTS,
+    choices: gathering.offered ?? gatheringChoices(town, district),
+  };
+}
+
+export function productionAmount(plot: Plot, district?: District) {
+  const base = BUILDINGS[plot.kind].yield + plot.level - 1;
+  const specialty = workshop(plot.kind) ? 'makers' : 'growers';
+  const training =
+    district?.trainedGood === BUILDINGS[plot.kind].good
+      ? district.trainingRank
+      : 0;
+  return base + training + (district?.gathering.active === specialty ? 2 : 0);
+}
+
+export function harvestCoins(district: District) {
+  return (
+    3 +
+    2 * district.civicStage +
+    (district.gathering.active === 'lanterns' ? LANTERN_COINS : 0)
+  );
 }
 
 export function productionDuration(plot: Plot, districtId = 0) {
@@ -396,7 +523,11 @@ export function createTown(now: number): Town {
     districts: [
       {
         id: 0,
+        terrain: 0,
         civicStage: 0,
+        gathering: firstGathering(0),
+        trainedGood: null,
+        trainingRank: 0,
         plots: [
           { kind: 'field', level: 1, readyAt: now },
           { kind: 'orchard', level: 1, readyAt: now + 9000 },
@@ -417,12 +548,13 @@ export function createTown(now: number): Town {
     built: 0,
     walks: 0,
     pendingWalks: [],
+    trade: null,
   };
 }
 
-function availableGoods(town: Town) {
+function availableGoods(districts: District[]) {
   const kinds = new Set<BuildingKind>();
-  for (const district of town.districts) {
+  for (const district of districts) {
     for (const plot of district.plots) if (plot) kinds.add(plot.kind);
   }
   const outputs = new Set([...kinds].map((kind) => BUILDINGS[kind].good));
@@ -435,9 +567,119 @@ function availableGoods(town: Town) {
     .map((kind) => BUILDINGS[kind].good);
 }
 
+function nextTradeBoard(
+  districts: District[],
+  round: number,
+): TradeBoard | null {
+  const sustainable = new Set(availableGoods(districts));
+  const ports = districts
+    .map((district) => {
+      const local = new Set<Good>();
+      for (const plot of district.plots) {
+        if (!plot) continue;
+        const good = BUILDINGS[plot.kind].good;
+        if (sustainable.has(good)) local.add(good);
+      }
+      return { district, goods: [...local] };
+    })
+    .filter((port) => port.goods.length);
+  if (ports.length < 2) return null;
+
+  // Each district takes a turn as the origin; the stride changes every lap.
+  // Offer the reverse itinerary too so the player chooses which town to train.
+  const turn = round - 1;
+  const first = turn % ports.length;
+  const lap = Math.floor(turn / ports.length);
+  const second = (first + 1 + (lap % (ports.length - 1))) % ports.length;
+  function route(from: number, to: number, variation: number): TradeOffer {
+    const origin = ports[from];
+    const destination = ports[to];
+    const sourceGood =
+      origin.goods[(turn + lap + variation) % origin.goods.length];
+    const trained = destination.district.trainedGood;
+    // One direction favors deepening existing expertise; the other cycles
+    // through local industries, giving developed districts a retraining offer.
+    const destGood =
+      variation === 0 && trained && destination.goods.includes(trained)
+        ? trained
+        : destination.goods[
+            (turn + lap + 1 + variation) % destination.goods.length
+          ];
+    const scale = Math.min(3, lap);
+    const stops: [TradeStop, TradeStop] = [
+      {
+        district: origin.district.id,
+        good: sourceGood,
+        quantity: 2 + ((turn + variation) % (2 + scale)),
+      },
+      {
+        district: destination.district.id,
+        good: destGood,
+        quantity: 2 + ((lap + variation) % (2 + scale)),
+      },
+    ];
+    const tradeValue = stops.reduce(
+      (value, stop) => value + VALUES[stop.good] * stop.quantity,
+      0,
+    );
+    const oldRank =
+      trained === destGood ? destination.district.trainingRank : 0;
+    return {
+      id: `charter-${round}-${variation}`,
+      stops,
+      coins: Math.round(tradeValue * 0.85) + 16 + (oldRank === 3 ? 20 : 0),
+      xp: 10 + Math.ceil(tradeValue / 8),
+      trainingRank: Math.min(3, oldRank + 1),
+    };
+  }
+  return {
+    round,
+    selected: null,
+    loaded: [0, 0],
+    offers: [route(first, second, 0), route(second, first, 1)],
+  };
+}
+
+export function getTradeBoard(town: Town) {
+  return town.trade;
+}
+
+export function charterReady(board: TradeBoard) {
+  const offer = board.offers.find(
+    (candidate) => candidate.id === board.selected,
+  );
+  return Boolean(
+    offer?.stops.every((stop, index) => board.loaded[index] >= stop.quantity),
+  );
+}
+
+function loadCargo(
+  board: TradeBoard | null,
+  district: number,
+  good: Good,
+  amount: number,
+) {
+  const offer = board?.offers.find(
+    (candidate) => candidate.id === board.selected,
+  );
+  if (!board || !offer) return { board, cargo: 0 };
+  const index = offer.stops.findIndex(
+    (stop) => stop.district === district && stop.good === good,
+  );
+  if (index < 0) return { board, cargo: 0 };
+  const cargo = Math.min(
+    amount,
+    offer.stops[index].quantity - board.loaded[index],
+  );
+  if (!cargo) return { board, cargo };
+  const loaded: [number, number] = [...board.loaded];
+  loaded[index] += cargo;
+  return { board: { ...board, loaded }, cargo };
+}
+
 function refillOrder(town: Town, slot: number) {
   const serial = town.delivered + 1;
-  const goods = availableGoods(town);
+  const goods = availableGoods(town.districts);
   // Keep one simple grower's order on the board, and spread demand across
   // goods. A player can reserve milk for cheese without stalling every order.
   const eligible =
@@ -489,12 +731,47 @@ function reject(town: Town, message: string): Transition {
   return { town, ok: false, message };
 }
 
-function commit(town: Town, patch: Partial<Town>, message: string): Transition {
+function commit(
+  town: Town,
+  patch: Partial<Town>,
+  message: string,
+  harvest?: ActionResult['harvest'],
+): Transition {
   return {
     ok: true,
     town: { ...town, ...patch, revision: town.revision + 1 },
     message,
+    harvest,
   };
+}
+
+type LocalWork = 'build' | 'upgrade' | 'collect' | 'produce' | 'fundProject';
+function advanceGathering(
+  town: Town,
+  district: District,
+  work: LocalWork,
+): GatheringState {
+  const gathering = district.gathering;
+  if (gathering.active) {
+    if (work !== 'collect') return gathering;
+    const remaining = gathering.remaining - 1;
+    return remaining
+      ? { ...gathering, remaining }
+      : { round: gathering.round + 1, active: null, progress: 0, remaining: 0 };
+  }
+  const points = work === 'collect' || work === 'produce' ? 1 : 2;
+  const progress = Math.min(
+    REQUIRED_GATHERING_POINTS,
+    gathering.progress + points,
+  );
+  if (progress === REQUIRED_GATHERING_POINTS) {
+    return {
+      ...gathering,
+      progress,
+      offered: gathering.offered ?? gatheringChoices(town, district),
+    };
+  }
+  return { ...gathering, progress };
 }
 
 function replacePlot(
@@ -502,11 +779,16 @@ function replacePlot(
   districtId: number,
   index: number,
   plot: Plot,
+  work: LocalWork,
 ) {
   const districts = town.districts.slice();
   const plots = districts[districtId].plots.slice();
   plots[index] = plot;
-  districts[districtId] = { ...districts[districtId], plots };
+  const district = { ...districts[districtId], plots };
+  districts[districtId] = {
+    ...district,
+    gathering: advanceGathering(town, district, work),
+  };
   return districts;
 }
 
@@ -515,6 +797,90 @@ export function applyAction(
   action: TownAction,
   now: number,
 ): Transition {
+  if (
+    action.type === 'acceptCharter' ||
+    action.type === 'cancelCharter' ||
+    action.type === 'dispatchCharter'
+  ) {
+    const board = town.trade;
+    const offer = board?.offers.find((candidate) => candidate.id === action.id);
+    if (!board || !offer)
+      return reject(town, 'Review the current regional charters.');
+    if (action.type === 'acceptCharter') {
+      if (board.selected)
+        return reject(town, 'Finish or cancel your active charter first.');
+      return commit(
+        town,
+        { trade: { ...board, selected: offer.id } },
+        'Charter accepted. Matching local harvests will load the cargo.',
+      );
+    }
+    if (board.selected !== offer.id)
+      return reject(town, 'This charter is no longer active.');
+    if (action.type === 'cancelCharter') {
+      const inventory = { ...town.inventory };
+      offer.stops.forEach((stop, index) => {
+        inventory[stop.good] += board.loaded[index];
+      });
+      return commit(
+        town,
+        { inventory, trade: { ...board, selected: null, loaded: [0, 0] } },
+        'Charter canceled. Reserved cargo returned to storage.',
+      );
+    }
+    if (!charterReady(board))
+      return reject(
+        town,
+        'Collect the remaining cargo in each listed district.',
+      );
+    const destination = offer.stops[1];
+    const districts = town.districts.slice();
+    districts[destination.district] = {
+      ...districts[destination.district],
+      trainedGood: destination.good,
+      trainingRank: offer.trainingRank,
+    };
+    return commit(
+      town,
+      {
+        districts,
+        coins: town.coins + offer.coins,
+        xp: town.xp + offer.xp,
+        trade: nextTradeBoard(districts, board.round + 1),
+      },
+      `Charter delivered! +${offer.coins} coins · +${offer.xp} XP. ${districtName(destination.district)} produces +${offer.trainingRank} ${GOODS[destination.good].toLowerCase()} per batch.`,
+    );
+  }
+  if (action.type === 'hostGathering') {
+    const district = town.districts[action.district];
+    if (!district) return reject(town, 'Choose a district you own.');
+    const offer = getGathering(town, action.district);
+    if (
+      !offer.ready ||
+      offer.round !== action.round ||
+      !offer.choices.includes(action.kind)
+    ) {
+      return reject(
+        town,
+        'Check the current gathering choices in this district.',
+      );
+    }
+    const districts = town.districts.slice();
+    districts[action.district] = {
+      ...district,
+      gathering: {
+        round: offer.round,
+        progress: 0,
+        active: action.kind,
+        remaining: GATHERING_COLLECTIONS,
+      },
+    };
+    return commit(
+      town,
+      { districts },
+      `${GATHERINGS[action.kind].name} is underway in ${districtName(action.district)}!`,
+    );
+  }
   if (action.type === 'sell') {
     if (
       !Object.hasOwn(GOODS, action.good) ||
@@ -547,7 +913,11 @@ export function applyAction(
     if (town.coins < project.cost || !canAfford(town.inventory, project.needs))
       return reject(town, 'Gather the project goods and coins first.');
     const districts = town.districts.slice();
-    districts[action.district] = { ...district, civicStage: project.stage };
+    districts[action.district] = {
+      ...district,
+      civicStage: project.stage,
+      gathering: advanceGathering(town, district, 'fundProject'),
+    };
     return commit(
       town,
       {
@@ -610,13 +980,26 @@ export function applyAction(
       ...createPlot(kind, now),
       readyAt: now,
     };
+    const districts: District[] = [
+      ...town.districts,
+      {
+        id,
+        terrain: (id % 4) as District['terrain'],
+        civicStage: 0,
+        plots,
+        gathering: firstGathering(id),
+        trainedGood: null,
+        trainingRank: 0,
+      },
+    ];
     return commit(
       town,
       {
         coins: town.coins - cost,
         xp: town.xp + 24,
         activeDistrict: id,
-        districts: [...town.districts, { id, civicStage: 0, plots }],
+        districts,
+        trade: town.trade ?? nextTradeBoard(districts, 1),
       },
       `${districtName(id)} is yours. Its first harvest is ready!`,
     );
@@ -674,6 +1057,7 @@ export function applyAction(
           districtId,
           action.plot,
           createPlot(action.kind, now, districtId),
+          'build',
         ),
         coins: town.coins - recipe.cost,
         xp: town.xp + 12,
@@ -694,7 +1078,13 @@ export function applyAction(
     return commit(
       town,
       {
-        districts: replacePlot(town, districtId, action.plot, improved),
+        districts: replacePlot(
+          town,
+          districtId,
+          action.plot,
+          improved,
+          'upgrade',
+        ),
         coins: town.coins - cost,
         xp: town.xp + 8,
       },
@@ -705,27 +1095,37 @@ export function applyAction(
   if (action.type === 'collect') {
     if (plot.readyAt === null || plot.readyAt > now)
       return reject(town, 'This harvest is still growing.');
-    const count = productionAmount(plot);
+    const count = productionAmount(plot, district);
+    const { board, cargo } = loadCargo(
+      town.trade,
+      districtId,
+      recipe.good,
+      count,
+    );
     const next = {
       ...plot,
       readyAt: workshop(plot.kind)
         ? null
         : now + productionDuration(plot, districtId),
     };
-    const coins = 3 + district.civicStage * 2;
+    const coins = harvestCoins(district);
     return commit(
       town,
       {
         inventory: {
           ...town.inventory,
-          [recipe.good]: town.inventory[recipe.good] + count,
+          [recipe.good]: town.inventory[recipe.good] + count - cargo,
         },
-        districts: replacePlot(town, districtId, action.plot, next),
+        trade: board,
+        districts: replacePlot(town, districtId, action.plot, next, 'collect'),
         xp: town.xp + 4,
         coins: town.coins + coins,
         harvests: town.harvests + 1,
       },
-      `+${count} ${GOODS[recipe.good].toLowerCase()} · +${coins} coins · +4 XP`,
+      cargo
+        ? `Harvested ${count} ${GOODS[recipe.good].toLowerCase()} · ${cargo} freight, ${count - cargo} storage · +${coins} coins · +4 XP`
+        : `+${count} ${GOODS[recipe.good].toLowerCase()} · +${coins} coins · +4 XP`,
+      { good: recipe.good, amount: count, cargo },
     );
   }
 
@@ -737,10 +1137,16 @@ export function applyAction(
     town,
     {
       inventory: changeBasket(town.inventory, recipe.inputs, -1),
-      districts: replacePlot(town, districtId, action.plot, {
-        ...plot,
-        readyAt: now + productionDuration(plot, districtId),
-      }),
+      districts: replacePlot(
+        town,
+        districtId,
+        action.plot,
+        {
+          ...plot,
+          readyAt: now + productionDuration(plot, districtId),
+        },
+        'produce',
+      ),
     },
     `${recipe.name} started making ${GOODS[recipe.good].toLowerCase()}.`,
   );
@@ -781,6 +1187,89 @@ function validOrder(value: unknown, index: number) {
       ([good, amount]) =>
         Object.hasOwn(GOODS, good) && whole(amount) && amount > 0,
     )
+  );
+}
+
+function validTradeBoard(value: unknown, districts: District[]) {
+  if (
+    !record(value) ||
+    !whole(value.round) ||
+    !value.round ||
+    !Array.isArray(value.offers) ||
+    value.offers.length !== 2 ||
+    !Array.isArray(value.loaded) ||
+    value.loaded.length !== 2 ||
+    !value.loaded.every(whole)
+  )
+    return false;
+  const ids = new Set<string>();
+  for (const offer of value.offers) {
+    if (
+      !record(offer) ||
+      typeof offer.id !== 'string' ||
+      ids.has(offer.id) ||
+      !whole(offer.coins) ||
+      !whole(offer.xp) ||
+      !whole(offer.trainingRank) ||
+      offer.trainingRank < 1 ||
+      offer.trainingRank > 3 ||
+      !Array.isArray(offer.stops) ||
+      offer.stops.length !== 2
+    )
+      return false;
+    ids.add(offer.id);
+    for (const [i, stop] of offer.stops.entries()) {
+      if (
+        !record(stop) ||
+        !whole(stop.district) ||
+        !districts[stop.district] ||
+        !whole(stop.quantity) ||
+        !stop.quantity ||
+        typeof stop.good !== 'string' ||
+        !Object.hasOwn(GOODS, stop.good) ||
+        !districts[stop.district].plots.some(
+          (p) => p && BUILDINGS[p.kind].good === stop.good,
+        ) ||
+        (offer.id === value.selected && value.loaded[i] > stop.quantity)
+      )
+        return false;
+    }
+    if (offer.stops[0].district === offer.stops[1].district) return false;
+  }
+  if (value.selected === null)
+    return value.loaded.every((amount) => amount === 0);
+  return typeof value.selected === 'string' && ids.has(value.selected);
+}
+
+function validGathering(value: unknown) {
+  if (
+    !record(value) ||
+    !whole(value.round) ||
+    value.round < 1 ||
+    !whole(value.progress) ||
+    value.progress > REQUIRED_GATHERING_POINTS ||
+    !whole(value.remaining)
+  )
+    return false;
+  if (
+    value.offered !== undefined &&
+    (value.progress !== REQUIRED_GATHERING_POINTS ||
+      !Array.isArray(value.offered) ||
+      value.offered.length < 1 ||
+      value.offered.length > 2 ||
+      new Set(value.offered).size !== value.offered.length ||
+      !value.offered.every(
+        (kind) => typeof kind === 'string' && Object.hasOwn(GATHERINGS, kind),
+      ))
+  )
+    return false;
+  if (value.active === null) return value.remaining === 0;
+  return (
+    typeof value.active === 'string' &&
+    Object.hasOwn(GATHERINGS, value.active) &&
+    value.progress === 0 &&
+    value.remaining > 0 &&
+    value.remaining <= GATHERING_COLLECTIONS
   );
 }
 
@@ -828,6 +1317,22 @@ export function decodeTown(raw: string | null): Town | null {
         return null;
       if (district.civicStage === undefined) district.civicStage = 0;
       if (!whole(district.civicStage)) return null;
+      if (district.terrain === undefined) district.terrain = index % 3;
+      if (!whole(district.terrain) || district.terrain > 3) return null;
+      if (district.gathering === undefined)
+        district.gathering = firstGathering(index);
+      if (!validGathering(district.gathering)) return null;
+      if (district.trainedGood === undefined) district.trainedGood = null;
+      if (district.trainingRank === undefined) district.trainingRank = 0;
+      if (
+        !whole(district.trainingRank) ||
+        district.trainingRank > 3 ||
+        (district.trainingRank === 0) !== (district.trainedGood === null) ||
+        (district.trainedGood !== null &&
+          (typeof district.trainedGood !== 'string' ||
+            !Object.hasOwn(GOODS, district.trainedGood)))
+      )
+        return null;
     }
     if (
       !Array.isArray(value.orders) ||
@@ -840,7 +1345,12 @@ export function decodeTown(raw: string | null): Town | null {
       !value.pendingWalks.every((t) => typeof t === 'string' && t.length <= 80)
     )
       return null;
-    return value as unknown as Town;
+    const town = value as unknown as Town;
+    if (value.trade == null)
+      town.trade =
+        town.districts.length > 1 ? nextTradeBoard(town.districts, 1) : null;
+    else if (!validTradeBoard(value.trade, town.districts)) return null;
+    return town;
   } catch {
     return null;
   }
