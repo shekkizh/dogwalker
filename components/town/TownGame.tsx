@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -43,7 +44,11 @@ import {
   GOODS,
   getGathering,
   getTradeBoard,
+  getRegion,
+  productionInputs,
   charterReady,
+  cargoForHarvest,
+  platformInvestments,
   GATHERINGS,
   canAfford,
   districtName,
@@ -54,6 +59,9 @@ import {
   population,
   productionAmount,
   productionDuration,
+  currentCycleDuration,
+  irrigationBonus,
+  irrigationBonusAt,
   salePrice,
   upgradeCost,
   type ActionResult,
@@ -73,6 +81,14 @@ import TownMap from './TownMap';
 import { SaveTransfer } from './SaveTransfer';
 import { CharterSummary, TradeCharters } from './TradeCharters';
 import { CivicProject } from './CivicProject';
+import { AtlasReturn, useReturnVisit } from './AtlasReturn';
+import { DistrictDirectory } from './DistrictDirectory';
+import {
+  RegionalAtlas,
+  RegionalEntry,
+  RegionalNetwork,
+  type RegionalGoal,
+} from './RegionalAtlas';
 import { GatheringArt, GatheringView } from './GatheringView';
 import './town.css';
 
@@ -85,7 +101,8 @@ type Section =
   | 'settings'
   | 'civic'
   | 'gathering'
-  | 'charter';
+  | 'charter'
+  | 'region';
 const tools = [
   { section: 'build', label: 'Build' },
   { section: 'stock', label: 'Storage' },
@@ -100,6 +117,7 @@ const actionCues: Partial<Record<TownAction['type'], TownSoundCue>> = {
   build: 'build',
   upgrade: 'build',
   fundProject: 'build',
+  commissionWork: 'build',
   expand: 'build',
   hostGathering: 'gathering',
   acceptCharter: 'open',
@@ -110,6 +128,13 @@ const actionCues: Partial<Record<TownAction['type'], TownSoundCue>> = {
 };
 const buildings = Object.keys(BUILDINGS) as BuildingKind[];
 const goods = Object.keys(GOODS) as Good[];
+const unitOfGood: Record<Good, string> = {
+  wheat: 'wheat',
+  apples: 'apple',
+  bread: 'loaf of bread',
+  milk: 'milk',
+  cheese: 'cheese',
+};
 const format = new Intl.NumberFormat('en-US');
 const producerFor = (good: Good) =>
   buildings.find((kind) => BUILDINGS[kind].good === good)!;
@@ -177,6 +202,18 @@ function ResidentPortrait({ resident }: { resident: string }) {
     return <Art name={resident.toLowerCase()} className="wb-portrait" />;
   }
   return <span className="wb-monogram">{resident[0]}</span>;
+}
+
+function ParcelCredit({ offer, request }: { offer: Order; request: Order }) {
+  const good = (Object.keys(request.needs) as Good[]).find(
+    (item) => (request.needs[item] ?? 0) > (offer.needs[item] ?? 0),
+  );
+  if (!good) return null;
+  return (
+    <small className="wb-parcel-credit">
+      A market parcel covers 1 {unitOfGood[good]}.
+    </small>
+  );
 }
 
 function Rewards({ order }: { order: Order }) {
@@ -282,25 +319,23 @@ function Sheet({
   );
 }
 
-function districtProduction(district: District, now: number) {
-  const production = district.plots.flatMap((plot) =>
-    plot?.readyAt == null ? [] : [plot.readyAt],
-  );
-  const ready = production.filter((deadline) => deadline <= now).length;
-  if (ready) return `${ready} ${ready === 1 ? 'batch' : 'batches'} ready`;
-  if (production.length)
-    return `Next batch in ${Math.ceil((Math.min(...production) - now) / 1000)}s`;
-  return 'Workshops are idle';
-}
-
-function plotStatus(plot: Plot, now: number) {
-  if (plot.readyAt === null) return 'Ready to start';
+function plotStatus(
+  plot: Plot,
+  district: District,
+  now: number,
+  inventory: Record<Good, number>,
+) {
+  if (plot.readyAt === null)
+    return canAfford(inventory, productionInputs(plot, district))
+      ? 'Ready to start'
+      : 'Needs ingredients';
   if (plot.readyAt <= now) return 'Ready to collect';
   return `Ready in ${Math.ceil((plot.readyAt - now) / 1000)}s`;
 }
 
 function TownGame() {
   const { town, ready, now, perform, restore, saveWarning } = useTown();
+  const away = useReturnVisit(ready, town.generation);
   const [section, setSection] = useState<Section | null>(null);
   const [selected, setSelected] = useState(0);
   const [orderSlot, setOrderSlot] = useState(0);
@@ -313,7 +348,13 @@ function TownGame() {
   const folded = foldPreference ?? compact;
   const [zoom, setZoom] = useState(1);
   const [viewKey, setViewKey] = useState(0);
-  const [focusPlot, setFocusPlot] = useState<number | null>(null);
+  const workRequest = useRef(0);
+  const [focus, setFocus] = useState<
+    { kind: 'plot'; index: number } | { kind: 'work'; request: number } | null
+  >(null);
+  const focusPlot = focus?.kind === 'plot' ? focus.index : null;
+  const setFocusPlot = (index: number | null) =>
+    setFocus(index == null ? null : { kind: 'plot', index });
   const [toast, setToast] = useState<{
     id: number;
     message: string;
@@ -342,6 +383,7 @@ function TownGame() {
     good: Good;
     amount: number;
     cargo?: number;
+    platformCargo?: number;
   } | null>(null);
   const working = useRef(false);
   const audio = useRef<ReturnType<typeof createTownSound> | null>(null);
@@ -361,10 +403,15 @@ function TownGame() {
   const currentPlot = district.plots[selected];
   const gathering = getGathering(town, district.id);
   const tradeBoard = getTradeBoard(town);
+  const region = useMemo(() => getRegion(town), [town]);
+  const residents = useMemo(() => population(town), [town]);
   const currentCharter = tradeBoard?.offers.find(
     (offer) => offer.id === tradeBoard.selected,
   );
   const waitingCharter = tradeBoard && charterReady(tradeBoard);
+  const settlementChoice = Boolean(
+    currentCharter && platformInvestments(town, currentCharter).length,
+  );
   const gatheringBadge = gathering.active
     ? String(gathering.remaining)
     : gathering.ready
@@ -496,7 +543,7 @@ function TownGame() {
       (result) => {
         const receipt = result.harvest ?? {
           good: BUILDINGS[plot.kind].good,
-          amount: productionAmount(plot, district),
+          amount: productionAmount(plot, district, now),
         };
         setHarvestReward((previous) => ({
           id: (previous?.id ?? 0) + 1,
@@ -521,26 +568,65 @@ function TownGame() {
     setSection(district.plots[index] ? 'plot' : 'build');
   }
 
-  function findGoods(good: Good, restrictedDistrict?: number) {
-    const producingDistricts =
+  type Source = { plot: Plot; district: District; index: number };
+  const producers = useMemo(() => {
+    const byGood: Record<Good, Source[]> = {
+      wheat: [],
+      apples: [],
+      bread: [],
+      milk: [],
+      cheese: [],
+    };
+    // Keep local producers first to avoid a trip when two batches are equally useful.
+    for (const owned of [
+      district,
+      ...town.districts.filter((item) => item.id !== district.id),
+    ]) {
+      owned.plots.forEach((plot, index) => {
+        if (plot)
+          byGood[BUILDINGS[plot.kind].good].push({
+            plot,
+            index,
+            district: owned,
+          });
+      });
+    }
+    return byGood;
+  }, [district, town.districts]);
+
+  function reservedForCharter(plot: Plot, owned = district) {
+    return cargoForHarvest(
+      town,
+      owned.id,
+      BUILDINGS[plot.kind].good,
+      productionAmount(plot, owned, now),
+    ).cargo;
+  }
+
+  function supplier(good: Good, restrictedDistrict?: number) {
+    const choices =
       restrictedDistrict == null
-        ? [
-            district,
-            ...town.districts.filter((item) => item.id !== district.id),
-          ]
-        : [town.districts[restrictedDistrict]];
-    const sources = producingDistricts.flatMap((source) =>
-      source.plots.flatMap((plot, index) =>
-        plot && BUILDINGS[plot.kind].good === good
-          ? [{ plot, index, id: source.id }]
-          : [],
-      ),
+        ? producers[good]
+        : producers[good].filter(
+            (site) => site.district.id === restrictedDistrict,
+          );
+    const ripe = choices.filter(
+      (site) => site.plot.readyAt != null && site.plot.readyAt <= now,
     );
-    // Prefer a harvest that is already waiting, even if it is across town.
-    const source =
-      sources.find(
-        (item) => item.plot.readyAt !== null && item.plot.readyAt <= now,
-      ) ?? sources[0];
+    // A resident or workshop needs pantry stock. An entirely earmarked local
+    // batch cannot satisfy that need if another district has unreserved stock.
+    return (
+      ripe.find(
+        (site) =>
+          productionAmount(site.plot, site.district, now) >
+          reservedForCharter(site.plot, site.district),
+      ) ??
+      ripe[0] ??
+      choices[0]
+    );
+  }
+
+  function inspectSource(source: Source | undefined) {
     if (!source) {
       show('build');
       return;
@@ -550,46 +636,122 @@ function TownGame() {
       setFocusPlot(source.index);
       setSection('plot');
     };
-    if (source.id !== district.id)
-      void act({ type: 'visit', district: source.id }, inspect);
+    if (source.district.id !== district.id)
+      void act({ type: 'visit', district: source.district.id }, inspect);
     else inspect();
+  }
+
+  function findGoods(good: Good, restrictedDistrict?: number) {
+    inspectSource(supplier(good, restrictedDistrict));
   }
 
   function orderAction(order: Order) {
     const missing = (Object.keys(order.needs) as Good[]).find(
-      (g) => town.inventory[g] < (order.needs[g] ?? 0),
+      (good) => town.inventory[good] < (order.needs[good] ?? 0),
     );
-    const waiting = missing
-      ? district.plots.findIndex(
-          (plot) =>
-            plot?.readyAt != null &&
-            plot.readyAt <= now &&
-            BUILDINGS[plot.kind].good === missing,
-        )
-      : -1;
-    const waitingPlot = district.plots[waiting];
-    const label =
-      waitingPlot && missing
-        ? `${Object.keys(BUILDINGS[waitingPlot.kind].inputs).length ? 'Collect' : 'Harvest'} ${productionAmount(waitingPlot, district)} ${GOODS[missing].toLowerCase()}`
-        : missing
-          ? `Visit ${BUILDINGS[producerFor(missing)].name.toLowerCase()}`
-          : 'Deliver order';
-    return (
+    if (!missing)
+      return (
+        <button
+          className="wb-primary"
+          disabled={unavailable}
+          onClick={() =>
+            void act({ type: 'deliver', slot: order.slot, id: order.id })
+          }
+        >
+          Deliver order
+          <ArrowRight size={16} />
+        </button>
+      );
+    const source = supplier(missing);
+    const ready = source?.plot.readyAt != null && source.plot.readyAt <= now;
+    const local = source?.district.id === district.id;
+    const amount =
+      source && ready ? productionAmount(source.plot, source.district, now) : 0;
+    const reserved =
+      source && ready ? reservedForCharter(source.plot, source.district) : 0;
+    const fullyReserved = reserved > 0 && reserved === amount;
+    const good = GOODS[missing].toLowerCase();
+    let label = `Visit ${BUILDINGS[producerFor(missing)].name.toLowerCase()}`;
+    if (source && !local)
+      label = `Visit ${districtName(source.district.id)} for ${good}`;
+    else if (source && ready) {
+      const verb = Object.keys(BUILDINGS[source.plot.kind].inputs).length
+        ? 'Collect'
+        : 'Harvest';
+      label = fullyReserved
+        ? `Load ${amount} ${good} for charter`
+        : `${verb} ${amount} ${good}`;
+    }
+    const button = (
       <button
         className="wb-primary"
         disabled={unavailable}
         onClick={() =>
-          waiting >= 0
-            ? collectPlot(waiting, true)
-            : missing
-              ? findGoods(missing)
-              : void act({ type: 'deliver', slot: order.slot, id: order.id })
+          source && ready && local
+            ? collectPlot(source.index, true)
+            : inspectSource(source)
         }
       >
         {label}
         <ArrowRight size={16} />
       </button>
     );
+    if (!reserved) return button;
+    return (
+      <div className="wb-order-allocation">
+        <small>
+          {fullyReserved
+            ? `Charter reserves all ${amount} ${good}. ${order.resident} still needs ${(order.needs[missing] ?? 0) - town.inventory[missing]}.`
+            : `${reserved} of ${amount} for charter cargo`}
+        </small>
+        {button}
+        {fullyReserved && (
+          <button className="wb-review-charter" onClick={() => show('charter')}>
+            Review charter
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  function visitGoal(goal: RegionalGoal) {
+    const owner = town.districts[goal.district];
+    if (goal.kind === 'harvest' || goal.kind === 'craft') {
+      const workshopGoal = goal.kind === 'craft';
+      const sites = owner.plots.flatMap((plot, index) =>
+        plot &&
+        Boolean(Object.keys(BUILDINGS[plot.kind].inputs).length) ===
+          workshopGoal
+          ? [{ plot, index, district: owner }]
+          : [],
+      );
+      const target =
+        sites.find(
+          (site) => site.plot.readyAt != null && site.plot.readyAt <= now,
+        ) ??
+        sites.find(
+          (site) =>
+            site.plot.readyAt === null &&
+            canAfford(town.inventory, productionInputs(site.plot, owner)),
+        ) ??
+        sites[0];
+      inspectSource(target);
+      return;
+    }
+    const next = goal.kind === 'gather' ? 'gathering' : 'orders';
+    if (owner.id === district.id) show(next);
+    else void act({ type: 'visit', district: owner.id }, () => show(next));
+  }
+
+  function viewWork(id: number) {
+    const locate = () => {
+      workRequest.current++;
+      setFocus({ kind: 'work', request: workRequest.current });
+      setToast(null);
+      close();
+    };
+    if (id === district.id) locate();
+    else void act({ type: 'visit', district: id }, locate);
   }
 
   function exploreDistrict(id: number) {
@@ -617,32 +779,34 @@ function TownGame() {
 
   function plotPanel(plot: Plot) {
     const recipe = BUILDINGS[plot.kind];
-    const duration = productionDuration(plot, district.id);
+    const nextDuration = productionDuration(plot, district);
+    const duration =
+      plot.readyAt != null
+        ? currentCycleDuration(plot, district)
+        : nextDuration;
     const available = plot.readyAt !== null && plot.readyAt <= now;
     const idle = plot.readyAt === null;
     const progress = idle
       ? 0
       : Math.min(1, Math.max(0, 1 - (plot.readyAt! - now) / duration));
-    const missing = (Object.keys(recipe.inputs) as Good[]).find(
-      (good) => town.inventory[good] < (recipe.inputs[good] ?? 0),
+    const inputs = productionInputs(plot, district);
+    const missing = (Object.keys(inputs) as Good[]).find(
+      (good) => town.inventory[good] < (inputs[good] ?? 0),
     );
     const cost = upgradeCost(plot);
     const baseYield = productionAmount(plot);
     const training =
       district.trainedGood === recipe.good ? district.trainingRank : 0;
+    const irrigation = irrigationBonus(plot, now);
+    const bonusAt = irrigationBonusAt(plot);
     const gatheringBonus =
-      productionAmount(plot, district) - baseYield - training;
-    const match =
-      currentCharter?.stops.findIndex(
-        (stop) => stop.district === district.id && stop.good === recipe.good,
-      ) ?? -1;
-    const toCargo =
-      tradeBoard && currentCharter && match >= 0
-        ? Math.min(
-            productionAmount(plot, district),
-            currentCharter.stops[match].quantity - tradeBoard.loaded[match],
-          )
-        : 0;
+      productionAmount(plot, district, now) - baseYield - training - irrigation;
+    const allocation = cargoForHarvest(
+      town,
+      district.id,
+      recipe.good,
+      productionAmount(plot, district, now),
+    );
     return (
       <>
         <div className="wb-producer">
@@ -662,15 +826,15 @@ function TownGame() {
             <p>{recipe.description}</p>
             <div className="wb-line">
               <Timer size={13} />
-              {Math.ceil(duration / 1000)}s per batch
+              {Math.ceil(nextDuration / 1000)}s for the next batch
             </div>
           </div>
         </div>
         <div className="wb-production">
           <div>
-            <b>{plotStatus(plot, now)}</b>
+            <b>{plotStatus(plot, district, now, town.inventory)}</b>
             <span>
-              {productionAmount(plot, district)}{' '}
+              {productionAmount(plot, district, now)}{' '}
               {GOODS[recipe.good].toLowerCase()}
             </span>
           </div>
@@ -678,28 +842,59 @@ function TownGame() {
             <i style={{ width: `${progress * 100}%` }} />
           </div>
         </div>
+        {bonusAt != null && (
+          <p className="wb-trade-note">
+            <Sprout size={13} />
+            {irrigation
+              ? `Canal water added 1 extra ${unitOfGood[recipe.good]} to this harvest.`
+              : `Leave this irrigated batch for ${Math.max(1, Math.ceil((bonusAt - now) / 1000))}s to gain 1 extra ${unitOfGood[recipe.good]}.`}
+          </p>
+        )}
+        {district.platform?.mode === 'express' && (
+          <p className="wb-trade-note">
+            <Route size={13} />
+            Express platform shortens new batches by{' '}
+            {district.platform.tier * 10}%.
+          </p>
+        )}
+        {district.network.water > 0 && !Object.keys(recipe.inputs).length && (
+          <p className="wb-trade-note">
+            <Sprout size={13} />
+            One stored water shortens the next growing cycle by 40%.
+          </p>
+        )}
+        {district.network.supplies > 0 &&
+          Object.keys(recipe.inputs).length > 0 && (
+            <p className="wb-trade-note">
+              <Flag size={13} />
+              One guild supply replaces an ingredient in the next batch.
+            </p>
+          )}
         {training > 0 && (
           <p className="wb-trade-note">
             <Flag size={13} />
             Regional training adds {training} per batch.
           </p>
         )}
-        {toCargo > 0 && (
+        {allocation.cargo > 0 && (
           <p className="wb-trade-note">
             <Flag size={13} />
-            {toCargo} from this batch will load your trade charter.
+            <span>
+              {allocation.cargo} from this batch will load your trade charter.
+              {allocation.platformCargo > 0 && (
+                <> Local partners supply {allocation.platformCargo} more.</>
+              )}
+            </span>
           </p>
         )}
-        {idle && (
-          <Ingredients needs={recipe.inputs} inventory={town.inventory} />
-        )}
+        {idle && <Ingredients needs={inputs} inventory={town.inventory} />}
         {available ? (
           <button
             className="wb-primary"
             disabled={unavailable}
             onClick={() => collectPlot(selected, true)}
           >
-            Collect {productionAmount(plot, district)}{' '}
+            Collect {productionAmount(plot, district, now)}{' '}
             {GOODS[recipe.good].toLowerCase()}
             <ArrowDownToLine size={16} />
           </button>
@@ -773,19 +968,25 @@ function TownGame() {
 
   return (
     <Feedback.Provider value={toast?.origin === section ? toast.message : ''}>
-      <main className={`wb-game${motion ? '' : ' wb-still'}`}>
+      <main
+        className={`wb-game${motion ? '' : ' wb-still'}`}
+        data-chartering={Boolean(currentCharter) || undefined}
+      >
         <TownMap
           town={town}
           districtIndex={district.id}
           now={now}
           onSelectPlot={selectPlot}
           onSelectCivic={() => setSection('civic')}
+          onSelectTrade={() => setSection('charter')}
+          onSelectRegion={() => setSection('region')}
           onSelectGathering={() => setSection('gathering')}
           harvestReward={harvestReward}
           zoom={zoom}
           resetViewKey={viewKey}
           reducedMotion={!motion}
           focusedPlot={focusPlot}
+          focusedWork={focus?.kind === 'work' ? focus.request : null}
         />
         <div className="wb-edge" aria-hidden="true" />
         <header className="wb-top">
@@ -819,7 +1020,7 @@ function TownGame() {
                   <UsersRound size={21} />
                 </span>
                 <span>
-                  <b>{format.format(population(town))}</b>
+                  <b>{format.format(residents)}</b>
                   <small>Residents</small>
                 </span>
               </div>
@@ -859,6 +1060,7 @@ function TownGame() {
                     : '’s order is ready'}
                 </span>
               </div>
+              <ParcelCredit offer={ticket} request={town.orders[ticket.slot]} />
               {orderAction(ticket)}
             </div>
           )}
@@ -876,6 +1078,7 @@ function TownGame() {
                 <small>Reward</small>
                 <Rewards order={ticket} />
               </div>
+              <ParcelCredit offer={ticket} request={town.orders[ticket.slot]} />
               {orderAction(ticket)}
             </div>
           )}
@@ -891,7 +1094,7 @@ function TownGame() {
                 className="wb-freight-pin"
                 disabled={unavailable}
                 onClick={() =>
-                  waitingCharter
+                  waitingCharter && !settlementChoice
                     ? void act({
                         type: 'dispatchCharter',
                         id: currentCharter.id,
@@ -901,7 +1104,9 @@ function TownGame() {
               >
                 <Route size={15} />
                 {waitingCharter
-                  ? 'Dispatch charter'
+                  ? settlementChoice
+                    ? 'Settle charter'
+                    : 'Dispatch charter'
                   : `Cargo ${tradeBoard.loaded[0] + tradeBoard.loaded[1]}/${currentCharter.stops[0].quantity + currentCharter.stops[1].quantity}`}
                 <ChevronRight size={13} />
               </button>
@@ -924,7 +1129,13 @@ function TownGame() {
               key={tool.section}
               onClick={() => show(tool.section)}
               aria-keyshortcuts={String(i + 1)}
-              title={tool.section === 'gathering' ? gatheringLabel : undefined}
+              title={
+                tool.section === 'gathering'
+                  ? gatheringLabel
+                  : tool.section === 'districts' && region?.ready
+                    ? 'Your region is ready to commission a public work.'
+                    : undefined
+              }
             >
               <span className="wb-tool-art">
                 {tool.section === 'gathering' ? (
@@ -941,6 +1152,11 @@ function TownGame() {
                   </>
                 ) : (
                   <Art name={tool.section} />
+                )}
+                {tool.section === 'districts' && region?.ready && (
+                  <i aria-hidden="true">
+                    <Flag size={10} />
+                  </i>
                 )}
                 {tool.section === 'orders' &&
                   (claims > 0 || waitingCharter) && (
@@ -1047,7 +1263,14 @@ function TownGame() {
                           <b>{entry.name}</b>
                           <small>
                             {entry.yield} {GOODS[entry.good].toLowerCase()} ·{' '}
-                            {entry.duration / 1000}s
+                            {Math.ceil(
+                              productionDuration(
+                                { kind, level: 1, readyAt: null },
+                                district,
+                                false,
+                              ) / 1000,
+                            )}
+                            s
                           </small>
                         </div>
                         <button
@@ -1198,6 +1421,10 @@ function TownGame() {
                     </button>
                   </div>
                   <Ingredients needs={order.needs} inventory={town.inventory} />
+                  <ParcelCredit
+                    offer={order}
+                    request={town.orders[order.slot]}
+                  />
                   <div className="wb-order-bottom">
                     <Rewards order={order} />
                     {orderAction(order)}
@@ -1227,7 +1454,9 @@ function TownGame() {
                 busy={unavailable}
                 onAccept={(id) => void act({ type: 'acceptCharter', id })}
                 onCancel={(id) => void act({ type: 'cancelCharter', id })}
-                onDispatch={(id) => void act({ type: 'dispatchCharter', id })}
+                onDispatch={(id, investment) =>
+                  void act({ type: 'dispatchCharter', id, investment })
+                }
                 onVisit={(stop: TradeStop) =>
                   findGoods(stop.good, stop.district)
                 }
@@ -1241,6 +1470,31 @@ function TownGame() {
           </Sheet>
         )}
 
+        {section === 'region' && region && (
+          <Sheet
+            title="Regional atlas"
+            context="Willowbrook"
+            icon={<Art name="districts" />}
+            close={close}
+          >
+            <RegionalAtlas
+              region={region}
+              town={town}
+              busy={unavailable}
+              onGoal={visitGoal}
+              onViewWork={viewWork}
+              onCommission={(kind) =>
+                void act({
+                  type: 'commissionWork',
+                  chapter: region.chapter,
+                  kind,
+                })
+              }
+            />
+            <RegionalNetwork town={town} />
+          </Sheet>
+        )}
+
         {section === 'districts' && (
           <Sheet
             title="District atlas"
@@ -1248,40 +1502,26 @@ function TownGame() {
             icon={<Art name="districts" />}
             close={close}
           >
-            <div className="wb-district-list">
-              {town.districts.map((item) => (
-                <button
-                  key={item.id}
-                  onClick={() => exploreDistrict(item.id)}
-                  disabled={unavailable}
-                >
-                  <Image
-                    unoptimized
-                    width={120}
-                    height={80}
-                    alt=""
-                    src={`/town/${terrainArt(item.terrain)}.webp`}
-                  />
-                  <span>
-                    <b>{districtName(item.id)}</b>
-                    <small>
-                      {item.plots.filter(Boolean).length} of {item.plots.length}{' '}
-                      plots in use · {districtProduction(item, now)}
-                    </small>
-                    {item.trainedGood && (
-                      <small className="wb-trained">
-                        {GOODS[item.trainedGood]} training +{item.trainingRank}
-                      </small>
-                    )}
-                  </span>
-                  {item.id === district.id ? (
-                    <span className="wb-tag">Here</span>
-                  ) : (
-                    <ChevronRight size={16} />
-                  )}
-                </button>
-              ))}
-            </div>
+            <AtlasReturn
+              town={town}
+              now={now}
+              away={away}
+              onVisit={(id, index) => {
+                const owner = town.districts[id];
+                const plot = owner.plots[index];
+                if (plot) inspectSource({ district: owner, index, plot });
+              }}
+            />
+            {region && (
+              <RegionalEntry region={region} onOpen={() => show('region')} />
+            )}
+            <DistrictDirectory
+              districts={town.districts}
+              activeDistrict={district.id}
+              disabled={unavailable}
+              now={now}
+              onVisit={exploreDistrict}
+            />
             <div className="wb-next">
               <Image
                 unoptimized
@@ -1291,7 +1531,7 @@ function TownGame() {
                 height={130}
                 alt=""
                 className="wb-next-art"
-                src={`/town/${terrainArt(nextDistrict % 4)}.webp`}
+                src={`/town/atlas/${terrainArt(nextDistrict % 4)}.webp`}
               />
               <div className="wb-small-label">
                 <MapPin size={12} /> Neighboring district
@@ -1364,8 +1604,11 @@ function TownGame() {
             }
             close={close}
           >
+            <RegionalNetwork town={town} />
             <GatheringView
               gathering={gathering}
+              inventory={town.inventory}
+              onIngredient={(good) => findGoods(good)}
               district={district}
               now={now}
               busy={unavailable}

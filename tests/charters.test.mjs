@@ -10,6 +10,7 @@ import {
   charterReady,
   productionAmount,
   productionDuration,
+  platformInvestments,
   canAfford,
   getLevel,
   expansionCost,
@@ -113,6 +114,8 @@ function campaign(policy) {
     shipments: 0,
     reserved: 0,
     payout: 0,
+    invested: 0,
+    partnerCargo: 0,
     training: 0,
     bread: 0,
     breadBonus: 0,
@@ -146,10 +149,14 @@ function campaign(policy) {
               ...d.plots
                 .filter((p) => p && BUILDINGS[p.kind].good === stop.good)
                 .map((p) => {
-                  const cycle = productionDuration(p, d.id);
+                  const cycle = productionDuration(p, d);
                   const ready = p.readyAt ?? clock + cycle;
                   const batches = Math.ceil(
-                    stop.quantity / productionAmount(p, d),
+                    stop.quantity /
+                      (productionAmount(p, d) +
+                        (d.platform?.mode === 'cooperative'
+                          ? d.platform.tier
+                          : 0)),
                   );
                   return Math.max(0, ready - clock) + (batches - 1) * cycle;
                 }),
@@ -169,19 +176,38 @@ function campaign(policy) {
       const destination = selected.stops[1];
       const prior = town.districts[destination.district];
       output.shipments++;
-      output.payout += selected.coins;
+      // The bakery reinvests in faster cycles; the carrier pools loads
+      // with local partners. Both take cash once the chosen service is built.
+      const investment = platformInvestments(town, selected).find(
+        (choice) =>
+          choice.mode === (policy === 'baker' ? 'express' : 'cooperative'),
+      );
+      output.payout += investment?.coins ?? selected.coins;
+      output.invested += investment?.cost ?? 0;
       if (prior.trainedGood && prior.trainedGood !== destination.good)
         output.retrained++;
       if (selected.trainingRank === 3) output.mastered++;
       destinationVisits.add(destination.district);
-      take({ type: 'dispatchCharter', id: selected.id });
+      take({
+        type: 'dispatchCharter',
+        id: selected.id,
+        investment: investment?.mode,
+      });
       const trained = town.districts[destination.district];
       assert.equal(trained.trainedGood, destination.good);
-      const expectedRank = prior.trainedGood === destination.good ? Math.min(prior.trainingRank + 1, 3) : 1;
+      const expectedRank =
+        prior.trainedGood === destination.good
+          ? Math.min(prior.trainingRank + 1, 3)
+          : 1;
       assert.equal(trained.trainingRank, expectedRank);
       if (prior.trainingRank && prior.trainedGood !== destination.good) {
-        const oldSite = prior.plots.find(p => p && BUILDINGS[p.kind].good === prior.trainedGood);
-        assert.equal(productionAmount(oldSite, prior) - productionAmount(oldSite, trained), prior.trainingRank);
+        const oldSite = prior.plots.find(
+          (p) => p && BUILDINGS[p.kind].good === prior.trainedGood,
+        );
+        assert.equal(
+          productionAmount(oldSite, prior) - productionAmount(oldSite, trained),
+          prior.trainingRank,
+        );
       }
     }
 
@@ -224,6 +250,7 @@ function campaign(policy) {
         if (d.trainedGood === 'bread') output.breadBonus += d.trainingRank;
       }
       output.reserved += receipt.harvest.cargo;
+      output.partnerCargo += receipt.harvest.platformCargo ?? 0;
       if (receipt.harvest.cargo) output.cargoGoods.add(good);
     }
     for (const d of town.districts) {

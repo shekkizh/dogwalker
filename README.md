@@ -9,6 +9,9 @@ Willowbrook is a single-player browser game about growing a riverside town with 
 - Use Build to develop an open plot. Explore opens the district atlas. New districts add six sites and a local production specialty. Town works builds landmarks and permanently increases the local harvest payout.
 - Prepare a gathering by collecting or starting production locally. Host a picnic, makers’ fair or lantern walk to change the next four local collections. Each gathering earns its own illustrated scene on the map.
 - After claiming a second district, open Regional trade charters in Orders. Pick a route, load both stops from local production, and dispatch the cargo to train the destination. A new trade can deepen its current specialty or train another industry.
+- At freight mastery, keep the full payout or invest in a freight platform. Express platforms speed up new production cycles. Cooperative platforms help supply charter cargo.
+- Open the Regional Atlas in Explore to develop links between your districts. Fulfill both local goals and choose what the partners will build together. Canals move irrigation water, guilds supply workshop ingredients, and market ferries bring parcels for resident orders. Each commission opens a new chapter. The ledger preserves your place during time away.
+- Each commission adds permanent storage for its service. An irrigated crop left for another growing cycle holds one extra good until collection. After time away, the atlas can take you straight to a waiting harvest. Towns with more than eight districts can search their atlas by name.
 - Select **Walk with Maya & Mochi** in Explore for the original 3D walks. A completed walk earns town coins and XP.
 - Drag the map, use the zoom controls, or use the arrow keys while a map control has focus. Keys **1–5** open the town tools. **Escape** closes a panel.
 
@@ -36,6 +39,6 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-The unit tests cover the economy, district growth and save recovery. Playwright plays the opening production and expansion loop, checks the narrow-screen controls, and travels into a city walk and back. Set `WILLOWBROOK_E2E_PRODUCTION=1` after building to exercise the production bundle locally. The CI workflow installs Chromium with its system dependencies on Linux.
+The unit tests cover the economy, regional campaigns, route variety and save recovery. Playwright plays through production, expansion and trade, checks narrow-screen controls, and travels into a city walk and back. Set `WILLOWBROOK_E2E_PRODUCTION=1` after building to exercise the production bundle locally. Set `WILLOWBROOK_LIFE_SOAK=1` for the longer movement check and `WILLOWBROOK_PERF=1` for constrained-phone and paused-rendering measurements in Chromium. The CI workflow installs Chromium with its system dependencies on Linux.
 
 The town artwork ships as local WebP assets and the town synthesizes its sound cues in the browser. Source prompts and interface atlas specifications are in [the art notes](docs/art-direction.md).

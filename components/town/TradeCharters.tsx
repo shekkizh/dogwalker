@@ -4,6 +4,9 @@ import {
   GOODS,
   BUILDINGS,
   productionAmount,
+  cargoForHarvest,
+  platformInvestments,
+  type PlatformMode,
   charterReady,
   districtName,
   type Town,
@@ -57,6 +60,74 @@ function Payout({ offer }: { offer: TradeOffer }) {
   );
 }
 
+function PlatformOptions({
+  town,
+  offer,
+  onInvest,
+  busy = false,
+}: {
+  town: Town;
+  offer: TradeOffer;
+  onInvest?: (mode: PlatformMode) => void;
+  busy?: boolean;
+}) {
+  const options = platformInvestments(town, offer);
+  if (!options.length) return null;
+  const destination = town.districts[offer.stops[1].district];
+  const content = (
+    <div className="wb-platform-options">
+      <div className="wb-platform-intro">
+        <Image
+          unoptimized
+          src="/town/life/freight-platform.webp"
+          width={88}
+          height={72}
+          alt=""
+        />
+        <div>
+          <h4>{districtName(destination.id)} freight platform</h4>
+          <p>
+            Invest {options[0].cost} payout coins to choose a service. Earn all{' '}
+            {offer.xp} XP.
+          </p>
+        </div>
+      </div>
+      {options.map((option) => (
+        <div className="wb-platform-option" key={option.mode}>
+          <strong>
+            {option.mode === 'express' ? 'Express' : 'Cooperative'} · Tier{' '}
+            {option.tier}
+          </strong>
+          <p>
+            {option.benefit}
+            {destination.platform && destination.platform.mode !== option.mode
+              ? ` Replaces the ${destination.platform.mode} service.`
+              : ''}
+          </p>
+          {onInvest ? (
+            <button
+              className="wb-price"
+              disabled={busy}
+              onClick={() => onInvest(option.mode)}
+            >
+              Choose {option.mode} · Keep {option.coins} coins
+            </button>
+          ) : (
+            <small>Keep {option.coins} coins after investment.</small>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+  if (onInvest) return content;
+  return (
+    <details className="wb-platform-preview">
+      <summary>Freight platform options at dispatch</summary>
+      {content}
+    </details>
+  );
+}
+
 export function CharterSummary({
   board,
   onOpen,
@@ -101,7 +172,7 @@ export function TradeCharters({
   busy: boolean;
   onAccept: (id: string) => void;
   onCancel: (id: string) => void;
-  onDispatch: (id: string) => void;
+  onDispatch: (id: string, investment?: PlatformMode) => void;
   onVisit: (stop: TradeStop) => void;
   onCollect: (plot: number) => void;
   now: number;
@@ -109,6 +180,7 @@ export function TradeCharters({
   const selected = board.offers.find((offer) => offer.id === board.selected);
   if (selected) {
     const ready = charterReady(board);
+    const investable = platformInvestments(town, selected).length > 0;
     return (
       <div className="wb-charter">
         <div className="wb-charter-route">
@@ -136,12 +208,15 @@ export function TradeCharters({
                 )
               : -1;
             const plot = district.plots[site];
-            const load = plot
-              ? Math.min(
-                  stop.quantity - board.loaded[index],
-                  productionAmount(plot, district),
+            const allocation = plot
+              ? cargoForHarvest(
+                  town,
+                  stop.district,
+                  stop.good,
+                  productionAmount(plot, district, now),
                 )
-              : 0;
+              : { cargo: 0, platformCargo: 0 };
+            const load = allocation.cargo + allocation.platformCargo;
             return (
               <div className="wb-cargo-row" key={stop.district}>
                 <Image
@@ -157,6 +232,17 @@ export function TradeCharters({
                     {board.loaded[index]} / {stop.quantity}{' '}
                     {GOODS[stop.good].toLowerCase()} loaded
                   </span>
+                  {board.platformCargo[index] > 0 && (
+                    <small>
+                      {board.platformCargo[index]} supplied by partners
+                    </small>
+                  )}
+                  {allocation.platformCargo > 0 && (
+                    <small>
+                      Next pickup adds {allocation.cargo} from your harvest and{' '}
+                      {allocation.platformCargo} from partners.
+                    </small>
+                  )}
                 </div>
                 {complete ? (
                   <span className="wb-tag">
@@ -193,9 +279,27 @@ export function TradeCharters({
           disabled={busy || !ready}
           onClick={() => onDispatch(selected.id)}
         >
-          Dispatch charter
+          {investable
+            ? `Dispatch for full payout · ${selected.coins} coins`
+            : 'Dispatch charter'}
           <ArrowRight size={16} />
         </button>
+        {investable && (
+          <PlatformOptions
+            town={town}
+            offer={selected}
+            busy={busy}
+            onInvest={
+              ready ? (mode) => onDispatch(selected.id, mode) : undefined
+            }
+          />
+        )}
+        {board.platformCargo.some((amount) => amount > 0) && (
+          <small className="wb-cargo-return-note">
+            Canceling restores your own reserved goods to storage. Partner cargo
+            returns to its suppliers.
+          </small>
+        )}
         <button
           className="wb-cancel-charter"
           disabled={busy}
@@ -216,6 +320,23 @@ export function TradeCharters({
         {board.offers.map((offer) => {
           const [origin, destination] = offer.stops;
           const end = districtName(destination.district);
+          const readyStops = offer.stops.filter((stop) => {
+            const district = town.districts[stop.district];
+            const partnerUnits =
+              district.platform?.mode === 'cooperative'
+                ? district.platform.tier
+                : 0;
+            const available = district.plots.reduce(
+              (sum, plot) =>
+                plot?.readyAt != null &&
+                plot.readyAt <= now &&
+                BUILDINGS[plot.kind].good === stop.good
+                  ? sum + productionAmount(plot, district, now) + partnerUnits
+                  : sum,
+              0,
+            );
+            return available >= stop.quantity;
+          }).length;
           return (
             <article className="wb-charter-offer" key={offer.id}>
               <div className="wb-charter-destination">
@@ -245,10 +366,18 @@ export function TradeCharters({
                   </span>
                 ))}
               </div>
+              <small className="wb-charter-availability">
+                {readyStops === 2
+                  ? 'Both cargo stops are ready to load.'
+                  : readyStops === 1
+                    ? 'One cargo stop is ready to load.'
+                    : 'Both cargo stops need another batch.'}
+              </small>
               <p>
                 <Flag size={13} />
                 {trainingEffect(town, offer)}
               </p>
+              <PlatformOptions town={town} offer={offer} />
               <div className="wb-charter-accept">
                 <Payout offer={offer} />
                 <button

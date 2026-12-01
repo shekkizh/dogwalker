@@ -3,7 +3,10 @@ import { ArrowRight, CalendarHeart, Check, Sprout } from 'lucide-react';
 import {
   BUILDINGS,
   GATHERINGS,
+  GOODS,
+  type Good,
   getGathering,
+  productionInputs,
   type District,
   type GatheringKind,
   type Plot,
@@ -54,13 +57,31 @@ function suggestedPlot(district: District, active: GatheringKind | null) {
   );
 }
 
-function nextAction(plot: Plot, now: number) {
+function nextAction(
+  plot: Plot,
+  district: District,
+  now: number,
+  inventory: Record<Good, number>,
+): { label: string; detail: string; ingredient?: Good } {
   const name = BUILDINGS[plot.kind].name;
-  if (plot.readyAt === null)
+  if (plot.readyAt === null) {
+    const inputs = productionInputs(plot, district);
+    const ingredient = (Object.keys(inputs) as Good[]).find(
+      (good) => inventory[good] < (inputs[good] ?? 0),
+    );
+    if (ingredient) {
+      const amount = (inputs[ingredient] ?? 0) - inventory[ingredient];
+      return {
+        label: `Find ${GOODS[ingredient].toLowerCase()}`,
+        detail: `${name} needs ${amount} more ${GOODS[ingredient].toLowerCase()}.`,
+        ingredient,
+      };
+    }
     return {
       label: `Visit ${name.toLowerCase()}`,
       detail: 'Ready to start production',
     };
+  }
   const seconds = Math.ceil((plot.readyAt - now) / 1000);
   if (seconds > 0)
     return {
@@ -80,6 +101,8 @@ export function GatheringView({
   busy,
   onHost,
   onPlot,
+  onIngredient,
+  inventory,
 }: {
   gathering: Gathering;
   district: District;
@@ -87,6 +110,8 @@ export function GatheringView({
   busy: boolean;
   onHost: (kind: GatheringKind) => void;
   onPlot: (index: number) => void;
+  inventory: Record<Good, number>;
+  onIngredient: (good: Good) => void;
 }) {
   const { active, remaining, progress, required, ready, choices } = gathering;
   const sites = suggestedPlot(district, active);
@@ -94,7 +119,9 @@ export function GatheringView({
     sites.find(({ plot }) => plot.readyAt !== null && plot.readyAt <= now) ??
     sites.find(({ plot }) => plot.readyAt === null) ??
     sites[0];
-  const suggested = target ? nextAction(target.plot, now) : null;
+  const suggested = target
+    ? nextAction(target.plot, district, now, inventory)
+    : null;
   return (
     <div className="wb-gathering">
       {active ? (
@@ -168,7 +195,11 @@ export function GatheringView({
           <button
             className="wb-primary"
             disabled={busy}
-            onClick={() => onPlot(target.index)}
+            onClick={() =>
+              suggested.ingredient
+                ? onIngredient(suggested.ingredient)
+                : onPlot(target.index)
+            }
           >
             {suggested.label}
             <ArrowRight size={15} />

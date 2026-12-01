@@ -169,6 +169,9 @@
   animation: none !important;
   transition: none !important;
 }
+.wb-map[data-sleeping] * {
+  animation-play-state: paused !important;
+}
 @media (max-width: 650px) {
   .wb-map::after {
     box-shadow: none;
@@ -419,6 +422,8 @@
   max-width: none;
   height: 100%;
 }
+.wb-freight-site,
+.wb-game .wb-freight-site:active,
 .wb-gathering-site,
 .wb-game .wb-gathering-site:active {
   position: absolute;
@@ -433,6 +438,7 @@
   cursor: pointer;
   border-radius: 24%;
 }
+.wb-freight-site > img,
 .wb-gathering-site > img {
   display: block;
   width: 100%;
@@ -469,6 +475,7 @@
   width: 5px;
   background: #87643f;
 }
+.wb-freight-site:is(:hover, :focus-visible) .wb-site-caption,
 .wb-gathering-site:is(:hover, :focus-visible) .wb-site-caption {
   opacity: 1;
 }
@@ -539,4 +546,66 @@
   width: 13px;
   height: 13px;
   object-fit: contain;
+}
+
+.wb-freight-site,
+.wb-game .wb-freight-site:active {
+  width: 6.3%;
+}
+.wb-actor-body {
+  position: relative;
+  transform-origin: 50% 85%;
+}
+.wb-train-steam {
+  position: absolute;
+  top: 23%;
+  right: 12%;
+  pointer-events: none;
+}
+.wb-train-steam i {
+  position: absolute;
+  bottom: 0;
+  width: 0.46cqw;
+  height: 0.44cqw;
+  border-radius: 50%;
+  background: #f2eee0b8;
+  animation: wb-train-puff 1.65s ease-out infinite;
+}
+.wb-train-steam i + i {
+  animation-delay: -0.82s;
+}
+.wb-traveller[data-activity='waiting'] .wb-train-steam {
+  opacity: 0.35;
+}
+@keyframes wb-train-puff {
+  from {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.45);
+  }
+  18% {
+    opacity: 0.8;
+  }
+  to {
+    opacity: 0;
+    transform: translate(-0.72cqw, -1.15cqh) scale(1.6);
+  }
+}
+.wb-map[data-still] .wb-train-steam {
+  display: none;
+}
+.wb-regional-landmark,
+.wb-game .wb-regional-landmark:active {
+  width: 6.8%;
+}
+
+.wb-site-pin.wb-pin-irrigated {
+  display: flex;
+  justify-content: center;
+  gap: 3px;
+  padding-inline: 5px;
+}
+.wb-pin-irrigated small {
+  font:
+    750 11px/1 system-ui,
+    sans-serif;
 }

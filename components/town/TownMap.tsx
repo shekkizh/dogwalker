@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type FocusEvent,
   type PointerEvent,
   type KeyboardEvent,
 } from 'react';
@@ -16,7 +17,10 @@ import {
   districtName,
   getGathering,
   GATHERINGS,
-  productionDuration,
+  REGIONAL_WORKS,
+  currentCycleDuration,
+  irrigationBonus,
+  type District,
   type Good,
   type Plot,
   type Town,
@@ -32,6 +36,8 @@ type Layout = {
   aspect: number;
   sites: readonly (readonly [number, number])[];
   civic: readonly [number, number];
+  platform: readonly [number, number];
+  works: readonly [number, number];
   gathering: readonly [number, number];
 };
 const landscapes: Layout[] = [
@@ -46,6 +52,8 @@ const landscapes: Layout[] = [
       [77, 70],
     ],
     civic: [42, 34],
+    platform: [58, 37],
+    works: [82, 57],
     gathering: [55.8, 67.4],
   },
   {
@@ -59,6 +67,8 @@ const landscapes: Layout[] = [
       [78, 74],
     ],
     civic: [35, 27],
+    platform: [24, 41],
+    works: [21, 73],
     gathering: [59, 72],
   },
   {
@@ -72,6 +82,8 @@ const landscapes: Layout[] = [
       [79, 86],
     ],
     civic: [40, 35],
+    platform: [32, 39],
+    works: [66, 45],
     gathering: [61, 71],
   },
   {
@@ -85,6 +97,8 @@ const landscapes: Layout[] = [
       [79, 81],
     ],
     civic: [63, 35],
+    platform: [33, 35],
+    works: [87, 40],
     gathering: [59, 65],
   },
 ];
@@ -95,11 +109,14 @@ interface Props {
   now: number;
   onSelectPlot: (plotIndex: number) => void;
   focusedPlot?: number | null;
+  focusedWork?: number | null;
   zoom: number;
   resetViewKey: number;
   reducedMotion: boolean;
   onSelectCivic: () => void;
   onSelectGathering: () => void;
+  onSelectTrade: () => void;
+  onSelectRegion: () => void;
   harvestReward?: {
     id: number;
     district: number;
@@ -110,11 +127,11 @@ interface Props {
   } | null;
 }
 
-function spriteFor(plot: Plot | null, now: number, district: number) {
+function spriteFor(plot: Plot | null, now: number, district: District) {
   if (!plot) return 'clearing';
   const remaining = (plot.readyAt ?? 0) - now;
   if (remaining > 0 && plot.kind === 'field') {
-    return remaining > productionDuration(plot, district) * 0.65
+    return remaining > currentCycleDuration(plot, district) * 0.65
       ? 'furrows'
       : 'seedlings';
   }
@@ -181,6 +198,7 @@ export default function TownMap(props: Props) {
           terrainUrl={sceneUrl}
           onTerrainError={() => setFailedDistrict(sceneIndex)}
           focusedPlot={traveling ? null : props.focusedPlot}
+          focusedWork={traveling ? null : props.focusedWork}
         />
       </div>
       {(traveling || failed) && (
@@ -218,11 +236,14 @@ function DistrictScene({
   now,
   onSelectPlot,
   focusedPlot,
+  focusedWork,
   zoom,
   resetViewKey,
   reducedMotion,
   onSelectCivic,
   onSelectGathering,
+  onSelectTrade,
+  onSelectRegion,
   harvestReward,
   terrainUrl,
   onTerrainError,
@@ -237,6 +258,7 @@ function DistrictScene({
     moved: boolean;
   } | null>(null);
   const suppressClick = useRef(false);
+  const lastFocusedWork = useRef<number | null>(null);
   const [view, setView] = useState({ w: 0, h: 0 });
   const district = town.districts[districtIndex];
   const terrain = district.terrain;
@@ -247,6 +269,14 @@ function DistrictScene({
   const height = width / layout.aspect;
   const maxX = Math.max(0, (width - view.w) / 2);
   const maxY = Math.max(0, (height - view.h) / 2);
+
+  useEffect(() => {
+    const sync = () =>
+      host.current?.toggleAttribute('data-sleeping', document.hidden);
+    sync();
+    document.addEventListener('visibilitychange', sync);
+    return () => document.removeEventListener('visibilitychange', sync);
+  }, []);
 
   useLayoutEffect(() => {
     const node = host.current;
@@ -287,9 +317,13 @@ function DistrictScene({
     return { x: mirrored ? 100 - x : x, y };
   }
 
-  function centerSite(index: number) {
-    const p = site(index);
-    pan(width * (0.5 - p.x / 100), height * (0.56 - p.y / 100));
+  function focusPoint(
+    event: FocusEvent<HTMLButtonElement>,
+    x: number,
+    y: number,
+  ) {
+    if (event.currentTarget.matches(':focus-visible'))
+      pan(width * (0.5 - x / 100), height * (0.56 - y / 100));
   }
 
   useEffect(() => {
@@ -308,6 +342,24 @@ function DistrictScene({
     plane.current?.style.setProperty('--map-x', offset.x + 'px');
     plane.current?.style.setProperty('--map-y', offset.y + 'px');
   }, [focusedPlot, layout, districtIndex, mirrored, width, height, maxX, maxY]);
+
+  useLayoutEffect(() => {
+    if (
+      !width ||
+      focusedWork == null ||
+      lastFocusedWork.current === focusedWork
+    )
+      return;
+    lastFocusedWork.current = focusedWork;
+    const [siteX, y] = layout.works;
+    const x = mirrored ? 100 - siteX : siteX;
+    center.current = {
+      x: limit(width * (0.5 - x / 100), maxX),
+      y: limit(height * (0.56 - y / 100), maxY),
+    };
+    plane.current?.style.setProperty('--map-x', center.current.x + 'px');
+    plane.current?.style.setProperty('--map-y', center.current.y + 'px');
+  }, [focusedWork, layout, mirrored, width, height, maxX, maxY]);
 
   function startDrag(event: PointerEvent<HTMLButtonElement>) {
     if (!event.isPrimary || event.button !== 0) return;
@@ -345,6 +397,14 @@ function DistrictScene({
 
   const [civicX, civicY] = layout.civic;
   const [gatheringX, gatheringY] = layout.gathering;
+  const [platformX, platformY] = layout.platform;
+  const [worksX, worksY] = layout.works;
+  const service = district.network.active;
+  const serviceArt = {
+    canal: 'irrigation-canal',
+    guild: 'makers-guild',
+    ferry: 'market-ferry',
+  };
   const gathering = getGathering(town, districtIndex);
   const bakery = district.plots.findIndex(
     (plot) =>
@@ -423,6 +483,11 @@ function DistrictScene({
         />
         <DistrictLife
           terrain={terrain}
+          aspect={layout.aspect}
+          districtId={districtIndex}
+          gathering={!!gathering.active}
+          networkWork={district.network.active}
+          works={district.civicStage + (district.platform?.tier ?? 0)}
           still={reducedMotion}
           mirrored={mirrored}
           bakeryDoor={bakeryDoor}
@@ -431,6 +496,7 @@ function DistrictScene({
           const p = site(index);
           const ready = plot?.readyAt != null && now >= plot.readyAt;
           const idle = plot?.readyAt === null;
+          const extra = plot && irrigationBonus(plot, now);
           const trained =
             plot && district.trainedGood === BUILDINGS[plot.kind].good
               ? district.trainingRank
@@ -438,7 +504,9 @@ function DistrictScene({
           const name = plot ? BUILDINGS[plot.kind].name : 'Open plot';
           const label = plot
             ? ready
-              ? 'Ready to collect'
+              ? extra
+                ? 'Ready to collect, includes 1 extra from irrigation'
+                : 'Ready to collect'
               : idle
                 ? 'Start production'
                 : 'In production'
@@ -466,10 +534,7 @@ function DistrictScene({
                 label +
                 (trained ? ', charter training rank ' + trained : '')
               }
-              onFocus={(event) => {
-                if (event.currentTarget.matches(':focus-visible'))
-                  centerSite(index);
-              }}
+              onFocus={(event) => focusPoint(event, p.x, p.y)}
               onClick={(event) => {
                 if (!suppressClick.current || event.detail === 0)
                   onSelectPlot(index);
@@ -481,7 +546,7 @@ function DistrictScene({
                 height={460}
                 loading="eager"
                 className="wb-site-sprite"
-                src={'/town/' + spriteFor(plot, now, districtIndex) + '.webp'}
+                src={'/town/' + spriteFor(plot, now, district) + '.webp'}
                 alt=""
                 draggable={false}
               />
@@ -528,6 +593,7 @@ function DistrictScene({
                 className={
                   'wb-site-pin' +
                   (ready ? ' wb-pin-ready' : '') +
+                  (extra ? ' wb-pin-irrigated' : '') +
                   (!plot ? ' wb-pin-build' : '')
                 }
                 aria-hidden="true"
@@ -545,6 +611,7 @@ function DistrictScene({
                 ) : (
                   <Clock3 />
                 )}
+                {!!extra && <small>+1</small>}
               </span>
               <span className="wb-site-caption" aria-hidden="true">
                 {name}
@@ -562,6 +629,9 @@ function DistrictScene({
             top: civicY + '%',
           }}
           aria-label={'Town works in ' + districtLabel}
+          onFocus={(event) =>
+            focusPoint(event, mirrored ? 100 - civicX : civicX, civicY)
+          }
           onClick={(event) => {
             if (!suppressClick.current || event.detail === 0) onSelectCivic();
           }}
@@ -584,6 +654,73 @@ function DistrictScene({
             Town works
           </span>
         </button>
+        {service && (
+          <button
+            {...mapControls}
+            type="button"
+            className="wb-freight-site wb-regional-landmark"
+            aria-label={REGIONAL_WORKS[service].name + ' in ' + districtLabel}
+            style={{
+              left: (mirrored ? 100 - worksX : worksX) + '%',
+              top: worksY + '%',
+              zIndex: Math.round(worksY),
+            }}
+            onFocus={(event) =>
+              focusPoint(event, mirrored ? 100 - worksX : worksX, worksY)
+            }
+            onClick={(event) => {
+              if (!suppressClick.current || event.detail === 0)
+                onSelectRegion();
+            }}
+          >
+            <NextImage
+              unoptimized
+              width={260}
+              height={260}
+              src={'/town/life/' + serviceArt[service] + '.webp'}
+              alt=""
+              draggable={false}
+            />
+            <span className="wb-site-caption" aria-hidden="true">
+              {REGIONAL_WORKS[service].name}
+            </span>
+          </button>
+        )}
+        {district.platform && (
+          <button
+            {...mapControls}
+            type="button"
+            className="wb-freight-site"
+            aria-label={`Freight platform in ${districtLabel}, ${district.platform.mode} tier ${district.platform.tier}`}
+            style={{
+              left: (mirrored ? 100 - platformX : platformX) + '%',
+              top: platformY + '%',
+              zIndex: Math.round(platformY),
+            }}
+            onFocus={(event) =>
+              focusPoint(
+                event,
+                mirrored ? 100 - platformX : platformX,
+                platformY,
+              )
+            }
+            onClick={(event) => {
+              if (!suppressClick.current || event.detail === 0) onSelectTrade();
+            }}
+          >
+            <NextImage
+              unoptimized
+              width={230}
+              height={213}
+              src="/town/life/freight-platform.webp"
+              alt=""
+              draggable={false}
+            />
+            <span className="wb-site-caption" aria-hidden="true">
+              Freight platform · {district.platform.tier}
+            </span>
+          </button>
+        )}
         {(gathering.ready || gathering.active) && (
           <button
             {...mapControls}
@@ -600,14 +737,13 @@ function DistrictScene({
               top: gatheringY + '%',
               zIndex: Math.round(gatheringY),
             }}
-            onFocus={(event) => {
-              if (event.currentTarget.matches(':focus-visible'))
-                pan(
-                  width *
-                    (0.5 - (mirrored ? 100 - gatheringX : gatheringX) / 100),
-                  height * (0.56 - gatheringY / 100),
-                );
-            }}
+            onFocus={(event) =>
+              focusPoint(
+                event,
+                mirrored ? 100 - gatheringX : gatheringX,
+                gatheringY,
+              )
+            }
             onClick={(event) => {
               if (!suppressClick.current || event.detail === 0)
                 onSelectGathering();

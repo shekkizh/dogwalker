@@ -92,3 +92,25 @@ public/town/life/lantern-supper.webp
 public/town/life/train.webp
 
 The animation chat generated a right-facing green steam locomotive and cream passenger carriage on transparent ground. The three wheel and connecting-rod poses share a common body and wheel baseline. Each pose occupies a third of a 510 ms running cycle.
+
+### Regional freight platform
+
+public/town/life/freight-platform.webp
+
+> An original isolated game prop on a truly transparent RGBA background for a warm hand-painted English isometric village game. One tiny rural freight depot on a compact roughly square footprint: weathered honey-oak loading platform, short timber awning with a moss-green corrugated pitched roof, a two-wheeled sack barrow at its end, three pale wooden apple crates and a single grain sack, small brass station bell, terracotta brick footings. Include a single scarlet delivery flag on a tall slender post, no text or lettering. Lovingly painted miniature railway diorama at a high 55-degree orthographic three-quarter angle, far walls visible just enough for dimensionality. Warm afternoon light from upper left, gouache watercolor, crisp readable silhouette at 65 pixels. Use the whole canvas with generous transparent margins, no matte, no backdrop, no tracks, no train, no long cast shadow or large grass plot. One complete prop only.
+
+### Regional public works
+
+public/town/life/irrigation-canal.webp and public/town/life/makers-guild.webp
+
+> A game asset sheet containing exactly TWO isolated English village public-works miniatures, side by side in equal square cells, on a truly transparent RGBA canvas. Two to one wide sheet. All foreground paint completely within each half, with clear transparent margins between and around. Same 55-degree isometric high orthographic camera. Premium warm English storybook gouache village illustration, subtle ink edge, clear silhouette, midday sun from upper left. Left miniature: a small honey-stone IRRIGATION SLUICE with an oak paddle-wheel control, short section of narrow turquoise stone-lined canal, tiny flowering reeds and grassy edge. Right miniature: a tiny inviting cream plaster MAKERS' GUILD workshop with an earthy red gable roof, teal double doors under a little green awning, exterior workbench, cut lumber and a handmade cartwheel. Neither should look like an interface icon. Each has just its compact footprint, no wide landscape. Highly legible painted forms for two thumbnail-sized world objects. No lettering or marks, no labels, no UI, no frame, no ground outside each little footprint. No white background. Two original pieces of game environment art.
+
+### Market ferry
+
+The market ferry uses a land-side parcel office in `public/town/life/market-ferry.webp`.
+
+> One small original public-works building for an illustrated English village game, isolated on truly transparent RGBA. The shore-side parcel office of a market ferry: a honey-colored timber and cream plaster kiosk with a compact navy-blue hipped roof, brass bell and a softly fluttering small pennant, hanging oval sign showing a tiny painted ferry pictogram with absolutely no letters, hatch counter opened to a few tied mail bundles, parcels, a hand trolley; tiny warm brick base and cobbled doorstep only. No boat or water under its feet. High orthographic three-quarter isometric angle of 55 degrees, soft afternoon light from upper left, crisp gouache miniature and legible silhouette at 60 pixels. Compact single object, generously padded, no matte, no environment, no drawn text, no UI, no drop shadow extending outside its footprint.
+
+### Additional action poses
+
+The travel and work poses share their actor’s body scale and contact line. Maya looks down as Mochi sniffs, the gardener kneels to tend a bed, and the baker unloads a crate. Each alternate uses four 100 × 100 frames. Sheep walk between grazing patches, both ducks dip for food, and the swallow folds its wings on arrival at a perch. The final bird pose remains still until departure. The runtime files are `maya-pause.webp`, `gardener-tend.webp`, `baker-unload.webp`, `sheep-walk.webp`, `ducks-forage.webp` and `swallow-perch.webp` in `public/town/life/`.
