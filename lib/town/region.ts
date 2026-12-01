@@ -228,7 +228,11 @@ function worksFor(town: Town, state: RegionState): RegionalWork[] {
   const sites = state.goals.map((g) => town.districts[g.district]);
   const land = ownedLand(town.districts);
   const level = getLevel(town.xp);
-  const possible = (d: District, service: 'canal' | 'guild') => {
+  const possible = (
+    d: District,
+    service: 'canal' | 'guild',
+    includePantry = true,
+  ) => {
     const localSpace = d.plots.includes(null);
     if (service === 'canal')
       return (
@@ -238,7 +242,8 @@ function worksFor(town: Town, state: RegionState): RegionalWork[] {
       const hasShop = d.plots.some((p) => p?.kind === r.shop);
       if (!hasShop && (!localSpace || level < BUILDINGS[r.shop].level))
         return false;
-      const needsSource = !inputAvailable(town, land, r.input);
+      const needsSource =
+        !land[r.input] && (!includePantry || town.inventory[r.input] < 1);
       if (needsSource && level < BUILDINGS[r.source].level) return false;
       const addedPlots = Number(!hasShop) + Number(needsSource);
       const cost =
@@ -252,7 +257,7 @@ function worksFor(town: Town, state: RegionState): RegionalWork[] {
   for (const service of ['canal', 'guild'] as const) {
     const viable = sites.filter((d) => possible(d, service)).length;
     if (viable > 0) choices.push(service);
-    if (viable < sites.length) needsFerry = true;
+    if (!sites.every((d) => possible(d, service, false))) needsFerry = true;
   }
   if (needsFerry) choices.push('ferry');
   return choices;
@@ -345,6 +350,39 @@ export function validNetworks(districts: District[]) {
   });
 }
 
+function canFinishStoredCrafts(town: Town, goal: RegionalGoal) {
+  const d = town.districts[goal.district];
+  const shops = d.plots.filter(
+    (p) => p?.kind === 'bakery' || p?.kind === 'creamery',
+  );
+  if (!shops.length) return false;
+  const left = Math.max(
+    0,
+    goal.required -
+      goal.progress -
+      shops.filter((p) => p?.readyAt !== null).length,
+  );
+  // A partial chapter imported with finished batches or pantry ingredients can
+  // already be fulfilled even when its suppliers are no longer in this town.
+  for (let bread = 0; bread <= left; bread++) {
+    const cheese = left - bread;
+    if (
+      (bread && !shops.some((p) => p?.kind === 'bakery')) ||
+      (cheese && !shops.some((p) => p?.kind === 'creamery'))
+    )
+      continue;
+    const wheatCovered = Math.max(0, 2 * bread - town.inventory.wheat);
+    const milkCovered = Math.max(0, 2 * cheese - town.inventory.milk);
+    if (
+      wheatCovered <= bread &&
+      milkCovered <= cheese &&
+      wheatCovered + milkCovered <= d.network.supplies
+    )
+      return true;
+  }
+  return false;
+}
+
 // Old custom saves can place a valid goal kind in a district that cannot
 // perform it. Keep its earned progress, partner, threshold and current chapter.
 export function normalizeRegionalGoals(town: Town) {
@@ -352,7 +390,11 @@ export function normalizeRegionalGoals(town: Town) {
   const land = ownedLand(town.districts);
   for (const goal of town.region.goals) {
     const reachable = goalKinds(town.districts[goal.district], land);
-    if (!reachable.includes(goal.kind)) goal.kind = reachable[0];
+    if (
+      !reachable.includes(goal.kind) &&
+      !(goal.kind === 'craft' && canFinishStoredCrafts(town, goal))
+    )
+      goal.kind = reachable[0];
   }
 }
 

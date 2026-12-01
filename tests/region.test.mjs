@@ -4,6 +4,7 @@ import {
   applyAction,
   BUILDINGS,
   canAfford,
+  canUseRegionalWork,
   charterReady,
   createTown,
   currentCycleDuration,
@@ -762,4 +763,87 @@ test('fourteen short daily visits obtain extra stored harvests from canals and i
   assert.ok(guild.discounted >= 5);
   assert.equal(guild.extra, 0);
   assert.equal(canal.discounted, 0);
+});
+
+test('guilds require a real recipe even when three full farming hubs each own a creamery', () => {
+  const town = take({ ...firstChapter(), coins: 10000 }, { type: 'expand' });
+  town.xp = 1000;
+  for (const d of town.districts) {
+    d.plots = Array.from({ length: 6 }, (_, i) =>
+      i === 5
+        ? { kind: 'creamery', level: 1, readyAt: null }
+        : { kind: 'field', level: 1, readyAt: start },
+    );
+  }
+  town.trade = null;
+  const choices = (t) => getRegion(t).choices.map((c) => c.kind);
+  assert.deepEqual(choices(town), ['canal', 'ferry']);
+  assert.equal(canUseRegionalWork(town, 0, 'guild'), false);
+  assert.equal(
+    applyAction(
+      town,
+      { type: 'commissionWork', chapter: 1, kind: 'guild' },
+      start,
+    ).town,
+    town,
+  );
+  // Finite pantry stock lets a real shop start once. A ferry stays available
+  // because the town lacks a continuing milk supply.
+  const stocked = { ...town, inventory: { ...town.inventory, milk: 1 } };
+  assert.deepEqual(choices(stocked), ['canal', 'guild', 'ferry']);
+  const funded = take(stocked, {
+    type: 'commissionWork',
+    chapter: 1,
+    kind: 'guild',
+  });
+  const producing = take(funded, { type: 'produce', district: 0, plot: 5 });
+  assert.equal(producing.inventory.milk, 0);
+  // One free plot elsewhere can sustain the creamery if a dairy is affordable.
+  const open = structuredClone(town);
+  open.districts[2].plots[0] = null;
+  open.coins = BUILDINGS.dairy.cost - 1;
+  assert.deepEqual(choices(open), ['canal', 'ferry']);
+  open.coins++;
+  assert.deepEqual(choices(open), ['canal', 'guild']);
+  const dairy = take(open, {
+    type: 'build',
+    kind: 'dairy',
+    district: 2,
+    plot: 0,
+  });
+  assert.equal(canUseRegionalWork(dairy, 0, 'guild'), true);
+  assert.deepEqual(choices(dairy), ['canal', 'guild']);
+});
+
+test('portable saves repair inaccessible local goals while retaining valid progress, partner and commission history', () => {
+  const town = take(firstChapter(), {
+    type: 'commissionWork',
+    chapter: 1,
+    kind: 'canal',
+  });
+  const [invalid, valid] = town.region.goals;
+  const district = town.districts[invalid.district];
+  district.plots = Array.from({ length: 6 }, () => ({
+    kind: 'field',
+    level: 1,
+    readyAt: start,
+  }));
+  invalid.kind = 'craft';
+  invalid.required = 4;
+  invalid.progress = 2;
+  valid.kind = 'deliver';
+  valid.progress = 1;
+  town.trade = null;
+  const repaired = decodeTown(JSON.stringify(town));
+  assert.ok(repaired);
+  assert.deepEqual(repaired.region.goals[0], { ...invalid, kind: 'harvest' });
+  assert.deepEqual(repaired.region.goals[1], valid);
+  assert.deepEqual(repaired.region.lastWork, town.region.lastWork);
+  assert.deepEqual(decodeTown(JSON.stringify(repaired)), repaired);
+  // The only creamery's underway batch and two jugs already in storage suffice
+  // for both remaining collections, even without an owned dairy.
+  district.plots[5] = { kind: 'creamery', level: 1, readyAt: start };
+  town.inventory.milk = 2;
+  const reachable = decodeTown(JSON.stringify(town));
+  assert.deepEqual(reachable.region.goals[0], invalid);
 });

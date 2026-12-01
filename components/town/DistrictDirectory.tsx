@@ -107,11 +107,11 @@ export function DistrictDirectory({
           >
             <ChevronLeft size={18} />
           </button>
-          <span role="status">
+          <output>
             {visible.length
               ? `${start + 1}–${start + visible.length} of ${matches.length} districts`
               : 'No matching districts'}
-          </span>
+          </output>
           <button
             aria-label="Next districts"
             disabled={currentPage === lastPage}

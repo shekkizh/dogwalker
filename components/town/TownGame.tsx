@@ -71,6 +71,7 @@ import {
   type Good,
   type Order,
   type Plot,
+  type Town,
   type TownAction,
   type TradeStop,
 } from '@/lib/town/simulation';
@@ -333,6 +334,13 @@ function plotStatus(
   return `Ready in ${Math.ceil((plot.readyAt - now) / 1000)}s`;
 }
 
+function useRegionSummary(town: Town) {
+  return useMemo(
+    () => ({ region: getRegion(town), residents: population(town) }),
+    [town],
+  );
+}
+
 function TownGame() {
   const { town, ready, now, perform, restore, saveWarning } = useTown();
   const away = useReturnVisit(ready, town.generation);
@@ -403,8 +411,7 @@ function TownGame() {
   const currentPlot = district.plots[selected];
   const gathering = getGathering(town, district.id);
   const tradeBoard = getTradeBoard(town);
-  const region = useMemo(() => getRegion(town), [town]);
-  const residents = useMemo(() => population(town), [town]);
+  const { region, residents } = useRegionSummary(town);
   const currentCharter = tradeBoard?.offers.find(
     (offer) => offer.id === tradeBoard.selected,
   );
