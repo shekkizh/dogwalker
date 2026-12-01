@@ -40,3 +40,77 @@ The town uses original artwork generated with the built-in GPT Image tool. The r
 - Four transparent tokens in a two-by-two grid. A brass-rimmed willow and river enamel crest, Maya with her golden puppy Mochi, an embossed gold leaf coin, and a gold five-point star.
 - Six inventory sprites in a three-by-two grid. A wheat sheaf, red apples, sourdough, a milk jug, cheese, and a tool belt. The game uses the first five.
 - Six gouache portraits in gold-rimmed tokens. Otis the miller, Alma the innkeeper, June the orchard gardener, Hazel the baker, Theo the ferryman, and Bea the café owner.
+
+## Living districts
+
+Each moving actor uses one horizontal filmstrip. Maya uses six 100-pixel square frames. The gardener, baker, sheep, ferry, swallow and ducks use four each. Walkers share a foot-contact line at 92% of the cell height. The railway shuttle uses three 192 × 64 frames with the wheels at y = 60. Its carriage and boiler hold register while the rods turn. The sailboat uses a single painted hull. On reduced motion each scene keeps its workers, transport and gathering in place.
+
+### Heather Railway
+
+public/town/heather-railway.webp
+
+> Extra-wide full-bleed terrain map for a cozy English town-builder. An intricately hand-painted pastoral English upland railway village, high isometric 55-degree bird's-eye view, no sky or horizon. AT TOP is a very distinctive little red-and-ivory countryside railway station with flower boxes, distant green upland slopes, warm stone cottages and a small slate water tower. A set of EMPTY railway tracks, NO train, runs almost horizontally across the upper quarter from left to right, elevated over a little brook on a masonry viaduct. Middle and lower two thirds are broad sunlit meadows with SIX generous open grass clearings arranged in two loose rows of three, linked by winding ivory sand paths and separated by little low hedges. Small birches, purple heather, honey-colored stone drywalls, scattered poppies at edges. Keep six middle and lower clearings empty for adding game buildings. A beautifully crafted pastoral main-world backdrop ready to play, exquisite architectural detail, consistent miniatures with painterly gouache brush texture, clean color separation. Warm late summer daylight, blue green distant woods, conifer outlines, deep moss, purple heather, rusty red station roofs. Distinct from a dense urban city scene. Absolutely no lettering, text, logos, interface, outlines of plots, horizon or floating shapes. Wide landscape 16:9.
+
+### Maya and Mochi walk cycle
+
+public/town/life/maya-walk.webp
+
+> Create a professional SIX-FRAME sprite animation sheet of Maya walking her dog Mochi from the provided visual reference. Transparent background, exact uniform grid THREE columns by TWO rows. Render the SAME characters six times, animated in place facing RIGHT in strict full-body side three-quarter view for an overhead village game; no camera changes, no scale or color changes. Use Maya's red cap, mustard coat, dark bun, brown satchel/boots; golden spaniel slightly ahead on her right, slack purple leash; the dog too is walking right. Make the silhouettes semirealistic and hand-painted, very clear even at 60px. EACH CELL contains the woman and the entire dog, both feet on the same horizontal baseline in every cell, centered in its own cell with equal generous margins. Reading order is one full natural 6-frame walk: 1 left boot and dog's near foreleg forward heel strike; 2 body lowers over left planted foot while right trails; 3 right thigh swings past left planted shin, opposite arm swings forward; 4 right foot and dog's far foreleg forward heel strike; 5 body lowers on right foot while left trails; 6 left thigh swings past right planted shin to return to 1. Match the dog’s alternating diagonal paw contacts and little ear/tail movement; preserve the relative spacing between dog and woman across all frames. Clean sprite animation timing reads from distinct leg poses, never six identical figures. No text, labels, ground, boxes, or shadows beyond the characters. Isolated figures fully inside six cells of a landscape 3:2 sheet.
+
+### Land workers and grazing sheep
+
+public/town/life/gardener.webp, baker.webp and sheep.webp
+
+> A professional animation sprite sheet for an isometric British village game, genuine transparent RGBA canvas, exactly FOUR columns by THREE rows of twelve equal square cells. One isolated complete figure per cell, clear transparent margins and same scale/baseline within each row. The FOUR consecutive frames in each row animate the same character moving in place toward the RIGHT. All sprites use a consistent slightly elevated side profile, crisp gouache painterly miniature style. TOP ROW: the same woman gardener with sage apron and straw hat pushing a wooden one-wheel wheelbarrow full of small carrots and apples. Sequence of feet in a full walk: left heel strike, right knee passing planted left leg, right heel strike, left knee passing the planted right leg. Arms held naturally on handles; turning wheel spokes. MIDDLE ROW: the same male baker with chestnut skin in white flour-dusted apron and blue scarf carrying a wicker basket of baguettes. Four distinct alternating contact/passing walk poses, hip, knee, ankle articulation with slight body bob and swinging free arm. BOTTOM ROW: the same fluffy cream sheep with dark head facing right, in four continuous gentle grazing poses: head up, neck lowered a little, head lowered to nibble, head halfway raised, slight ear flick. Frame-to-frame identity and torso position consistent, no drifting between cell centers. Every figure AND cart entirely inside its own cell. Natural poses, no static repeats, no numbers, text, borders, or terrain. This is a real game sprite animation sheet.
+
+### Ferry, swallow and ducks
+
+public/town/life/ferry.webp, swallow.webp and ducks.webp
+
+> Transparent animation sprite atlas on a strict FOUR COLUMN and THREE ROW regular grid, 12 separate cells, flat transparent RGBA backing, no spaces inside cells other than consistent transparent padding. Each row is one specific subject in 4 consecutive animation cels. Small isometric handpainted storybook English game sprites rendered with warm light and crisp realistic forms, moving RIGHT, same scale and registration across each row. ROW 1: side-overhead view of a small wooden river ferry punt with a single ferrykeeper in blue jacket poling from the stern and a low red crate. Exactly same hull in each cell, four natural distinct strokes with the pole in changing angle (plant forward, push against water, finish back, lift and return), isolated, do not paint water. ROW 2: same barn swallow flying right, four phases of a natural avian wingbeat: wings up, extended nearly level, downstroke below body, partly folded upstroke. Body remains horizontal in all frames. Consistent position and size, distinct articulated wings, russet throat and dark-blue wings. ROW 3: one mother mallard and one duckling swimming right together seen in slight isometric view, with four clear consecutive paddle and head-bob poses, small tail/wing movement. No water artwork, no ground, no repeated neighbors outside cells, no captions, no numbering, no scene or background. Each full sprite fits in one cell without clipping across boundaries.
+
+### Harbor sailboat
+
+public/town/life/sailboat.webp (upper middle cell)
+
+> Transparent RGBA game sprite atlas. Three columns and two rows, exactly six separate objects in six equal square cells, reading order, 3:2 canvas. Each sprite is an isolated complete miniature seen from a 50-degree elevated isometric angle, warmly handpainted English riverside village storybook game art, fine gouache edge detail and realistic elegant proportions, morning light from upper left. Leave a generous gutter around each object, no overlaps or clipping. TOP LEFT one low dark green and red English river punt seen from above pointing RIGHT, with a seated ferrykeeper, oar and two small produce crates, NO sail. TOP MIDDLE one small Atlantic wooden fishing boat with a single beautiful ochre triangle sail, sailing toward the RIGHT. TOP RIGHT a single cream wool sheep grazing, dark head pointing right. BOTTOM LEFT one full-body market gardener with russet hat, sage work apron, pushing a wheelbarrow filled with carrots and apples toward the RIGHT; compact unified sprite. BOTTOM MIDDLE one full-body cheerful baker wearing ivory apron, holding a basket of baguettes while walking toward the RIGHT; natural adult anatomy not chibi. BOTTOM RIGHT two small female mallards and a duckling swimming right, unified little family sprite without water or ripples. All six on truly transparent empty canvas, no terrain tile, no water or grounds, no border, no text, no shading around each object. Distinct silhouettes must read at 35px.
+
+### Growers’ picnic and Makers’ fair
+
+public/town/life/growers-picnic.webp and makers-fair.webp
+
+> Transparent game sprite atlas with TWO DISTINCT illustrated community gatherings, one per equal square cell side-by-side, wide 2:1 aspect. Both depict a different very compact free-standing English village event on a tiny isometric grass/cobblestone oval base, elevated 55-degree angle, painterly premium village sim matching lush English storybook gouache and handpainted miniatures. LEFT CELL the Growers' Picnic: a striped butter-yellow canopy on wooden posts with an apple crate, rich pumpkins and wheat, cozy red check picnic cloth and baskets, two tiny villagers in aprons and a string of ochre and sage pennants. RIGHT CELL the Makers' Fair: a different teal artisan canopy and red pennants, a small wooden workbench with bread and cheese, two tiny bakers in white aprons, flower pots and warmly lit lanterns. Cohesive warm midday shadows, iconic silhouettes, fine material and foliage detail, readable to 80px. Each vignette is fully visible, centered, isolated against true transparent background and has generous transparent padding. No shared backdrop, no labels, signs with letters, words, UI, or watermark.
+
+### Lantern walk supper
+
+public/town/life/lantern-supper.webp
+
+> A single beautifully handpainted game sprite of an English village lantern supper in isometric 55-degree elevated view. A tiny outdoor communal supper table, a pair of rustic tall posts with two swooping strings of warm glowing paper lanterns, golden and peach lights, teal-and-red bunting, berry pies and small bottles on the table, three distinct tiny townsfolk happily meeting, a little copper brazier and a planter of flowers. Cohesive close vignette on a tiny soft-edged grass and cobblestone base. Rich English storybook gouache style, distinctive silhouette with lantern arch, warm twilight lighting, strong colors to read at small size. The complete vignette isolated on genuine transparent RGBA background with generous padding. No surrounding landscape or sky, no letters, signage, labels or border. This art will be both a choice illustration and an actual small game-world landmark.
+
+### Branch-line shuttle
+
+public/town/life/train.webp
+
+The animation chat generated a right-facing green steam locomotive and cream passenger carriage on transparent ground. The three wheel and connecting-rod poses share a common body and wheel baseline. Each pose occupies a third of a 510 ms running cycle.
+
+### Regional freight platform
+
+public/town/life/freight-platform.webp
+
+> An original isolated game prop on a truly transparent RGBA background for a warm hand-painted English isometric village game. One tiny rural freight depot on a compact roughly square footprint: weathered honey-oak loading platform, short timber awning with a moss-green corrugated pitched roof, a two-wheeled sack barrow at its end, three pale wooden apple crates and a single grain sack, small brass station bell, terracotta brick footings. Include a single scarlet delivery flag on a tall slender post, no text or lettering. Lovingly painted miniature railway diorama at a high 55-degree orthographic three-quarter angle, far walls visible just enough for dimensionality. Warm afternoon light from upper left, gouache watercolor, crisp readable silhouette at 65 pixels. Use the whole canvas with generous transparent margins, no matte, no backdrop, no tracks, no train, no long cast shadow or large grass plot. One complete prop only.
+
+### Regional public works
+
+public/town/life/irrigation-canal.webp and public/town/life/makers-guild.webp
+
+> A game asset sheet containing exactly TWO isolated English village public-works miniatures, side by side in equal square cells, on a truly transparent RGBA canvas. Two to one wide sheet. All foreground paint completely within each half, with clear transparent margins between and around. Same 55-degree isometric high orthographic camera. Premium warm English storybook gouache village illustration, subtle ink edge, clear silhouette, midday sun from upper left. Left miniature: a small honey-stone IRRIGATION SLUICE with an oak paddle-wheel control, short section of narrow turquoise stone-lined canal, tiny flowering reeds and grassy edge. Right miniature: a tiny inviting cream plaster MAKERS' GUILD workshop with an earthy red gable roof, teal double doors under a little green awning, exterior workbench, cut lumber and a handmade cartwheel. Neither should look like an interface icon. Each has just its compact footprint, no wide landscape. Highly legible painted forms for two thumbnail-sized world objects. No lettering or marks, no labels, no UI, no frame, no ground outside each little footprint. No white background. Two original pieces of game environment art.
+
+### Market ferry
+
+The market ferry uses a land-side parcel office in `public/town/life/market-ferry.webp`.
+
+> One small original public-works building for an illustrated English village game, isolated on truly transparent RGBA. The shore-side parcel office of a market ferry: a honey-colored timber and cream plaster kiosk with a compact navy-blue hipped roof, brass bell and a softly fluttering small pennant, hanging oval sign showing a tiny painted ferry pictogram with absolutely no letters, hatch counter opened to a few tied mail bundles, parcels, a hand trolley; tiny warm brick base and cobbled doorstep only. No boat or water under its feet. High orthographic three-quarter isometric angle of 55 degrees, soft afternoon light from upper left, crisp gouache miniature and legible silhouette at 60 pixels. Compact single object, generously padded, no matte, no environment, no drawn text, no UI, no drop shadow extending outside its footprint.
+
+### Additional action poses
+
+The travel and work poses share their actor’s body scale and contact line. Maya looks down as Mochi sniffs, the gardener kneels to tend a bed, and the baker unloads a crate. Each alternate uses four 100 × 100 frames. Sheep walk between grazing patches, both ducks dip for food, and the swallow folds its wings on arrival at a perch. The final bird pose remains still until departure. The runtime files are `maya-pause.webp`, `gardener-tend.webp`, `baker-unload.webp`, `sheep-walk.webp`, `ducks-forage.webp` and `swallow-perch.webp` in `public/town/life/`.

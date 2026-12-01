@@ -6,6 +6,7 @@ import {
   BUILDINGS,
   createTown,
   getLevel,
+  getOrders,
   type ActionResult,
   type Town,
   type TownAction,
@@ -77,8 +78,13 @@ export function useTown() {
     function onStorage(event: StorageEvent) {
       if (event.key === SAVE_KEY || event.key === null) reload();
     }
-    function updateClock() {
-      if (!document.hidden) setNow(Date.now());
+    let clock: number | undefined;
+    function syncClock() {
+      window.clearInterval(clock);
+      clock = undefined;
+      if (document.hidden) return;
+      setNow(Date.now());
+      clock = window.setInterval(() => setNow(Date.now()), 1000);
     }
     function mountTown() {
       if (!mounted) return;
@@ -102,14 +108,14 @@ export function useTown() {
     void withSaveLock(mountTown);
     window.addEventListener('storage', onStorage);
     window.addEventListener(CHANGED, onLocalSave);
-    document.addEventListener('visibilitychange', updateClock);
-    const timer = window.setInterval(updateClock, 1000);
+    document.addEventListener('visibilitychange', syncClock);
+    syncClock();
     return () => {
       mounted = false;
       window.removeEventListener('storage', onStorage);
       window.removeEventListener(CHANGED, onLocalSave);
-      document.removeEventListener('visibilitychange', updateClock);
-      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', syncClock);
+      window.clearInterval(clock);
     };
   }, [updateTown]);
 
@@ -122,7 +128,17 @@ export function useTown() {
         'plot' in action
           ? { ...action, district: action.district ?? seen.activeDistrict }
           : action.type === 'deliver'
-            ? { ...action, id: action.id ?? seen.orders[action.slot]?.id }
+            ? {
+                ...action,
+                id: action.id ?? seen.orders[action.slot]?.id,
+                expectedParcel: seen.districts[
+                  action.district ?? seen.activeDistrict
+                ]
+                  ? getOrders(seen, action.district)[action.slot] !==
+                    seen.orders[action.slot]
+                  : false,
+                district: action.district ?? seen.activeDistrict,
+              }
             : action;
       const storage = storageArea();
       const transact = () => {
@@ -196,7 +212,17 @@ export function useTown() {
           if (unlocks.length)
             message += ` ${unlocks.map((b) => b.name).join(' and ')} unlocked.`;
         }
-        return { ok: result.ok, message };
+        if (
+          result.ok &&
+          ('plot' in intended || intended.type === 'fundProject')
+        ) {
+          const id = intended.district ?? previous.activeDistrict;
+          const prior = previous.districts[id].gathering;
+          const next = result.town.districts[id].gathering;
+          if (next.offered?.length && next.progress > prior.progress)
+            message += ' Your district gathering is ready.';
+        }
+        return { ok: result.ok, message, harvest: result.harvest };
       };
       return withSaveLock(transact);
     },

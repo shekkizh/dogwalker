@@ -55,6 +55,7 @@ test('first session can harvest, deliver, expand, return home and upgrade', () =
     kind: 'field',
     level: 1,
     readyAt: start + 18000,
+    cycleMs: 18000,
   });
   town = take(town, { type: 'deliver', slot: 1 });
   const beforeUpgrade = town.coins;

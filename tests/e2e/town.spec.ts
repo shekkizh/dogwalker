@@ -13,8 +13,7 @@ test('a resident delivery funds a new district and its buildings survive reload'
   const pinned = page.getByRole('complementary', {
     name: 'Pinned resident order',
   });
-  await pinned.getByRole('button', { name: 'Visit wheat field' }).click();
-  await dialog(page).getByRole('button', { name: 'Collect 3 wheat' }).click();
+  await pinned.getByRole('button', { name: 'Harvest 3 wheat' }).click();
   await pinned.getByRole('button', { name: 'Deliver order' }).click();
   await expect(
     page.getByText('Delivered to Maya!', { exact: false }),
@@ -67,10 +66,9 @@ test('a resident delivery funds a new district and its buildings survive reload'
   });
   await expect(bakery).toBeVisible({ timeout: 22000 });
   await bakery.click();
-  await dialog(page).getByRole('button', { name: 'Collect 2 bread' }).click();
   await tools(page).getByRole('button', { name: 'Storage' }).click();
   await expect(
-    dialog(page).getByRole('button', { name: /Bread, 2 in stock/ }),
+    dialog(page).getByRole('button', { name: /2 Bread Bakery/ }),
   ).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -94,23 +92,21 @@ test('a compact screen keeps the toolbar, settings and harvest reachable', async
   await expect(sounds).not.toBeChecked();
   const motion = dialog(page).getByRole('switch', { name: 'World animations' });
   await expect(motion).not.toBeChecked();
-  await expect(page.locator('.wb-promenade')).toHaveCSS(
-    'animation-name',
-    'none',
-  );
+  const walkingSprite = page
+    .locator('.wb-traveller[data-actor="maya-walk"] img')
+    .first();
+  const playingAnimations = () =>
+    walkingSprite.evaluate((sprite) => sprite.getAnimations().length);
+  await expect.poll(playingAnimations).toBe(0);
   await motion.click();
-  await expect(page.locator('.wb-promenade')).toHaveCSS(
-    'animation-name',
-    'wb-promenade',
-  );
+  await expect.poll(playingAnimations).toBeGreaterThan(0);
   await dialog(page).getByRole('button', { name: 'Close panel' }).click();
 
   await page.getByRole('button', { name: 'Resident order' }).click();
-  await page.getByRole('button', { name: 'Visit wheat field' }).click();
-  await dialog(page).getByRole('button', { name: 'Collect 3 wheat' }).click();
+  await page.getByRole('button', { name: 'Harvest 3 wheat' }).click();
   await tools(page).getByRole('button', { name: 'Storage' }).click();
   await expect(
-    dialog(page).getByRole('button', { name: /Wheat, 5 in stock/ }),
+    dialog(page).getByRole('button', { name: /5 Wheat Wheat field/ }),
   ).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(
@@ -124,8 +120,7 @@ test('a player can leave the town for a 3D walk and return with town progress', 
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/');
-  await page.getByRole('button', { name: 'Visit wheat field' }).click();
-  await dialog(page).getByRole('button', { name: 'Collect 3 wheat' }).click();
+  await page.getByRole('button', { name: 'Harvest 3 wheat' }).click();
   await tools(page).getByRole('button', { name: 'Explore' }).click();
   await dialog(page)
     .getByRole('link', { name: /Walk with Maya/ })
@@ -135,7 +130,7 @@ test('a player can leave the town for a 3D walk and return with town progress', 
   await expect(page).toHaveURL(/\/$/);
   await tools(page).getByRole('button', { name: 'Storage' }).click();
   await expect(
-    dialog(page).getByRole('button', { name: /Wheat, 5 in stock/ }),
+    dialog(page).getByRole('button', { name: /5 Wheat Wheat field/ }),
   ).toBeVisible();
   expect(errors).toEqual([]);
 });
