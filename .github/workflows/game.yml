@@ -30,4 +30,5 @@ jobs:
         run: |
           WILLOWBROOK_STATIC=1 npm run build
           test -s dist/client/index.html
-          test -s dist/client/walk.html
+          test ! -e dist/client/walk.html
+          test ! -e dist/client/textures

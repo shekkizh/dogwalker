@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
 const benchmark = process.env.WILLOWBROOK_PERF === '1';
 const referenceUrl = process.env.WILLOWBROOK_CRITIC_URL;
@@ -208,56 +208,4 @@ test.describe('constrained mobile production measurements', () => {
     expect(metrics.p95Ms).toBeLessThanOrEqual(34);
     expect(metrics.maxMs).toBeLessThanOrEqual(100);
   });
-});
-
-test('pausing the walk suspends GPU submissions and resuming restarts them', async ({
-  page,
-}) => {
-  test.skip(
-    !benchmark,
-    'Controlled production GPU check, enabled with WILLOWBROOK_PERF=1.',
-  );
-  await page.goto('/walk');
-  await page.getByRole('button', { name: 'Let’s go for a walk' }).click();
-  await page.getByRole('button', { name: 'Pause walk' }).click();
-  await expect(
-    page.getByRole('button', { name: 'Keep walking' }),
-  ).toBeVisible();
-  function walkSnapshot(target: Page) {
-    return target.evaluate(() => {
-      const walk = (
-        window as Window & {
-          __game?: {
-            age: number;
-            sfx: { enabled: boolean };
-            renderer: { info: { render: { frame: number } } };
-          };
-        }
-      ).__game;
-      if (!walk) throw new Error('The walking renderer did not initialize.');
-      return {
-        frames: walk.renderer.info.render.frame,
-        age: walk.age,
-        sound: walk.sfx.enabled,
-      };
-    });
-  }
-  // Allow the single frame that paints the pause state.
-  await page.evaluate(
-    () =>
-      new Promise<void>((resolve) => {
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
-      }),
-  );
-  const before = await walkSnapshot(page);
-  expect(before.sound).toBe(false);
-  await page.waitForTimeout(550);
-  const after = await walkSnapshot(page);
-  expect(after.frames).toBe(before.frames);
-  expect(after.age).toBe(before.age);
-  await page.getByRole('button', { name: 'Keep walking' }).click();
-  await expect
-    .poll(async () => (await walkSnapshot(page)).frames)
-    .toBeGreaterThan(after.frames);
-  expect((await walkSnapshot(page)).sound).toBe(true);
 });

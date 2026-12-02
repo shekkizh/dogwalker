@@ -2,7 +2,17 @@
 
 Independent Codex reviewers played the browser build as a new player, examined movement and web performance, and exercised the economy as a game developer. The scores describe those checks. Long-term human retention still needs observation with players.
 
-## Player and movement
+## Playing as Maya
+
+The first recording showed wheat entering storage while Maya stood more than 300 pixels from the field. The independent player rated agency 1/5. In the revised recording, Maya reached the field in 0.38 seconds, cut the wheat, and received it 1.13 seconds after the click. At the market, she turned toward Bea and handed over the parcel before the wallet changed.
+
+Independent reviewers played on desktop and 320-pixel phones. They redirected Maya with map taps and WASD, canceled a harvest with the crop intact, followed a wrong lead at the bench, and then found a picnic bell on the green. They rated player agency 5/5 on this interaction rubric. Phone replays caught overlapping portraits, clipped dialogue and an obscured coin counter. The final handoff stayed readable at five camera positions.
+
+The director initially rated jobs 4/5 because “Visit the producer” unexpectedly harvested wheat and an apple delivery could finish the bread story. The revised button says “Harvest wheat” when the field is ripe. The director delivered June’s apples, confirmed that Bea was still waiting, then watched Maya give Bea one loaf. The journal page and golden pin persisted after a reload. The director scored the revised jobs, player control and market handoff 5/5 each.
+
+A new player can also choose the orchard story and finish it by finding Mochi’s clue on the same town map. A simulation played 120 outings across three districts and reached 18 story variants and six wearable keepsakes. Long-term human return rates remain unmeasured.
+
+## Earlier town and ambient movement review
 
 | Criterion | First review | Release review | Evidence |
 | --- | --- | --- | --- |
@@ -34,4 +44,4 @@ The economy reviewer scored sustainable progression **5/5** and initially held s
 
 ## Replaying the checks
 
-The repository includes game-rule, migration, multi-tab and browser tests. The optional ambient-life check samples actual rendered positions for 52 seconds. The optional release benchmark samples touch panning and verifies that pausing the 3D walk stops GPU rendering. The README lists the commands. Four illustrated terrains repeat as the map expands. District industry, training, freight choices and regional services persist independently.
+The repository includes game-rule, migration, multi-tab and browser tests. The optional ambient-life check samples actual rendered positions for 52 seconds. The optional release benchmark measures decoded load time, transfer size and touch panning in a throttled phone browser. The README lists the commands. Four illustrated terrains repeat as the map expands. District industry, training, freight choices and regional services persist independently.

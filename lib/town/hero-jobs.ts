@@ -1,0 +1,104 @@
+import { BUILDINGS, type Town, type TownAction } from './simulation';
+import type { HeroActivity } from './hero-route';
+
+export type HeroTarget =
+  | { plot: number }
+  | 'market'
+  | 'civic'
+  | 'gathering'
+  | 'station'
+  | 'works';
+type Job = {
+  target: HeroTarget;
+  activity: HeroActivity;
+  label: string;
+  destination: string;
+};
+
+export function heroJob(town: Town, action: TownAction): Job | null {
+  const local = town.districts[town.activeDistrict];
+  if ('plot' in action) {
+    const kind =
+      action.type === 'build' ? action.kind : local.plots[action.plot]?.kind;
+    if (!kind) return null;
+    const destination = BUILDINGS[kind].name;
+    const target = { plot: action.plot };
+    if (action.type === 'build' || action.type === 'upgrade')
+      return {
+        target,
+        activity: 'build',
+        label: action.type === 'build' ? 'Building' : 'Making improvements',
+        destination,
+      };
+    const activity = {
+      field: 'harvest',
+      orchard: 'pick',
+      bakery: 'bake',
+      dairy: 'milk',
+      creamery: 'churn',
+    } as const;
+    const label = {
+      field: 'Cutting wheat',
+      orchard: 'Picking apples',
+      bakery:
+        action.type === 'produce' ? 'Shaping the dough' : 'Packing fresh bread',
+      dairy: 'Milking the cows',
+      creamery:
+        action.type === 'produce' ? 'Folding the curds' : 'Wrapping cheese',
+    }[kind];
+    return { target, activity: activity[kind], label, destination };
+  }
+  switch (action.type) {
+    case 'deliverOuting':
+      return {
+        target: 'market',
+        activity: 'deliver',
+        label: 'Giving Bea the loaf',
+        destination: 'Bea at the market',
+      };
+    case 'deliver':
+      return {
+        target: 'market',
+        activity: 'deliver',
+        label: 'Handing over the order',
+        destination: town.orders[action.slot]?.resident + ' at the market',
+      };
+    case 'sell':
+      return {
+        target: 'market',
+        activity: 'deliver',
+        label: 'Trading at the stall',
+        destination: 'Market stall',
+      };
+    case 'fundProject':
+      return {
+        target: 'civic',
+        activity: 'build',
+        label: 'Working with the builders',
+        destination: 'Town works',
+      };
+    case 'commissionWork':
+      return {
+        target: 'works',
+        activity: 'build',
+        label: 'Opening the public work',
+        destination: 'Public works',
+      };
+    case 'dispatchCharter':
+      return {
+        target: 'station',
+        activity: 'deliver',
+        label: 'Loading the freight',
+        destination: 'Freight stop',
+      };
+    case 'hostGathering':
+      return {
+        target: 'gathering',
+        activity: 'celebrate',
+        label: 'Welcoming the neighbors',
+        destination: 'Village green',
+      };
+    default:
+      return null;
+  }
+}

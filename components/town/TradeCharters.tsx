@@ -342,7 +342,7 @@ export function TradeCharters({
               <div className="wb-charter-destination">
                 <Image
                   unoptimized
-                  src={`/town/${terrainArt(town.districts[destination.district].terrain)}.webp`}
+                  src={`/town/atlas/${terrainArt(town.districts[destination.district].terrain)}.webp`}
                   alt=""
                   width={130}
                   height={90}

@@ -1,0 +1,319 @@
+'use client';
+
+import Image from 'next/image';
+import { useState } from 'react';
+import {
+  ArrowRight,
+  Award,
+  Bell,
+  BookOpen,
+  Check,
+  Compass,
+  Lamp,
+  Leaf,
+  Wheat,
+} from 'lucide-react';
+import { districtName, type Good } from '@/lib/town/simulation';
+import {
+  type getMayaJournal,
+  KEEPSAKES,
+  type JournalAction,
+  type KeepsakeId,
+  type MayaJournalStep,
+  type MayaOuting,
+} from '@/lib/town/maya-journal';
+import './maya-journal.css';
+
+const emblems = {
+  wheat: Wheat,
+  leaf: Leaf,
+  bell: Bell,
+  wheel: Award,
+  lantern: Lamp,
+  compass: Compass,
+};
+const artwork: Record<KeepsakeId, string> = {
+  wheat: '/town/bakery.webp',
+  leaf: '/town/orchard.webp',
+  bell: '/town/dairy.webp',
+  wheel: '/town/creamery.webp',
+  lantern: '/town/life/lantern-supper.webp',
+  compass: '/town/life/ferry.webp',
+};
+const destinations = {
+  collect: 'Visit the producer',
+  deliver: 'Open local orders',
+  handoff: 'Bring a loaf to Bea',
+  gather: 'Visit the village green',
+  scent: 'Follow Mochi’s scent',
+};
+const collectionLabels: Record<Good, { collect: string; visit: string }> = {
+  wheat: { collect: 'Harvest wheat', visit: 'Visit the wheat field' },
+  apples: { collect: 'Pick apples', visit: 'Visit the orchard' },
+  bread: { collect: 'Collect bread', visit: 'Visit the bakery' },
+  milk: { collect: 'Collect milk', visit: 'Visit the dairy' },
+  cheese: { collect: 'Collect cheese', visit: 'Visit the creamery' },
+};
+function actionLabel(
+  step: MayaJournalStep,
+  collectsNow: boolean,
+  needsLoaf: boolean,
+) {
+  if (step.kind === 'collect' && step.good)
+    return collectionLabels[step.good][collectsNow ? 'collect' : 'visit'];
+  if (step.kind === 'handoff' && needsLoaf) return collectionLabels.bread.visit;
+  return destinations[step.kind];
+}
+function Pin({ id }: { id: KeepsakeId }) {
+  const Icon = emblems[id];
+  return (
+    <span className={`mj-pin mj-pin-${id}`} aria-hidden="true">
+      <Icon size={18} />
+    </span>
+  );
+}
+function RoutePreview({ outing }: { outing: MayaOuting }) {
+  return (
+    <ol className="mj-preview">
+      {outing.steps.map((s, i) => (
+        <li key={i}>
+          {s.label}
+          <small> · {districtName(s.district)}</small>
+        </li>
+      ))}
+    </ol>
+  );
+}
+interface Props {
+  journal: ReturnType<typeof getMayaJournal>;
+  busy: boolean;
+  collectsNow: boolean;
+  needsLoaf: boolean;
+  onAction: (action: JournalAction) => void;
+  onStep: (step: MayaJournalStep) => void;
+}
+export function MayaJournal({
+  journal,
+  busy,
+  collectsNow,
+  needsLoaf,
+  onAction,
+  onStep,
+}: Props) {
+  const [leaving, setLeaving] = useState('');
+  const active = journal.active;
+  const earned = journal.keepsakes.filter((k) => k.count > 0);
+  return (
+    <div className="mj-journal">
+      <header className="mj-heading">
+        <Image
+          unoptimized
+          src="/town/ui/maya.webp"
+          alt=""
+          width={62}
+          height={62}
+        />
+        <div>
+          <p>Maya’s field journal</p>
+          <h3>{active ? active.outing.title : 'Where shall we go?'}</h3>
+          <small>
+            {journal.completed} {journal.completed === 1 ? 'page' : 'pages'}{' '}
+            saved
+            {journal.wearing
+              ? ` · Wearing ${KEEPSAKES[journal.wearing].name.toLowerCase()}`
+              : ''}
+          </small>
+        </div>
+      </header>
+      {active ? (
+        <section className="mj-current" aria-label="Current outing">
+          <p className="mj-summary">{active.outing.summary}</p>
+          <ol className="mj-tasks">
+            {active.outing.steps.map((step, index) => {
+              const done = index < active.stepIndex,
+                current = index === active.stepIndex;
+              return (
+                <li
+                  key={index}
+                  className={current ? 'mj-step-now' : undefined}
+                  aria-current={current ? 'step' : undefined}
+                >
+                  <span
+                    className="mj-step-mark"
+                    aria-label={done ? 'Complete' : `Step ${index + 1}`}
+                  >
+                    {done ? <Check size={15} /> : index + 1}
+                  </span>
+                  <div>
+                    <strong>{step.label}</strong>
+                    <small>{districtName(step.district)}</small>
+                    {current && (
+                      <>
+                        <p>{step.detail}</p>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          className="wb-primary mj-follow"
+                          onClick={() => onStep(step)}
+                        >
+                          {actionLabel(step, collectsNow, needsLoaf)}{' '}
+                          <ArrowRight size={14} />
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+          {active.ready && (
+            <div className="mj-finish">
+              <BookOpen size={19} aria-hidden="true" />
+              <blockquote>“{active.outing.ending}”</blockquote>
+              <div className="mj-reward">
+                <Pin id={active.outing.keepsake} />
+                <span>
+                  {KEEPSAKES[active.outing.keepsake].name}
+                  <small>
+                    {active.outing.coins} coins · {active.outing.xp} XP
+                  </small>
+                </span>
+              </div>
+              <button
+                type="button"
+                disabled={busy}
+                className="wb-primary"
+                onClick={() =>
+                  onAction({ type: 'claimOuting', id: active.outing.id })
+                }
+              >
+                Save journal page <Check size={15} />
+              </button>
+            </div>
+          )}
+          {!active.ready &&
+            (leaving === active.outing.id ? (
+              <div className="mj-leave-confirm">
+                <p>Leaving clears the unfinished steps on this page.</p>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setLeaving('')}
+                >
+                  Keep the outing
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setLeaving('');
+                    onAction({ type: 'abandonOuting', id: active.outing.id });
+                  }}
+                >
+                  Leave outing
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                disabled={busy}
+                className="mj-secondary"
+                onClick={() => setLeaving(active.outing.id)}
+              >
+                Leave this outing
+              </button>
+            ))}
+        </section>
+      ) : (
+        <div className="mj-offers">
+          {journal.offers.map((outing) => (
+            <article key={outing.id} className="mj-card">
+              <div className="mj-card-heading">
+                <Image
+                  unoptimized
+                  width={78}
+                  height={62}
+                  className={
+                    outing.keepsake === 'compass' ? 'mj-ferry-frame' : undefined
+                  }
+                  src={artwork[outing.keepsake]}
+                  alt=""
+                />
+                <div>
+                  <small>{districtName(outing.district)}</small>
+                  <h4>{outing.title}</h4>
+                </div>
+              </div>
+              <p>{outing.summary}</p>
+              <RoutePreview outing={outing} />
+              <div className="mj-offer-foot">
+                <span title={KEEPSAKES[outing.keepsake].description}>
+                  <Pin id={outing.keepsake} />
+                  {KEEPSAKES[outing.keepsake].name}
+                </span>
+                <button
+                  type="button"
+                  disabled={busy}
+                  aria-label={`Start ${outing.title}`}
+                  className="mj-start"
+                  onClick={() =>
+                    onAction({ type: 'startOuting', id: outing.id })
+                  }
+                >
+                  Start outing <ArrowRight size={14} />
+                </button>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+      {earned.length > 0 && (
+        <section className="mj-keepsakes" aria-label="Earned keepsakes">
+          <h4>Maya’s keepsakes</h4>
+          {earned.map((k) => (
+            <div key={k.id} className="mj-keepsake">
+              <Pin id={k.id} />
+              <div>
+                <strong>{k.name}</strong>
+                <small>
+                  {k.count} {k.count === 1 ? 'outing' : 'outings'}
+                </small>
+                {k.pages.length < 2 ? (
+                  <p>“{k.memory}”</p>
+                ) : (
+                  <details className="mj-archive">
+                    <summary>Read {k.pages.length} different pages</summary>
+                    {k.pages.map((page) => (
+                      <div key={page.title}>
+                        <b>{page.title}</b>
+                        <p>“{page.quote}”</p>
+                      </div>
+                    ))}
+                  </details>
+                )}
+              </div>
+              <button
+                type="button"
+                disabled={busy}
+                aria-pressed={journal.wearing === k.id}
+                aria-label={
+                  journal.wearing === k.id
+                    ? `Put away ${k.name}`
+                    : `Wear ${k.name}`
+                }
+                onClick={() =>
+                  onAction({
+                    type: 'wearKeepsake',
+                    id: journal.wearing === k.id ? null : k.id,
+                  })
+                }
+              >
+                {journal.wearing === k.id ? 'Wearing' : 'Wear'}
+              </button>
+            </div>
+          ))}
+        </section>
+      )}
+    </div>
+  );
+}

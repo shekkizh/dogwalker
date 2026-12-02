@@ -3,11 +3,8 @@ import { expect, test } from '@playwright/test';
 const reviewUrl = process.env.WILLOWBROOK_CRITIC_URL;
 if (reviewUrl) test.use({ baseURL: reviewUrl });
 
-test('a gathering worker keeps their journey when the bakery finishes', async ({
-  page,
-}) => {
+async function workingVillage(clock: number) {
   const { createTown, applyAction } = await import('../../lib/town/simulation');
-  const clock = Date.now();
   let town = createTown(clock);
   for (const action of [
     { type: 'collect', plot: 0 },
@@ -18,6 +15,14 @@ test('a gathering worker keeps their journey when the bakery finishes', async ({
     expect(result.ok, result.message).toBe(true);
     town = result.town;
   }
+  return town;
+}
+
+test('a gathering worker keeps their journey when the bakery finishes', async ({
+  page,
+}) => {
+  const clock = Date.now();
+  const town = await workingVillage(clock);
   await page.clock.install({ time: clock });
   await page.addInitScript((save) => {
     localStorage.setItem('willowbrook-town-v1', save);
@@ -46,16 +51,23 @@ test('Riverbend residents and wildlife outgrow the original repeating trips', as
   );
   test.setTimeout(90000);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const town = await workingVillage(Date.now());
+  await page.addInitScript(
+    (save) => localStorage.setItem('willowbrook-town-v1', save),
+    JSON.stringify(town),
+  );
   await page.goto('/');
   await expect(
     page.getByRole('button', { name: 'Town settings' }),
   ).toBeEnabled();
-  await expect(page.locator('[data-actor="maya-walk"] img')).toBeVisible();
+  const maya = page.locator('.wb-hero[data-actor="maya"]');
+  await expect(maya).toHaveAttribute('data-phase', 'idle');
+  const heroStart = await maya.getAttribute('data-x');
 
   const observations = await page.evaluate(async () => {
     // A phase offset cannot fix the previous schedules. Compare the actual
     // painted position over an entire window one former period later.
-    const oldPeriods = { 'maya-walk': 30, ducks: 41, swallow: 15 };
+    const oldPeriods = { gardener: 30, ducks: 41, swallow: 15 };
     const tracks = Object.entries(oldPeriods).map(([name, period]) => {
       return {
         name,
@@ -111,6 +123,8 @@ test('Riverbend residents and wildlife outgrow the original repeating trips', as
       };
     });
   });
+  await expect(maya).toHaveAttribute('data-x', heroStart!);
+  await expect(maya).toHaveAttribute('data-phase', 'idle');
   await info.attach('ambient-trajectories', {
     contentType: 'application/json',
     body: JSON.stringify(observations),

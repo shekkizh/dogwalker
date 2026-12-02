@@ -7,6 +7,7 @@ import {
   createTown,
   getLevel,
   getOrders,
+  plotChangedDuringJob,
   type ActionResult,
   type Town,
   type TownAction,
@@ -120,10 +121,10 @@ export function useTown() {
   }, [updateTown]);
 
   const perform = useCallback(
-    async (action: TownAction): Promise<ActionResult> => {
+    async (action: TownAction, orderedFrom?: Town): Promise<ActionResult> => {
       if (!initialized.current)
         return { ok: false, message: 'Your town is opening.' };
-      const seen = current.current;
+      const seen = orderedFrom ?? current.current;
       const intended =
         'plot' in action
           ? { ...action, district: action.district ?? seen.activeDistrict }
@@ -164,6 +165,31 @@ export function useTown() {
         const previous = unsaved.current
           ? current.current
           : (saved.town ?? current.current);
+        if (
+          orderedFrom &&
+          (previous.generation !== seen.generation ||
+            previous.activeDistrict !== seen.activeDistrict)
+        ) {
+          updateTown(previous);
+          return {
+            ok: false,
+            message:
+              'Your town changed while Maya was on the way. Choose the job again.',
+          };
+        }
+        if (orderedFrom && 'plot' in action) {
+          const owner = action.district ?? seen.activeDistrict;
+          const before = seen.districts[owner]?.plots[action.plot];
+          const after = previous.districts[owner]?.plots[action.plot];
+          if (plotChangedDuringJob(before, after)) {
+            updateTown(previous);
+            return {
+              ok: false,
+              message:
+                'That plot changed before Maya finished. Its current batch is safe.',
+            };
+          }
+        }
         if (
           action.type === 'expand' &&
           previous.districts.length !== seen.districts.length

@@ -12,6 +12,7 @@ import {
   getOrders,
   levelProgress,
   population,
+  plotChangedDuringJob,
   productionDuration,
   upgradeCost,
 } from '../lib/town/simulation.ts';
@@ -56,6 +57,7 @@ test('first session can harvest, deliver, expand, return home and upgrade', () =
     level: 1,
     readyAt: start + 18000,
     cycleMs: 18000,
+    revision: 1,
   });
   town = take(town, { type: 'deliver', slot: 1 });
   const beforeUpgrade = town.coins;
@@ -158,13 +160,20 @@ test('districts remain individually addressable and names stay distinct over man
   assert.equal(town.districts[87].plots.filter(Boolean).length, 1);
 });
 
-test('save validator and walk rewards handle migration, corruption, and duplicate wins', () => {
+test('city-walk saves keep earned balances and discard retired counters and tickets', () => {
   const original = createTown(start);
   assert.deepEqual(decodeTown(JSON.stringify(original)), original);
-  const legacy = { ...original };
-  delete legacy.walks;
-  delete legacy.pendingWalks;
-  assert.equal(decodeTown(JSON.stringify(legacy)).walks, 0);
+  const credited = {
+    ...original,
+    coins: original.coins + 70,
+    xp: original.xp + 28,
+  };
+  const legacy = {
+    ...credited,
+    walks: 2,
+    pendingWalks: ['abandoned-city-walk'],
+  };
+  assert.deepEqual(decodeTown(JSON.stringify(legacy)), credited);
   for (const broken of [
     '{',
     '[]',
@@ -174,16 +183,6 @@ test('save validator and walk rewards handle migration, corruption, and duplicat
   ]) {
     assert.equal(decodeTown(broken), null);
   }
-  let town = take(original, { type: 'beginWalk', token: 'walk-1' });
-  town = take(town, { type: 'beginWalk', token: 'walk-2' });
-  town = take(town, { type: 'walkReward', token: 'walk-2' });
-  town = take(town, { type: 'walkReward', token: 'walk-1' });
-  assert.equal(town.walks, 2);
-  assert.equal(town.coins, original.coins + 70);
-  assert.equal(
-    applyAction(town, { type: 'walkReward', token: 'walk-2' }, start).ok,
-    false,
-  );
 });
 
 test('level progress and production values agree at the boundaries', () => {
@@ -245,4 +244,33 @@ test('civic projects consume goods once, sustain recurring stages, and improve l
   const old = createTown(start);
   delete old.districts[0].civicStage;
   assert.equal(decodeTown(JSON.stringify(old)).districts[0].civicStage, 0);
+});
+
+test('a queued workshop start detects a complete intervening batch even after the bakery returns to idle', () => {
+  // Older saves have no per-plot revision. Unrelated work must leave the
+  // bakery actionable there, while its own start/harvest invalidates the job.
+  let town = decodeTown(JSON.stringify(createTown(start)));
+  const idle = town.districts[0].plots[2];
+  town = take(town, { type: 'collect', district: 0, plot: 0 });
+  assert.equal(plotChangedDuringJob(idle, town.districts[0].plots[2]), false);
+  town = take(town, { type: 'produce', district: 0, plot: 2 });
+  const cooking = town.districts[0].plots[2];
+  assert.equal(cooking.revision, 1);
+  town = take(
+    town,
+    { type: 'collect', district: 0, plot: 2 },
+    BUILDINGS.bakery.duration,
+  );
+  town = decodeTown(JSON.stringify(town));
+  const current = town.districts[0].plots[2];
+  assert.equal(current.readyAt, idle.readyAt);
+  assert.equal(current.revision, 2);
+  assert.equal(plotChangedDuringJob(idle, current), true);
+  assert.equal(plotChangedDuringJob(cooking, current), true);
+  const fresh = take(
+    town,
+    { type: 'produce', district: 0, plot: 2 },
+    BUILDINGS.bakery.duration,
+  );
+  assert.equal(fresh.inventory.wheat, town.inventory.wheat - 2);
 });

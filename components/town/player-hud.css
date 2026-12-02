@@ -1,0 +1,316 @@
+.wb-player-brand {
+  gap: 9px;
+}
+.wb-game .maya-portrait {
+  position: relative;
+  width: 53px;
+  height: 53px;
+  padding: 0;
+  border: 2px solid #bba579;
+  border-radius: 50%;
+  background: #e5d9ac;
+  box-shadow: inset 0 0 0 2px #fff9df;
+}
+.maya-portrait .wb-art {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.maya-portrait > span {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  padding: 3px;
+  border: 1px solid #efe4bd;
+  border-radius: 50%;
+  background: #38604c;
+  color: #fff7df;
+  display: grid;
+}
+.wb-player-brand h1 {
+  font-size: clamp(22px, 1.85vw, 29px);
+}
+.wb-game .maya-journal-link {
+  display: flex;
+  min-height: 22px;
+  align-items: center;
+  gap: 3px;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: #385940;
+  font-size: 12px;
+  font-weight: 750;
+}
+.maya-field-note {
+  border-top: 1px solid var(--wb-rule);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 10px;
+  padding: 6px 11px;
+  background: #f3eedc;
+}
+.maya-field-note span,
+.maya-journal-trail small {
+  color: #4d5947;
+  font-size: 11px;
+}
+.wb-game .maya-field-note button,
+.wb-game .maya-quiet {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 0;
+  background: none;
+  border: 0;
+  font-size: 12px;
+  font-weight: 750;
+  color: #365b43;
+}
+.maya-card-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #385c48;
+  color: #fff7df;
+  padding: 8px 12px;
+  font-size: 11px;
+  font-weight: 700;
+}
+.maya-card-title button {
+  display: grid;
+  place-items: center;
+  margin-left: auto;
+  min-width: 36px;
+  min-height: 36px;
+  margin-block: -7px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+.maya-command-text,
+.maya-outing-card > strong,
+.maya-outing-card > small {
+  display: block;
+  margin: 9px 12px;
+}
+.maya-command-text strong,
+.maya-outing-card > strong {
+  display: block;
+  font-family: var(--wb-serif);
+  font-size: 19px;
+  line-height: 1.14;
+}
+.maya-command-text small {
+  display: block;
+  margin-top: 4px;
+  color: #4c5947;
+}
+.wb-game .maya-quiet {
+  margin: 0 12px 7px;
+  text-decoration: underline;
+}
+.maya-outing-card > .wb-primary {
+  margin: 5px 12px 12px;
+  width: calc(100% - 24px);
+}
+.maya-scent-card p {
+  margin: 10px 12px;
+  font-family: var(--wb-serif);
+  font-size: 17px;
+  line-height: 1.2;
+}
+.maya-scent-choices {
+  display: grid;
+  gap: 5px;
+  margin: 8px 12px 12px;
+}
+.maya-scent-choices button,
+.wb-game .maya-scent-pin {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border: 1px solid #aeae82;
+  border-radius: 8px;
+  background: #f1efd6;
+  color: #34533c;
+  padding: 5px 9px;
+  font-weight: 700;
+}
+.maya-scent-choices button {
+  min-height: 34px;
+}
+.maya-scent-choices button span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.maya-scent-choices button:disabled {
+  opacity: 0.5;
+}
+.wb-game .maya-scent-pin {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  z-index: 95;
+  pointer-events: auto;
+  gap: 4px;
+  min-height: 38px;
+  box-shadow: var(--wb-shadow);
+  font-size: 11px;
+}
+.maya-destination {
+  position: absolute;
+  z-index: 2;
+  width: 28px;
+  height: 12px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 2px solid #fff4c7;
+  outline: 2px solid #3c5c47;
+  background: #4e8b5666;
+  pointer-events: none;
+}
+.maya-customer {
+  position: absolute;
+  z-index: 96;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: max-content;
+  max-width: min(158px, var(--visitor-space, 158px));
+  transform: translate(38px, -125%);
+}
+.wb-map-plane[data-visitor-on-left] .maya-customer {
+  flex-direction: row-reverse;
+  transform: translate(calc(-100% - 38px), -125%);
+}
+.wb-map-plane:has(.maya-customer)
+  .wb-hero[data-activity='deliver']
+  .wb-hero-face {
+  transform: scaleX(1);
+}
+.wb-map-plane[data-visitor-on-left]:has(.maya-customer)
+  .wb-hero[data-activity='deliver']
+  .wb-hero-face {
+  transform: scaleX(-1);
+}
+.maya-customer > :is(.wb-portrait, .wb-monogram) {
+  flex: none;
+  width: 35px;
+  height: 35px;
+}
+.maya-customer > .wb-portrait {
+  border-radius: 50%;
+  border: 2px solid #fff6dd;
+  background: #e0c292;
+  box-shadow: var(--wb-shadow);
+}
+.maya-customer-speech {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  display: grid;
+  width: max-content;
+  max-width: 120px;
+  padding: 4px 7px;
+  border: 1px solid #bdaa81;
+  border-radius: 8px 8px 8px 2px;
+  background: #fff9e8;
+  font-size: 10px;
+  line-height: 1.2;
+  box-shadow: 0 2px 6px #39432945;
+}
+.maya-journal-trail {
+  margin-top: 18px;
+  padding: 14px;
+  border: 1px solid #bbc2a3;
+  border-radius: 10px;
+  background: #eaf0dc;
+}
+.maya-journal-trail > div {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.maya-journal-trail p {
+  margin: 7px 0;
+}
+.maya-journal-trail small {
+  display: block;
+}
+.maya-journal-trail button {
+  margin-top: 8px;
+}
+@media (max-width: 640px), (max-height: 560px) {
+  .wb-game .maya-portrait {
+    width: 37px;
+    height: 37px;
+    flex: none;
+  }
+  .wb-player-brand .wb-level {
+    display: none;
+  }
+  .wb-game .wb-player-brand {
+    gap: 5px;
+  }
+  .wb-game .maya-journal-link {
+    font-size: 10px;
+    min-height: 13px;
+  }
+  .maya-field-note {
+    padding: 3px 8px;
+    gap: 0 5px;
+    max-width: 218px;
+  }
+  .maya-field-note span,
+  .wb-game .maya-field-note button {
+    font-size: 10px;
+  }
+}
+@media (max-width: 360px) {
+  .wb-game .wb-ticket {
+    top: calc(max(10px, env(safe-area-inset-top)) + 82px);
+  }
+}
+@media (max-width: 640px) {
+  .wb-game .maya-scent-pin {
+    width: 42px;
+    height: 42px;
+    justify-content: center;
+    border-radius: 50%;
+  }
+  .maya-scent-pin > span {
+    display: none;
+  }
+  .wb-game .maya-activity-card[data-north] {
+    top: auto;
+    bottom: calc(var(--wb-bottom) + 104px);
+    left: auto;
+    right: var(--wb-gutter);
+  }
+}
+@media (max-width: 640px) and (orientation: portrait) {
+  .wb-game .maya-scent-card {
+    top: auto;
+    bottom: calc(var(--wb-bottom) + 120px);
+    right: max(var(--wb-gutter), env(safe-area-inset-right));
+    width: auto;
+  }
+  .maya-scent-card p {
+    margin: 5px 10px;
+    font-size: 15px;
+  }
+  .maya-scent-choices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin: 5px 10px 8px;
+  }
+  .maya-scent-choices button > svg {
+    display: none;
+  }
+  .wb-game:has(.maya-scent-card) .wb-announcer {
+    top: calc(max(var(--wb-gutter), env(safe-area-inset-top)) + 82px);
+    bottom: auto;
+  }
+}

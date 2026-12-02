@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -27,6 +28,13 @@ import {
 } from '@/lib/town/simulation';
 import { terrainArt } from '@/lib/town/landscape';
 import { DistrictLife } from './DistrictLife';
+import { MayaAvatar } from './MayaAvatar';
+import { TrailLandmark } from './TrailLandmark';
+import { ResidentPortrait } from './TownArt';
+import { nearestWalkPoint, type HeroCommand } from '@/lib/town/hero-route';
+import type { Point as GroundPoint } from '@/lib/town/paths';
+import { heroFootpaths, heroSitePoint } from '@/lib/town/hero-spots';
+import type { TrailSpot } from '@/lib/town/mochi-trail';
 import { GatheringArt } from './GatheringView';
 import { civicArt } from './CivicProject';
 import './map.css';
@@ -105,6 +113,15 @@ const landscapes: Layout[] = [
 
 interface Props {
   town: Town;
+  heroCommand: HeroCommand | null;
+  atDestination: boolean;
+  onHeroArrive: (id: number) => void;
+  onHeroComplete: (id: number) => void;
+  onWalk: (point: GroundPoint) => void;
+  customer?: string;
+  handoff: { district: number; resident: string; line: string } | null;
+  scentSpots: TrailSpot[];
+  onSniff: (spot: TrailSpot) => void;
   districtIndex: number;
   now: number;
   onSelectPlot: (plotIndex: number) => void;
@@ -232,6 +249,15 @@ export default function TownMap(props: Props) {
 
 function DistrictScene({
   town,
+  heroCommand,
+  atDestination,
+  onHeroArrive,
+  onHeroComplete,
+  onWalk,
+  customer,
+  handoff,
+  scentSpots,
+  onSniff,
   districtIndex,
   now,
   onSelectPlot,
@@ -258,6 +284,8 @@ function DistrictScene({
     moved: boolean;
   } | null>(null);
   const suppressClick = useRef(false);
+  const cameraReleased = useRef(-1);
+  const lastHeroPosition = useRef<GroundPoint | null>(null);
   const lastFocusedWork = useRef<number | null>(null);
   const [view, setView] = useState({ w: 0, h: 0 });
   const district = town.districts[districtIndex];
@@ -289,25 +317,80 @@ function DistrictScene({
     return () => observer.disconnect();
   }, []);
 
-  function pan(x: number, y: number) {
-    center.current = { x: limit(x, maxX), y: limit(y, maxY) };
-    if (plane.current) {
-      plane.current.style.setProperty('--map-x', center.current.x + 'px');
-      plane.current.style.setProperty('--map-y', center.current.y + 'px');
-    }
-  }
+  const commandHere =
+    heroCommand?.district === districtIndex ? heroCommand : null;
+  const market = heroSitePoint(terrain, districtIndex, 'market');
+  const mirrorX = (x: number) => (mirrored ? 100 - x : x);
+  const marketOffset =
+    width * ((mirrored ? 100 - market[0] : market[0]) / 100 - 0.5);
+  const viewportWidth = view.w;
+  const pan = useCallback(
+    (x: number, y: number) => {
+      center.current = { x: limit(x, maxX), y: limit(y, maxY) };
+      const node = plane.current;
+      if (!node) return;
+      node.style.setProperty('--map-x', center.current.x + 'px');
+      node.style.setProperty('--map-y', center.current.y + 'px');
+      // Reserve room for the parcel between the two faces, even when the player pans.
+      const offset = center.current.x + marketOffset;
+      node.toggleAttribute('data-visitor-on-left', offset > 0);
+      node.style.setProperty(
+        '--visitor-space',
+        Math.max(70, viewportWidth / 2 + Math.abs(offset) - 46) + 'px',
+      );
+    },
+    [maxX, maxY, marketOffset, viewportWidth],
+  );
 
   useLayoutEffect(() => {
     center.current = { x: 0, y: 0 };
   }, [districtIndex, resetViewKey]);
-
   useLayoutEffect(() => {
-    const x = limit(center.current.x, maxX);
-    const y = limit(center.current.y, maxY);
-    center.current = { x, y };
-    plane.current?.style.setProperty('--map-x', x + 'px');
-    plane.current?.style.setProperty('--map-y', y + 'px');
-  }, [maxX, maxY, resetViewKey, districtIndex]);
+    pan(center.current.x, center.current.y);
+  }, [pan, districtIndex, resetViewKey]);
+
+  function walkOnPath(point: GroundPoint) {
+    onWalk(nearestWalkPoint(heroFootpaths[terrain], point, layout.aspect));
+  }
+  function followHero(point: GroundPoint) {
+    lastHeroPosition.current = point;
+    if (
+      !width ||
+      !commandHere ||
+      cameraReleased.current === commandHere.id ||
+      drag.current?.moved
+    )
+      return;
+    const x =
+      view.w / 2 + center.current.x + width * (mirrorX(point[0]) / 100 - 0.5);
+    const y = view.h / 2 + center.current.y + height * (point[1] / 100 - 0.5);
+    const nextX = Math.max(view.w * 0.3, Math.min(view.w * 0.76, x));
+    const nextY = Math.max(view.h * 0.44, Math.min(view.h * 0.73, y));
+    if (Math.abs(x - nextX) > 0.5 || Math.abs(y - nextY) > 0.5)
+      pan(center.current.x + nextX - x, center.current.y + nextY - y);
+  }
+  // A narrow camera opens on Maya's saved resting place.
+  useLayoutEffect(() => {
+    if (!width || view.w >= 710 || focusedPlot != null || focusedWork != null)
+      return;
+    const actor = plane.current?.querySelector<HTMLElement>('.wb-hero');
+    if (!actor?.dataset.x || !actor.dataset.y) return;
+    const x = mirrored
+      ? 100 - Number(actor.dataset.x)
+      : Number(actor.dataset.x);
+    const y = Number(actor.dataset.y);
+    pan(width * (0.5 - x / 100), height * (0.56 - y / 100));
+  }, [
+    districtIndex,
+    view.w,
+    width,
+    height,
+    mirrored,
+    pan,
+    focusedPlot,
+    focusedWork,
+    resetViewKey,
+  ]);
 
   function site(index: number) {
     const [x, y] =
@@ -334,14 +417,8 @@ function DistrictScene({
         (focusedPlot + Math.floor(districtIndex / 6)) % layout.sites.length
       ];
     const x = mirrored ? 100 - rawX : rawX;
-    const offset = {
-      x: limit(width * (0.5 - x / 100), maxX),
-      y: limit(height * (0.56 - y / 100), maxY),
-    };
-    center.current = offset;
-    plane.current?.style.setProperty('--map-x', offset.x + 'px');
-    plane.current?.style.setProperty('--map-y', offset.y + 'px');
-  }, [focusedPlot, layout, districtIndex, mirrored, width, height, maxX, maxY]);
+    pan(width * (0.5 - x / 100), height * (0.56 - y / 100));
+  }, [focusedPlot, layout, districtIndex, mirrored, width, height, pan]);
 
   useLayoutEffect(() => {
     if (
@@ -353,13 +430,8 @@ function DistrictScene({
     lastFocusedWork.current = focusedWork;
     const [siteX, y] = layout.works;
     const x = mirrored ? 100 - siteX : siteX;
-    center.current = {
-      x: limit(width * (0.5 - x / 100), maxX),
-      y: limit(height * (0.56 - y / 100), maxY),
-    };
-    plane.current?.style.setProperty('--map-x', center.current.x + 'px');
-    plane.current?.style.setProperty('--map-y', center.current.y + 'px');
-  }, [focusedWork, layout, mirrored, width, height, maxX, maxY]);
+    pan(width * (0.5 - x / 100), height * (0.56 - y / 100));
+  }, [focusedWork, layout, mirrored, width, height, pan]);
 
   function startDrag(event: PointerEvent<HTMLButtonElement>) {
     if (!event.isPrimary || event.button !== 0) return;
@@ -381,6 +453,7 @@ function DistrictScene({
     if (!gesture.moved && Math.hypot(dx, dy) < 6) return;
     if (!gesture.moved) {
       gesture.moved = true;
+      if (commandHere) cameraReleased.current = commandHere.id;
       if (host.current) host.current.dataset.dragging = 'true';
     }
     pan(gesture.origin.x + dx, gesture.origin.y + dy);
@@ -426,6 +499,27 @@ function DistrictScene({
       ArrowUp: { x: 0, y: 80 },
       ArrowDown: { x: 0, y: -80 },
     };
+    const step: Record<string, GroundPoint> = {
+      w: [0, -8],
+      s: [0, 8],
+      a: [-7, 0],
+      d: [7, 0],
+    };
+    const move = step[event.key.toLowerCase()];
+    if (move && !event.altKey && !event.ctrlKey && !event.metaKey) {
+      event.preventDefault();
+      if (event.repeat) return;
+      const actor = plane.current?.querySelector<HTMLElement>('.wb-hero');
+      const from = lastHeroPosition.current ?? [
+        Number(actor?.dataset.x ?? 50),
+        Number(actor?.dataset.y ?? 58),
+      ];
+      walkOnPath([
+        from[0] + (mirrored ? -move[0] : move[0]),
+        from[1] + move[1],
+      ]);
+      return;
+    }
     const direction = directions[event.key];
     if (direction) {
       event.preventDefault();
@@ -449,10 +543,20 @@ function DistrictScene({
       <button
         type="button"
         className="wb-pan"
-        aria-label="Pan map with arrow keys, or press to center"
+        aria-label="Walk Maya with WASD or tap a path. Pan with arrow keys or drag."
         {...mapControls}
         onClick={(event) => {
-          if (!suppressClick.current || event.detail === 0) pan(0, 0);
+          if (suppressClick.current && event.detail !== 0) return;
+          if (event.detail === 0) {
+            pan(0, 0);
+            return;
+          }
+          const bounds = plane.current?.getBoundingClientRect();
+          if (bounds?.width && bounds.height)
+            walkOnPath([
+              mirrorX((100 * (event.clientX - bounds.left)) / bounds.width),
+              (100 * (event.clientY - bounds.top)) / bounds.height,
+            ]);
         }}
       />
       <div
@@ -492,6 +596,64 @@ function DistrictScene({
           mirrored={mirrored}
           bakeryDoor={bakeryDoor}
         />
+        <MayaAvatar
+          districtId={districtIndex}
+          generation={town.generation}
+          terrain={terrain}
+          aspect={layout.aspect}
+          mirrored={mirrored}
+          reducedMotion={reducedMotion}
+          command={commandHere}
+          onArrive={onHeroArrive}
+          onComplete={onHeroComplete}
+          onPosition={followHero}
+          keepsake={town.journal.wearing}
+        />
+        {commandHere && (
+          <span
+            className="maya-destination"
+            aria-hidden="true"
+            style={{
+              left: mirrorX(commandHere.point[0]) + '%',
+              top: commandHere.point[1] + '%',
+            }}
+          >
+            <i />
+          </span>
+        )}
+        {customer &&
+          (commandHere?.activity === 'deliver' ||
+            handoff?.district === districtIndex) && (
+            <div
+              className="maya-customer"
+              style={{ left: mirrorX(market[0]) + '%', top: market[1] + '%' }}
+            >
+              <ResidentPortrait resident={customer} />
+              <span className="maya-customer-speech">
+                <strong>{customer}</strong>
+                {handoff?.district === districtIndex
+                  ? handoff.line
+                  : atDestination
+                    ? 'Taking the parcel'
+                    : 'Waiting at the market'}
+              </span>
+            </div>
+          )}
+        {scentSpots.map((spot) => (
+          <button
+            key={spot.node}
+            className="maya-scent-pin"
+            style={{
+              left: mirrorX(spot.point[0]) + '%',
+              top: spot.point[1] + '%',
+            }}
+            onClick={() => onSniff(spot)}
+            aria-label={'Let Mochi investigate ' + spot.name.toLowerCase()}
+          >
+            <TrailLandmark kind={spot.kind} />
+            <span>{spot.name}</span>
+          </button>
+        ))}
         {district?.plots.map((plot, index) => {
           const p = site(index);
           const ready = plot?.readyAt != null && now >= plot.readyAt;

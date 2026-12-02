@@ -750,8 +750,7 @@
 }
 .wb-build-row,
 .wb-setting-row,
-.wb-district-list > button,
-.wb-walk {
+.wb-district-list > button {
   display: flex;
   align-items: center;
   gap: 11px;
@@ -768,24 +767,21 @@
 .wb-build-row > div,
 .wb-setting-row > span,
 .wb-upgrade > div,
-.wb-district-list > button > span:nth-child(2),
-.wb-walk > span {
+.wb-district-list > button > span:nth-child(2) {
   display: grid;
   gap: 3px;
 }
 .wb-build-row b,
 .wb-setting-row b,
 .wb-upgrade b,
-.wb-district-list b,
-.wb-walk b {
+.wb-district-list b {
   font-size: 13px;
   font-weight: 700;
 }
 .wb-build-row small,
 .wb-setting-row small,
 .wb-upgrade small,
-.wb-district-list small,
-.wb-walk small {
+.wb-district-list small {
   font-size: 11px;
   color: #74755f;
 }
@@ -1067,18 +1063,6 @@
   text-align: center;
   margin-top: 8px;
 }
-.wb-walk {
-  text-decoration: none;
-  line-height: 1.25;
-  gap: 9px;
-}
-.wb-walk > .wb-art {
-  width: 37px;
-  height: 37px;
-}
-.wb-walk > svg {
-  margin-left: auto;
-}
 .wb-setting-row {
   padding: 10px 0;
   color: var(--wb-pine);
@@ -1132,15 +1116,6 @@
   flex: none;
   margin-top: 2px;
   color: #6d7e5a;
-}
-.wb-subtle-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  text-decoration: none;
-  font-size: 12px !important;
-  color: #42664b !important;
-  font-weight: 700 !important;
 }
 .wb-still *,
 .wb-still *::before,

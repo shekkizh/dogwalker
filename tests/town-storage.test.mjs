@@ -66,10 +66,8 @@ test('near quota prioritizes the live town, and a rejected write preserves the l
   const storage = new QuotaStorage();
   const initial = createTown(1);
   assert.equal(writeSave(storage, null, initial), true);
-  const large = {
-    ...initial,
-    pendingWalks: Array.from({ length: 15 }, (_, i) => 'long-walk-ticket-' + i),
-  };
+  const funded = { ...initial, coins: 1000 };
+  const large = applyAction(funded, { type: 'expand' }, 2).town;
   storage.quota = JSON.stringify(initial).length * 2 + 1;
   assert.equal(writeSave(storage, initial, large), true);
   assert.deepEqual(readSave(storage).town, large);
@@ -110,11 +108,9 @@ test('portable restores retain the displaced town after play and failed imports 
   const original = createTown(1);
   writeSave(storage, null, original);
   const incoming = applyAction(original, { type: 'collect', plot: 0 }, 1).town;
-  incoming.pendingWalks.push('from-another-device');
   const restored = replaceTownSave(storage, original, incoming);
   assert.equal(restored.inventory.wheat, 5);
   assert.equal(restored.generation, original.generation + 1);
-  assert.deepEqual(restored.pendingWalks, []);
   assert.deepEqual(JSON.parse(storage.getItem(RESTORE_BACKUP_KEY)), original);
   const next = applyAction(restored, { type: 'deliver', slot: 0 }, 1).town;
   assert.equal(writeSave(storage, restored, next), true);

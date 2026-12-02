@@ -4,6 +4,10 @@
   "buildCommand": "WILLOWBROOK_STATIC=1 npm run build",
   "outputDirectory": "dist/client",
   "cleanUrls": true,
+  "redirects": [
+    { "source": "/walk", "destination": "/", "permanent": true },
+    { "source": "/walk.html", "destination": "/", "permanent": true }
+  ],
   "headers": [
     {
       "source": "/_next/static/(.*)",
