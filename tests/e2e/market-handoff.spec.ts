@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openTownTools } from './town-tools';
 
 async function handoffLayout(page: Page) {
   return page.evaluate(() => {
@@ -36,6 +37,8 @@ async function handoffLayout(page: Page) {
         Array.from(text.getClientRects()).every(onScreen) &&
         caption.scrollWidth <= caption.clientWidth + 1,
       walletClear:
+        wallet.width > 0 &&
+        wallet.height > 0 &&
         onScreen(wallet) &&
         !overlaps(wallet, ticket) &&
         !overlaps(wallet, caption.getBoundingClientRect()) &&
@@ -51,11 +54,23 @@ test('a 320px market handoff faces the recipient and keeps their reply and walle
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.clock.install();
   await page.goto('/');
+  await openTownTools(page);
+  const story = page.getByRole('complementary', {
+    name: 'Village green story',
+  });
+  await expect(
+    story.getByRole('button', { name: 'Harvest 3 wheat' }),
+  ).toBeVisible();
+  await story.getByRole('button', { name: 'Hide story', exact: true }).click();
   await page
-    .getByRole('button', { name: /Wheat field, plot 1, Ready to collect/ })
+    .getByRole('button', { name: 'Wheat field, plot 1, Ready to collect' })
     .click();
-  const deliver = page.getByRole('button', {
-    name: 'Deliver order',
+  await expect(
+    page.getByRole('button', { name: 'Wheat field, plot 1, In production' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Show village green story' }).click();
+  const deliver = story.getByRole('button', {
+    name: 'Bring wheat to Bea',
     exact: true,
   });
   await expect(deliver).toBeEnabled();
@@ -96,7 +111,12 @@ test('a 320px market handoff faces the recipient and keeps their reply and walle
   expect(panned.walletClear).toBe(true);
 
   await page.clock.runFor(1000);
-  await expect(customer).toContainText('The mill can open. Thank you, Maya!');
+  await expect(customer).toContainText(
+    'Supper’s on. Come find us on the green!',
+  );
+  await expect(
+    story.getByRole('button', { name: 'Join Bea for supper' }),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Center map' }).click();
   const recentered = await handoffLayout(page);
   expect(recentered.heroX).toBeCloseTo(160, 0);

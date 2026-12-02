@@ -1,5 +1,6 @@
-import { BUILDINGS, type Town, type TownAction } from './simulation';
-import type { HeroActivity } from './hero-route';
+import { BUILDINGS, type Town, type TownAction } from './simulation.ts';
+import { COMMONS } from './commons.ts';
+import type { HeroActivity } from './hero-route.ts';
 
 export type HeroTarget =
   | { plot: number }
@@ -49,6 +50,55 @@ export function heroJob(town: Town, action: TownAction): Job | null {
     return { target, activity: activity[kind], label, destination };
   }
   switch (action.type) {
+    case 'joinCommons':
+      return {
+        target: 'gathering',
+        activity: 'celebrate',
+        label:
+          action.district === 0
+            ? 'Sharing supper with Bea'
+            : 'Sharing an apple picnic',
+        destination: 'Village green',
+      };
+    case 'stockCommons':
+      return {
+        target: 'gathering',
+        activity: 'deliver',
+        label: 'Sharing the apples',
+        destination: 'Village green',
+      };
+    case 'openCommons':
+      return {
+        target: 'gathering',
+        activity: 'build',
+        label:
+          action.kind === 'kitchen'
+            ? 'Setting the supper table'
+            : 'Hanging the first lanterns',
+        destination: 'Village green',
+      };
+    case 'visitCommons': {
+      const venue = COMMONS[action.kind];
+      if (action.kind === 'garden')
+        return {
+          target: action.choice === 0 ? 'station' : 'market',
+          activity: 'celebrate',
+          label:
+            action.choice === 0
+              ? 'Meeting Theo with a lantern'
+              : 'Meeting Hazel with a lantern',
+          destination: action.choice === 0 ? 'Station path' : 'Market path',
+        };
+      return {
+        target: 'gathering',
+        activity: action.choice === 0 ? 'bake' : 'deliver',
+        label:
+          action.choice === 0
+            ? 'Stamping bread with Otis'
+            : 'Serving supper to Alma',
+        destination: venue.name,
+      };
+    }
     case 'deliverOuting':
       return {
         target: 'market',

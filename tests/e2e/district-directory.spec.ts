@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openTownTools } from './town-tools';
 import {
   applyAction,
   createTown,
@@ -21,7 +22,14 @@ test('a mature town can find distant districts on a phone', async ({
   }, JSON.stringify(town));
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Explore', exact: true }).click();
+  await expect(
+    page.getByRole('button', { name: 'Town tools', exact: true }),
+  ).toHaveAttribute('aria-expanded', 'false');
+  await expect(
+    page.getByRole('button', { name: 'Explore', exact: true }),
+  ).toBeHidden();
+  const tools = await openTownTools(page);
+  await tools.getByRole('button', { name: 'Explore', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByText('97–101 of 101 districts')).toBeVisible();
   await dialog.getByRole('button', { name: 'Previous districts' }).click();

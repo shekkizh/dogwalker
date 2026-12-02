@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openTownTools } from './town-tools';
 
 const benchmark = process.env.WILLOWBROOK_PERF === '1';
 const referenceUrl = process.env.WILLOWBROOK_CRITIC_URL;
@@ -46,13 +47,14 @@ test('a failed district image retains the old map and retries without another pu
     allowTerrain ? route.continue() : route.abort('failed'),
   );
   await page.goto('/');
-  const nav = page.getByRole('navigation', { name: 'Town tools' });
+  const nav = await openTownTools(page);
   const panel = page.getByRole('dialog');
   await nav.getByRole('button', { name: /Orders/ }).click();
   const picnic = panel
     .getByRole('article')
     .filter({ has: page.getByRole('heading', { name: 'Orchard picnic' }) });
   await picnic.getByRole('button', { name: 'Deliver order' }).click();
+  await expect(page.locator('.wb-wallet')).toBeVisible();
   await expect(page.locator('.wb-wallet b').first()).toHaveText('284');
   await page.keyboard.press('Escape');
   await nav.getByRole('button', { name: 'Explore', exact: true }).click();

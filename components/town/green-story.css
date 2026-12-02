@@ -1,0 +1,153 @@
+.wb-game:not([data-tools-open]) :is(.wb-wallet, .wb-level) {
+  display: none;
+}
+.wb-game .green-story {
+  width: min(298px, calc(100% - 2 * var(--wb-gutter)));
+  border-top: 4px solid #416347;
+}
+.green-story-content {
+  padding: 13px 14px;
+}
+.green-story-heading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.green-story-heading .wb-portrait {
+  width: 42px;
+  height: 42px;
+  border: 1px solid #c4b591;
+  border-radius: 50%;
+  background: #e9dfbf;
+}
+.green-story-heading small {
+  display: block;
+  color: #4c614b;
+  font-size: 11px;
+  font-weight: 700;
+}
+.wb-game .green-fold,
+.wb-game .green-folded button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: var(--wb-pine);
+}
+.wb-game .green-fold {
+  align-self: flex-start;
+  margin: -5px -6px 0 auto;
+  width: 32px;
+  height: 32px;
+  flex: none;
+}
+.wb-game .green-folded {
+  width: max-content;
+}
+.wb-game .green-folded button {
+  min-height: 40px;
+  gap: 6px;
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.wb-game .green-story h2 {
+  margin-top: 3px;
+  font-size: 21px;
+}
+.green-story p {
+  margin: 9px 0 12px;
+  font-family: var(--wb-serif);
+  font-size: 16px;
+  line-height: 1.3;
+}
+.green-story .wb-primary {
+  width: 100%;
+  justify-content: space-between;
+}
+.wb-game .green-revisit {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--wb-pine);
+  text-decoration: underline;
+  font-weight: 650;
+}
+.wb-game .green-back {
+  margin: 0 10px 8px;
+  padding: 3px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  font-size: 12px;
+  text-decoration: underline;
+  color: var(--wb-pine);
+}
+.wb-tools-items:not([hidden]) {
+  display: flex;
+  min-width: 0;
+}
+.wb-tools:not([data-expanded]) {
+  padding: 1px;
+  border-radius: 12px;
+}
+.wb-tools .wb-tools-toggle {
+  flex-direction: row;
+  width: auto;
+  min-height: 42px;
+  padding: 7px 12px;
+  gap: 7px;
+  font-size: 13px;
+}
+.wb-tools[data-expanded] .wb-tools-toggle {
+  order: 1;
+  min-width: 32px;
+  padding-inline: 6px;
+}
+@media (max-width: 640px) {
+  .wb-game .green-story {
+    width: min(235px, calc(100% - 2 * var(--wb-gutter)));
+  }
+  .green-story-content {
+    padding: 8px 10px;
+  }
+  .green-story-heading .wb-portrait {
+    width: 32px;
+    height: 32px;
+  }
+  .wb-game .green-story h2 {
+    font-size: 17px;
+  }
+  .green-story p {
+    margin: 5px 0 7px;
+    font-size: 13px;
+  }
+  .wb-tools[data-expanded] .wb-tools-items button {
+    width: clamp(45px, 15vw, 60px);
+    flex: 1;
+  }
+  .wb-game:not([data-tools-open]) :is(.wb-camera, .wb-place) {
+    bottom: calc(var(--wb-bottom) + 49px);
+  }
+}
+@media (max-width: 380px) {
+  .wb-tools[data-expanded] {
+    width: calc(100% - 12px);
+    max-width: none;
+  }
+  .wb-tools-items:not([hidden]) {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 0.82fr 0.98fr 0.94fr 1fr 1.25fr;
+  }
+  .wb-tools[data-expanded] .wb-tools-items button {
+    width: 100%;
+    padding-inline: 0;
+    font-size: 10px;
+  }
+}

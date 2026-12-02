@@ -1,4 +1,10 @@
 import {
+  changeCommons,
+  validCommons,
+  type CommonsAction,
+  type CommonsState,
+} from './commons.ts';
+import {
   emptyTrail,
   validTrail,
   finishTrail,
@@ -141,6 +147,7 @@ export interface District {
   plots: (Plot | null)[];
   civicStage: number;
   gathering: GatheringState;
+  commons: CommonsState;
   trainedGood: Good | null;
   trainingRank: number;
   platform: FreightPlatform | null;
@@ -250,6 +257,7 @@ export interface TradeBoard {
 
 export type TownAction =
   | JournalAction
+  | CommonsAction
   | { type: 'sniffTrail'; district: number; serial: number; spot: number }
   | { type: 'build'; plot: number; kind: BuildingKind; district?: number }
   | { type: 'collect' | 'produce' | 'upgrade'; plot: number; district?: number }
@@ -684,6 +692,7 @@ export function createTown(now: number): Town {
         terrain: 0,
         civicStage: 0,
         gathering: firstGathering(0),
+        commons: null,
         trainedGood: null,
         trainingRank: 0,
         platform: null,
@@ -1050,6 +1059,15 @@ function transitionTown(
   now: number,
 ): Transition {
   if (
+    action.type === 'stockCommons' ||
+    action.type === 'joinCommons' ||
+    action.type === 'openCommons' ||
+    action.type === 'visitCommons'
+  ) {
+    const { patch, message } = changeCommons(town, action);
+    return patch ? commit(town, patch, message) : reject(town, message);
+  }
+  if (
     action.type === 'startOuting' ||
     action.type === 'deliverOuting' ||
     action.type === 'abandonOuting' ||
@@ -1319,6 +1337,7 @@ function transitionTown(
         civicStage: 0,
         plots,
         gathering: firstGathering(id),
+        commons: null,
         trainedGood: null,
         trainingRank: 0,
         platform: null,
@@ -1722,6 +1741,8 @@ export function decodeTown(raw: string | null): Town | null {
       if (district.gathering === undefined)
         district.gathering = firstGathering(index);
       if (!validGathering(district.gathering)) return null;
+      if (district.commons === undefined) district.commons = null;
+      if (!validCommons(district.commons, index)) return null;
       if (district.trainedGood === undefined) district.trainedGood = null;
       if (district.trainingRank === undefined) district.trainingRank = 0;
       if (district.network === undefined) district.network = emptyNetwork();

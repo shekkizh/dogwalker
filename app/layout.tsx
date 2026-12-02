@@ -4,7 +4,7 @@ import './globals.css';
 export const metadata: Metadata = {
   title: 'Willowbrook · A growing town',
   description:
-    'Grow a riverside village with Maya and Mochi. Tend your fields, bake for your neighbors and settle the next district.',
+    'Help Maya and Mochi bring the neighbors together. Give Riverbend a community kitchen or a lantern garden, then spend time with the people who use it.',
   icons: { icon: '/town/ui/crest.webp' },
 };
 

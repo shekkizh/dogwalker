@@ -1,8 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openTownTools, pinResidentOrder } from './town-tools';
 
 const dialog = (page: Page) => page.getByRole('dialog');
-const tools = (page: Page) =>
-  page.getByRole('navigation', { name: 'Town tools' });
 
 test('a resident delivery funds a new district and its buildings survive reload', async ({
   page,
@@ -10,9 +9,7 @@ test('a resident delivery funds a new district and its buildings survive reload'
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/');
-  const pinned = page.getByRole('complementary', {
-    name: 'Pinned resident order',
-  });
+  const pinned = await pinResidentOrder(page, 'The morning market');
   await pinned.getByRole('button', { name: 'Harvest 3 wheat' }).click();
   await pinned.getByRole('button', { name: 'Deliver order' }).click();
   await expect(
@@ -22,16 +19,15 @@ test('a resident delivery funds a new district and its buildings survive reload'
   await page.getByRole('button', { name: /Bakery, plot 3/ }).click();
   await dialog(page).getByRole('button', { name: 'Make bread' }).click();
   // Filling a second order also makes a first construction affordable after expansion.
-  await tools(page)
-    .getByRole('button', { name: /Orders/ })
-    .click();
+  const tools = await openTownTools(page);
+  await tools.getByRole('button', { name: /Orders/ }).click();
   const picnic = dialog(page)
     .getByRole('article')
     .filter({ has: page.getByRole('heading', { name: 'Orchard picnic' }) });
   await picnic.getByRole('button', { name: 'Deliver order' }).click();
   await expect(dialog(page).getByText(/Delivered to June!/)).toBeVisible();
   await page.keyboard.press('Escape');
-  await tools(page).getByRole('button', { name: 'Explore' }).click();
+  await tools.getByRole('button', { name: 'Explore' }).click();
   await dialog(page)
     .getByRole('button', { name: /Claim district/ })
     .click();
@@ -43,7 +39,7 @@ test('a resident delivery funds a new district and its buildings survive reload'
     page.getByRole('status').filter({ hasText: /Dairy farm/i }),
   ).toBeVisible();
 
-  await tools(page).getByRole('button', { name: 'Build' }).click();
+  await tools.getByRole('button', { name: 'Build' }).click();
   await dialog(page)
     .getByRole('button', { name: 'Build Wheat field for 55 coins' })
     .click();
@@ -58,7 +54,8 @@ test('a resident delivery funds a new district and its buildings survive reload'
     page.getByRole('button', { name: /Wheat field, plot 1/ }),
   ).toHaveCount(1);
 
-  await tools(page).getByRole('button', { name: 'Explore' }).click();
+  await openTownTools(page);
+  await tools.getByRole('button', { name: 'Explore' }).click();
   await dialog(page)
     .getByRole('button', { name: /^Riverbend / })
     .click();
@@ -67,7 +64,7 @@ test('a resident delivery funds a new district and its buildings survive reload'
   });
   await expect(bakery).toBeVisible({ timeout: 22000 });
   await bakery.click();
-  await tools(page).getByRole('button', { name: 'Storage' }).click();
+  await tools.getByRole('button', { name: 'Storage' }).click();
   await expect(
     dialog(page).getByRole('button', { name: /2 Bread Bakery/ }),
   ).toBeVisible();
@@ -101,14 +98,29 @@ test('a compact screen keeps the toolbar, settings and harvest reachable', async
   await expect.poll(playingAnimations).toBeGreaterThan(0);
   await dialog(page).getByRole('button', { name: 'Close panel' }).click();
 
-  await page.getByRole('button', { name: 'Resident order' }).click();
-  await page.getByRole('button', { name: 'Harvest 3 wheat' }).click();
-  await tools(page).getByRole('button', { name: 'Storage' }).click();
+  await expect(
+    page.getByRole('button', { name: 'Town tools', exact: true }),
+  ).toHaveAttribute('aria-expanded', 'false');
+  await expect(
+    page.getByRole('button', { name: 'Storage', exact: true }),
+  ).toBeHidden();
+  const wallet = page.locator('.wb-wallet');
+  const level = page.getByRole('progressbar', { name: 'Town level progress' });
+  await expect(wallet).toBeHidden();
+  await expect(level).toBeHidden();
+  const tools = await openTownTools(page);
+  await expect(wallet).toBeVisible();
+  await expect(level).toBeVisible();
+  const pinned = await pinResidentOrder(page, 'The morning market');
+  const fold = pinned.getByRole('button', { name: 'Resident order' });
+  await fold.click();
+  await expect(fold).toHaveAttribute('aria-expanded', 'false');
+  await fold.click();
+  await pinned.getByRole('button', { name: 'Harvest 3 wheat' }).click();
+  await tools.getByRole('button', { name: 'Storage' }).click();
   await expect(
     dialog(page).getByRole('button', { name: /5 Wheat Wheat field/ }),
   ).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(
-    tools(page).getByRole('button', { name: 'Storage' }),
-  ).toBeFocused();
+  await expect(tools.getByRole('button', { name: 'Storage' })).toBeFocused();
 });

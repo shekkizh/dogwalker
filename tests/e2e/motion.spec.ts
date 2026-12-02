@@ -137,7 +137,11 @@ test('a missing scent sprite keeps Maya visible and retries the correct artwork 
   const strip = '**/town/life/maya-sniff.webp';
   await page.route(strip, (route) => route.abort('failed'));
   await page.goto('/');
-  await page.getByRole('button', { name: 'Follow a scent' }).click();
+  await page.getByRole('button', { name: 'Open Maya’s field journal' }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Follow a scent' })
+    .click();
   const trail = page.getByRole('complementary', { name: 'Mochi’s trail' });
   const wrong = trail.getByRole('button', { name: 'Park bench' });
   const sniff = page.locator('.wb-hero[data-activity="sniff"] img');
