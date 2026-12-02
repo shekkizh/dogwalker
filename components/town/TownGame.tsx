@@ -82,7 +82,6 @@ import { createTownSound, type TownSoundCue } from '@/lib/town/sound';
 import TownMap from './TownMap';
 import { Feedback, TownSheet as Sheet } from './TownSheet';
 import { ResidentPortrait, TownArt as Art } from './TownArt';
-import { SaveTransfer } from './SaveTransfer';
 import { CharterSummary, TradeCharters } from './TradeCharters';
 import { CivicProject } from './CivicProject';
 import { AtlasReturn, useReturnVisit } from './AtlasReturn';
@@ -94,7 +93,6 @@ import {
   type RegionalGoal,
 } from './RegionalAtlas';
 import { GatheringArt, GatheringView } from './GatheringView';
-import { MayaJournal } from './MayaJournal';
 import { CommonsView } from './CommonsView';
 import { GreenStory } from './GreenStory';
 import {
@@ -137,6 +135,14 @@ type Section =
   | 'commons'
   | 'crew'
   | 'journal';
+const SaveTransfer = lazy(() =>
+  import('./SaveTransfer').then(({ SaveTransfer }) => ({
+    default: SaveTransfer,
+  })),
+);
+const MayaJournal = lazy(() =>
+  import('./MayaJournal').then(({ MayaJournal }) => ({ default: MayaJournal })),
+);
 const PlayerAccount = lazy(() =>
   import('./PlayerAccount').then(({ PlayerAccount }) => ({
     default: PlayerAccount,
@@ -2332,14 +2338,16 @@ function TownGame() {
             icon={<BookOpen />}
             close={close}
           >
-            <MayaJournal
-              journal={journal}
-              collectsNow={collectsNow}
-              needsLoaf={needsLoaf}
-              busy={unavailable}
-              onAction={(action) => void act(action)}
-              onStep={journalStep}
-            />
+            <Suspense fallback={<output>Opening Maya’s journal…</output>}>
+              <MayaJournal
+                journal={journal}
+                collectsNow={collectsNow}
+                needsLoaf={needsLoaf}
+                busy={unavailable}
+                onAction={(action) => void act(action)}
+                onStep={journalStep}
+              />
+            </Suspense>
             <section className="maya-journal-trail">
               <div>
                 <PawPrint size={23} />
@@ -2404,8 +2412,8 @@ function TownGame() {
                 <i />
               </button>
             </div>
-            <SaveTransfer town={town} restore={restore} />
-            <Suspense fallback={<output>Opening player account…</output>}>
+            <Suspense fallback={<output>Opening town saves…</output>}>
+              <SaveTransfer town={town} restore={restore} />
               <PlayerAccount
                 town={town}
                 restore={restore}

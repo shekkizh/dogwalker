@@ -58,6 +58,8 @@ The strategy reviewer awarded **5/5 for strategic depth** (previously 3/5) after
 
 The player-control reviewer repeated travel, cancellation, concurrent assignments, clock advancement and reload. Two disposable accounts then backed up distinct towns with 240 and 243 coins using real Neon sessions. Closing Chromium completely and relaunching it kept the first login. Switching accounts kept the current local town open, canceling a restore preserved it, and confirming a restore made the previous town recoverable. Both backups stayed separate. **Player control and reliability scored 5/5** (previously 4/5).
 
+The original phone release budget caught 207,615 bytes of opening JavaScript against the 204,800-byte limit. Loading the noticeboard, account, journal and save controls when opened brought the transfer to 203,722 bytes. Three fresh runs decoded the town in 2.870–2.874 seconds. The 95th-percentile touch-pan frame took 16.7–16.8 ms.
+
 ## Replaying the checks
 
 The repository includes game-rule, migration, multi-tab and browser tests. The optional ambient-life check samples actual rendered positions for 52 seconds. The optional release benchmark measures decoded load time, transfer size and touch panning in a throttled phone browser. The README lists the commands. Four illustrated terrains repeat as the map expands. District industry, training, freight choices and regional services persist independently.
