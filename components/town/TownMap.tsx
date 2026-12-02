@@ -1,6 +1,8 @@
 'use client';
 
 import {
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -25,24 +27,30 @@ import {
   type Good,
   type Plot,
   type Town,
-} from '@/lib/town/simulation';
+} from '@/lib/town/town-state';
+import { mapResidents } from '@/lib/town/map-residents';
 import { terrainArt } from '@/lib/town/landscape';
-import { getCommons } from '@/lib/town/commons';
+import { getCommons, type CommonsChoice } from '@/lib/town/commons';
 import { CommonsSite, PathLantern } from './CommonsSite';
 import { DistrictLife } from './DistrictLife';
-import { CrewLife } from './CrewLife';
 import type { getCrewBoard } from '@/lib/town/crew';
 import { crewJobActivity, crewSiteTarget } from '@/lib/town/hero-jobs';
 import { MayaAvatar } from './MayaAvatar';
 import { TrailLandmark } from './TrailLandmark';
-import { ResidentPortrait } from './TownArt';
+import {
+  civicArt,
+  GatheringArt,
+  ResidentPortrait,
+  ResidentFigure,
+} from './TownArt';
 import { nearestWalkPoint, type HeroCommand } from '@/lib/town/hero-route';
 import type { Point as GroundPoint } from '@/lib/town/paths';
 import { heroFootpaths, heroSitePoint } from '@/lib/town/hero-spots';
 import type { TrailSpot } from '@/lib/town/mochi-trail';
-import { GatheringArt } from './GatheringView';
-import { civicArt } from './CivicProject';
 import './map.css';
+import './crew-life.css';
+
+const CrewLife = lazy(() => import('./CrewLife'));
 
 type Point = { x: number; y: number };
 type Layout = {
@@ -126,12 +134,19 @@ interface Props {
   onWalk: (point: GroundPoint) => void;
   customer?: string;
   greenGuest?: string;
-  handoff: { district: number; resident: string; line: string } | null;
+  handoff: {
+    district: number;
+    resident: string;
+    line: string;
+    point: GroundPoint;
+  } | null;
+  onMeetResident: (slot: number) => void;
   scentSpots: TrailSpot[];
   onSniff: (spot: TrailSpot) => void;
   districtIndex: number;
   now: number;
   onSelectPlot: (plotIndex: number) => void;
+  storyPlot: { index: number; label: string } | null;
   focusedPlot?: number | null;
   focusedWork?: number | null;
   zoom: number;
@@ -140,6 +155,8 @@ interface Props {
   onSelectCivic: () => void;
   onSelectGathering: () => void;
   onSelectCommons: () => void;
+  onVisitLocal: (choice: CommonsChoice) => void;
+  onMeetHost: () => void;
   onSelectTrade: () => void;
   onSelectRegion: () => void;
   harvestReward?: {
@@ -272,6 +289,7 @@ function DistrictScene({
   now,
   onSelectPlot,
   focusedPlot,
+  storyPlot,
   focusedWork,
   zoom,
   resetViewKey,
@@ -279,6 +297,9 @@ function DistrictScene({
   onSelectCivic,
   onSelectGathering,
   onSelectCommons,
+  onVisitLocal,
+  onMeetHost,
+  onMeetResident,
   onSelectTrade,
   onSelectRegion,
   harvestReward,
@@ -339,8 +360,23 @@ function DistrictScene({
     heroCommand?.district === districtIndex ? heroCommand : null;
   const market = heroSitePoint(terrain, districtIndex, 'market');
   const mirrorX = (x: number) => (mirrored ? 100 - x : x);
-  const marketOffset =
-    width * ((mirrored ? 100 - market[0] : market[0]) / 100 - 0.5);
+  const recipient =
+    handoff?.district === districtIndex
+      ? handoff.point
+      : customer && commandHere
+        ? commandHere.point
+        : market;
+  const recipientOffset = width * (mirrorX(recipient[0]) / 100 - 0.5);
+  const residents = mapResidents(town, districtIndex, commons);
+  const residentsAtSite = new Map<
+    (typeof residents)[number]['site'],
+    typeof residents
+  >();
+  for (const person of residents) {
+    const neighbors = residentsAtSite.get(person.site);
+    if (neighbors) neighbors.push(person);
+    else residentsAtSite.set(person.site, [person]);
+  }
   const viewportWidth = view.w;
   const pan = useCallback(
     (x: number, y: number) => {
@@ -350,14 +386,14 @@ function DistrictScene({
       node.style.setProperty('--map-x', center.current.x + 'px');
       node.style.setProperty('--map-y', center.current.y + 'px');
       // Reserve room for the parcel between the two faces, even when the player pans.
-      const offset = center.current.x + marketOffset;
+      const offset = center.current.x + recipientOffset;
       node.toggleAttribute('data-visitor-on-left', offset > 0);
       node.style.setProperty(
         '--visitor-space',
         Math.max(70, viewportWidth / 2 + Math.abs(offset) - 46) + 'px',
       );
     },
-    [maxX, maxY, marketOffset, viewportWidth],
+    [maxX, maxY, recipientOffset, viewportWidth],
   );
 
   useLayoutEffect(() => {
@@ -387,15 +423,20 @@ function DistrictScene({
     if (Math.abs(x - nextX) > 0.5 || Math.abs(y - nextY) > 0.5)
       pan(center.current.x + nextX - x, center.current.y + nextY - y);
   }
-  // A narrow camera opens on Maya's saved resting place.
+  const openingVisit = useRef(districtIndex === 0 && town.revision === 0);
+  // Frame the opening field and its visitors together. Recenter still follows Maya.
   useLayoutEffect(() => {
     if (!width || view.w >= 710 || focusedPlot != null || focusedWork != null)
       return;
     const actor = plane.current?.querySelector<HTMLElement>('.wb-hero');
     if (!actor?.dataset.x || !actor.dataset.y) return;
-    const x = mirrored
-      ? 100 - Number(actor.dataset.x)
-      : Number(actor.dataset.x);
+    const x =
+      openingVisit.current && !resetViewKey
+        ? (layout.sites[0][0] + layout.gathering[0]) / 2
+        : mirrored
+          ? 100 - Number(actor.dataset.x)
+          : Number(actor.dataset.x);
+    openingVisit.current = false;
     const y = Number(actor.dataset.y);
     pan(width * (0.5 - x / 100), height * (0.56 - y / 100));
   }, [
@@ -408,6 +449,7 @@ function DistrictScene({
     focusedPlot,
     focusedWork,
     resetViewKey,
+    layout,
   ]);
 
   // Reveal the landmark that just opened. Restoring or changing districts
@@ -636,13 +678,15 @@ function DistrictScene({
           mirrored={mirrored}
           bakeryDoor={bakeryDoor}
         />
-        {crewBoard && (
-          <CrewLife
-            town={town}
-            board={crewBoard}
-            aspect={layout.aspect}
-            still={reducedMotion}
-          />
+        {crewBoard && town.crew.hired.length > 0 && (
+          <Suspense fallback={null}>
+            <CrewLife
+              town={town}
+              board={crewBoard}
+              aspect={layout.aspect}
+              still={reducedMotion}
+            />
+          </Suspense>
         )}
         <MayaAvatar
           districtId={districtIndex}
@@ -691,7 +735,10 @@ function DistrictScene({
             handoff?.district === districtIndex) && (
             <div
               className="maya-customer"
-              style={{ left: mirrorX(market[0]) + '%', top: market[1] + '%' }}
+              style={{
+                left: mirrorX(recipient[0]) + '%',
+                top: recipient[1] + '%',
+              }}
             >
               <ResidentPortrait resident={customer} />
               <span className="maya-customer-speech">
@@ -700,10 +747,48 @@ function DistrictScene({
                   ? handoff.line
                   : atDestination
                     ? 'Taking the parcel'
-                    : 'Waiting at the market'}
+                    : recipient[0] === market[0] && recipient[1] === market[1]
+                      ? 'Waiting at the market'
+                      : 'Waiting for Maya'}
               </span>
             </div>
           )}
+        {Array.from(residentsAtSite, ([site, people]) => {
+          const [x, y] = heroSitePoint(terrain, districtIndex, site);
+          return (
+            <div
+              className="village-residents"
+              key={site}
+              style={{ left: mirrorX(x) + '%', top: y + '%' }}
+            >
+              {people
+                .filter(
+                  (person) =>
+                    person.resident !== customer &&
+                    person.resident !== greenGuest,
+                )
+                .map((person) => (
+                  <button
+                    {...mapControls}
+                    key={person.order?.id ?? person.resident}
+                    type="button"
+                    aria-label={`Meet ${person.resident} · ${person.topic}`}
+                    onFocus={(event) => focusPoint(event, mirrorX(x), y)}
+                    onClick={(event) => {
+                      if (suppressClick.current && event.detail !== 0) return;
+                      if (person.order) onMeetResident(person.order.slot);
+                      else if (person.visit !== undefined)
+                        onVisitLocal(person.visit);
+                      else onMeetHost();
+                    }}
+                  >
+                    <ResidentFigure resident={person.resident} />
+                    <span>{person.resident}</span>
+                  </button>
+                ))}
+            </div>
+          );
+        })}
         {greenGuest && commandHere && (
           <div
             className="wb-commons-visitor"
@@ -793,6 +878,11 @@ function DistrictScene({
                 alt=""
                 draggable={false}
               />
+              {storyPlot?.index === index && (
+                <span className="story-waypoint" aria-hidden="true">
+                  {storyPlot.label}
+                </span>
+              )}
               {!!trained && (
                 <span className="wb-training-ribbon" aria-hidden="true">
                   <NextImage
@@ -967,9 +1057,7 @@ function DistrictScene({
         <CommonsSite
           {...mapControls}
           location={districtLabel}
-          home={districtIndex === 0}
-          stage={commons.stage}
-          place={commons.place}
+          commons={commons}
           style={{
             left: mirrorX(gatheringX) + '%',
             top: gatheringY + '%',
@@ -982,26 +1070,27 @@ function DistrictScene({
             if (!suppressClick.current || event.detail === 0) onSelectCommons();
           }}
         />
-        {commons.place?.kind === 'garden' && (
-          <>
-            {(commons.place.memories[0] ||
-              (greenGuest === 'Theo' && atDestination)) && (
-              <PathLantern
-                name="Theo’s station lantern"
-                x={mirrorX(station[0] - 1.8)}
-                y={station[1] + 0.8}
-              />
-            )}
-            {(commons.place.memories[1] ||
-              (greenGuest === 'Hazel' && atDestination)) && (
-              <PathLantern
-                name="Hazel’s market lantern"
-                x={mirrorX(market[0] - 1.8)}
-                y={market[1] + 0.8}
-              />
-            )}
-          </>
-        )}
+        {commons.place?.kind === 'garden' &&
+          commons.chapter.venues.garden.lanterns && (
+            <>
+              {(commons.place.memories[0] ||
+                (greenGuest === 'Theo' && atDestination)) && (
+                <PathLantern
+                  name="Theo’s station lantern"
+                  x={mirrorX(station[0] - 1.8)}
+                  y={station[1] + 0.8}
+                />
+              )}
+              {(commons.place.memories[1] ||
+                (greenGuest === 'Hazel' && atDestination)) && (
+                <PathLantern
+                  name="Hazel’s market lantern"
+                  x={mirrorX(market[0] - 1.8)}
+                  y={market[1] + 0.8}
+                />
+              )}
+            </>
+          )}
         {(gathering.ready || gathering.active) && (
           <button
             {...mapControls}

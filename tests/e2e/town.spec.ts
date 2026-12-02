@@ -20,12 +20,14 @@ test('a resident delivery funds a new district and its buildings survive reload'
   await dialog(page).getByRole('button', { name: 'Make bread' }).click();
   // Filling a second order also makes a first construction affordable after expansion.
   const tools = await openTownTools(page);
-  await tools.getByRole('button', { name: /Orders/ }).click();
+  await tools
+    .getByRole('button', { name: 'Village board', exact: true })
+    .click();
   const picnic = dialog(page)
     .getByRole('article')
     .filter({ has: page.getByRole('heading', { name: 'Orchard picnic' }) });
-  await picnic.getByRole('button', { name: 'Deliver order' }).click();
-  await expect(dialog(page).getByText(/Delivered to June!/)).toBeVisible();
+  await picnic.getByRole('button', { name: 'Take 44 coins' }).click();
+  await expect(dialog(page).getByText(/Delivered to Ravi!/)).toBeVisible();
   await page.keyboard.press('Escape');
   await tools.getByRole('button', { name: 'Explore' }).click();
   await dialog(page)

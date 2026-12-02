@@ -172,3 +172,11 @@
     margin-top: 0;
   }
 }
+
+.commons-gift,
+.commons-voice small {
+  display: block;
+  margin-top: 5px;
+  color: var(--wb-pine);
+  font-size: 12px;
+}

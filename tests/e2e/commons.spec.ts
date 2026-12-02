@@ -73,3 +73,64 @@ for (const chapter of [
     ).toHaveCount(0);
   });
 }
+
+test('valley neighbors meet Maya at their own sites and remember the kite meadow', async ({
+  page,
+}) => {
+  const { applyAction, createTown, districtName } =
+    await import('../../lib/town/simulation');
+  const expanded = applyAction(
+    { ...createTown(1), coins: 500 },
+    { type: 'expand' },
+    2,
+  ).town;
+  await page.addInitScript((save) => {
+    if (!localStorage.getItem('willowbrook-town-v1'))
+      localStorage.setItem('willowbrook-town-v1', save);
+  }, JSON.stringify(expanded));
+  await page.goto('/');
+  const story = page.getByRole('complementary', {
+    name: 'Village green story',
+  });
+  const sheet = page.getByRole('dialog');
+  await expect(story).toContainText('The blossom count');
+  await expect(page.getByRole('button', { name: /Meet Kit/ })).toHaveCount(0);
+  await page
+    .getByRole('button', { name: 'Meet Ravi · The blossom count' })
+    .click();
+  await expect(sheet).toContainText('The blossom count');
+  await sheet.getByRole('button', { name: 'Bring 2 apples to Ravi' }).click();
+  await story.getByRole('button', { name: 'Count the pips with Ravi' }).click();
+  await sheet.getByRole('button', { name: 'Open kite meadow' }).click();
+  await page
+    .getByRole('button', { name: 'Meet Ravi · Weave the windbreak' })
+    .click();
+  await expect(
+    story.getByRole('button', { name: 'Launch the swallow kite' }),
+  ).toBeEnabled();
+  const afterRavi = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('willowbrook-town-v1')!),
+  );
+  expect(afterRavi.districts[1].commons.memories).toEqual([false, true]);
+  expect(afterRavi.orders[1].id).toBe('1-0');
+  await page
+    .getByRole('button', { name: 'Meet Kit · Launch the swallow kite' })
+    .click();
+  await expect(story).toContainText('Kit flies a yellow kite');
+  await page.reload();
+  const meadow = page.getByRole('button', {
+    name: 'Kite meadow in ' + districtName(1),
+  });
+  await expect(meadow).toHaveAccessibleDescription('Welcomes Kit and Ravi');
+  const landmark = meadow.locator('.wb-commons-landmark');
+  await expect(landmark).toHaveAttribute('src', '/town/life/kite-meadow.webp');
+  await expect
+    .poll(() =>
+      landmark.evaluate((img) => (img as HTMLImageElement).naturalWidth),
+    )
+    .toBe(288);
+  await story
+    .getByRole('button', { name: 'Visit the kite meadow again' })
+    .click();
+  await expect(sheet).toContainText('You brought home 2 cheeses.');
+});

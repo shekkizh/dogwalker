@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import Image from 'next/image';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { districtName, GOODS, type District } from '@/lib/town/simulation';
+import { districtName, GOODS, type District } from '@/lib/town/town-state';
 import { terrainArt } from '@/lib/town/landscape';
 
 const pageSize = 8;

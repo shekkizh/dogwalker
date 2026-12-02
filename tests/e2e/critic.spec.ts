@@ -49,11 +49,11 @@ test('a failed district image retains the old map and retries without another pu
   await page.goto('/');
   const nav = await openTownTools(page);
   const panel = page.getByRole('dialog');
-  await nav.getByRole('button', { name: /Orders/ }).click();
+  await nav.getByRole('button', { name: 'Village board', exact: true }).click();
   const picnic = panel
     .getByRole('article')
     .filter({ has: page.getByRole('heading', { name: 'Orchard picnic' }) });
-  await picnic.getByRole('button', { name: 'Deliver order' }).click();
+  await picnic.getByRole('button', { name: 'Take 44 coins' }).click();
   await expect(page.locator('.wb-wallet')).toBeVisible();
   await expect(page.locator('.wb-wallet b').first()).toHaveText('284');
   await page.keyboard.press('Escape');

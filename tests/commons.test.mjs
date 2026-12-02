@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { applyAction, createTown, decodeTown } from '../lib/town/simulation.ts';
-import { COMMONS, getCommons } from '../lib/town/commons.ts';
+import { getCommons } from '../lib/town/commons.ts';
 import { heroJob } from '../lib/town/hero-jobs.ts';
 
 const now = 1_700_000_000_000;
@@ -108,17 +108,22 @@ for (const kind of ['kitchen', 'garden']) {
       assert.notEqual(first.activity, second.activity);
     }
     const A = applyAction(town, visit(0, 0), now);
-    assert.equal(A.message, COMMONS[kind].choices[0].memory);
+    assert.equal(
+      A.message,
+      getCommons(town).chapter.venues[kind].choices[0].memory,
+    );
     const replay = applyAction(A.town, visit(0, 0), now);
     assert.equal(replay.ok, false);
     assert.equal(replay.town, A.town);
     assert.equal(applyAction(A.town, visit(1, 0), now).ok, false);
     const B = applyAction(A.town, visit(1, 1), now);
     assert.ok(B.ok);
-    assert.ok(B.message.includes(COMMONS[kind].together));
+    assert.ok(
+      B.message.includes(getCommons(town).chapter.venues[kind].together),
+    );
     assert.equal(
       applyAction(B.town, visit(1, 2), now).message,
-      COMMONS[kind].choices[1].again,
+      getCommons(town).chapter.venues[kind].choices[1].again,
     );
     town = B.town;
     for (let i = 2; i < 120; i++) town = take(town, visit(i % 2, i));
@@ -163,7 +168,7 @@ test('a later district requires its own basket, accepts it once and can house a 
   town = decodeTown(JSON.stringify(town));
   assert.equal(getCommons(town).stage, 'invited');
   const join = { type: 'joinCommons', district: 1 };
-  assert.equal(heroJob(town, join).label, 'Sharing an apple picnic');
+  assert.equal(heroJob(town, join).label, 'Count the pips with Ravi');
   const away = take(town, { type: 'visit', district: 0 });
   assert.equal(applyAction(away, join, now).town, away);
   town = take(town, join);
@@ -198,4 +203,79 @@ test('invalid imports cannot invent memories or a half-open place', () => {
     town.districts[0].commons = invalid;
     assert.equal(decodeTown(JSON.stringify(town)), null);
   }
+});
+
+test('each landscape gives its local cast two distinct projects and pays the selected pantry gift once', () => {
+  const venues = new Set();
+  const residents = new Set();
+  let original = createTown(now);
+  for (let district = 1; district <= 4; district++) {
+    original = take({ ...original, coins: 100000 }, { type: 'expand' });
+    const chapter = getCommons(original).chapter;
+    const stock = { type: 'stockCommons', district };
+    const town = {
+      ...original,
+      inventory: { ...original.inventory, [chapter.good]: chapter.amount },
+    };
+    const prepared = take(town, stock);
+    assert.equal(prepared.inventory[chapter.good], 0);
+    const invited = take(prepared, { type: 'joinCommons', district });
+    for (const kind of ['kitchen', 'garden']) {
+      let open = take(invited, { type: 'openCommons', district, kind });
+      const venue = getCommons(open).chapter.venues[kind];
+      venues.add(venue.name);
+      for (const [choice, visit] of venue.choices.entries()) {
+        const action = {
+          type: 'visitCommons',
+          district,
+          kind,
+          choice,
+          visits: choice,
+        };
+        const job = heroJob(open, action);
+        assert.equal(job.target, visit.target);
+        assert.equal(job.activity, visit.activity);
+        residents.add(visit.resident);
+        open = take(open, action);
+        assert.equal(applyAction(open, action, now).ok, false);
+      }
+      const { good, amount } = venue.gift;
+      assert.equal(open.inventory[good], invited.inventory[good] + amount);
+      const restored = decodeTown(JSON.stringify(open));
+      assert.equal(getCommons(restored).chapter.venues[kind].name, venue.name);
+      const again = take(restored, {
+        type: 'visitCommons',
+        district,
+        kind,
+        choice: 1,
+        visits: 2,
+      });
+      assert.deepEqual(again.inventory, open.inventory);
+    }
+  }
+  assert.equal(venues.size, 8);
+  assert.equal(residents.size, 8);
+});
+
+test('returning players can finish the original venue already opened in an expansion', () => {
+  const town = take({ ...createTown(now), coins: 500 }, { type: 'expand' });
+  town.districts[1].commons = {
+    kind: 'garden',
+    visits: 1,
+    memories: [true, false],
+    last: 0,
+  };
+  const restored = decodeTown(JSON.stringify(town));
+  assert.equal(
+    getCommons(restored).chapter.venues.garden.name,
+    'Lantern garden',
+  );
+  const result = applyAction(
+    restored,
+    { type: 'visitCommons', district: 1, kind: 'garden', visits: 1, choice: 1 },
+    now,
+  );
+  assert.ok(result.ok);
+  assert.match(result.message, /Hazel ties flowers to Theo/);
+  assert.deepEqual(result.town.inventory, restored.inventory);
 });

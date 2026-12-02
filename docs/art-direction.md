@@ -41,6 +41,23 @@ The town uses original artwork generated with the built-in GPT Image tool. The r
 - Six inventory sprites in a three-by-two grid. A wheat sheaf, red apples, sourdough, a milk jug, cheese, and a tool belt. The game uses the first five.
 - Six gouache portraits in gold-rimmed tokens. Otis the miller, Alma the innkeeper, June the orchard gardener, Hazel the baker, Theo the ferryman, and Bea the café owner.
 
+### Residents on the green
+
+Each resident has a 96 × 96 portrait in `public/town/ui/` and a 100 × 100 figure in `public/town/life/resident-<name>.webp`. The figures share a foot line at y = 96.
+
+The built-in image generator painted the portraits individually using the same direction. Frame the head and shoulders inside a thin brass medallion with an olive interior and transparent corners. Use warm storybook gouache with light from the upper left. Keep the eyes and the shape of the headwear clear at 42 pixels. For the companion figures, paint the same costumes head to toe in three-quarter view, each resident holding a familiar tool.
+
+| Resident                 | Portrait and figure cues                                                              |
+| ------------------------ | ------------------------------------------------------------------------------------- |
+| Iona, river cartographer | Silver curls, teal beret, cream survey map and leather satchel                        |
+| Ravi, beekeeper          | Broad straw hat with its veil raised, dark beard, honey-yellow neckerchief and smoker |
+| Nell, signal keeper      | Short black bob, navy railway cap, red neckerchief and signal flag                    |
+| Kit, kite maker          | Windswept auburn curls, yellow checked scarf and a red-and-teal diamond kite          |
+| Marisol, net mender      | Silver braid, coral bandanna, sea-green jumper and a coiled fishing net               |
+| Bram, potter             | Bald crown, ginger beard, clay-stained apron and a blue-glazed pot                    |
+| Zuri, dyer               | Indigo headwrap, amber earrings, violet smock and a skein of dyed yarn                |
+| Finn, fiddler            | Tilted green felt hat, dark wavy hair, russet waistcoat and fiddle                    |
+
 ## Living districts
 
 Each moving actor uses one horizontal filmstrip. Maya uses six 100-pixel square frames. The gardener, baker, sheep, ferry, swallow and ducks use four each. Walkers share a foot-contact line at 92% of the cell height. The railway shuttle uses three 192 × 64 frames with the wheels at y = 60. Its carriage and boiler hold register while the rods turn. The sailboat uses a single painted hull. On reduced motion each scene keeps its workers, transport and gathering in place.
@@ -114,3 +131,9 @@ The market ferry uses a land-side parcel office in `public/town/life/market-ferr
 ### Additional action poses
 
 The travel and work poses share their actor’s body scale and contact line. Maya looks down as Mochi sniffs, the gardener kneels to tend a bed, and the baker unloads a crate. Each alternate uses four 100 × 100 frames. Sheep walk between grazing patches, both ducks dip for food, and the swallow folds its wings on arrival at a perch. The final bird pose remains still until departure. The runtime files are `maya-pause.webp`, `gardener-tend.webp`, `baker-unload.webp`, `sheep-walk.webp`, `ducks-forage.webp` and `swallow-perch.webp` in `public/town/life/`.
+
+## District greens
+
+The eight local green landmarks come from one transparent sprite atlas generated with the built-in image tool. Each painted cell ships as a 288-pixel WebP in `public/town/life/` and appears both in the building choice and on the district map.
+
+> One production sprite atlas for an original cozy isometric game in a riverside English village. Four columns, two rows of equal square cells. Eight complete miniature landmarks, each isolated on transparent ground. Tiny model architecture, warm gouache board-game painting, dark olive brush edges, silhouettes readable at 75 pixels. Warm light from the upper left. Consistent elevated 45-degree isometric view and grassy or stone bases. Top row: willow dye house with a copper pot and lines of turquoise and madder cloth; wooden survey landing with striped sounding pole, map table, red pennants and a teal boat; flowering apple orchard with yellow tiered hives and emerald roofs; kite meadow with a wooden kite-making stand and golden swallow and red diamond kites. Bottom row: terracotta salt kiln with twin chimneys and cobalt glazed cups; weathered blue sailmakers’ loft with a white sail and red rope; green-and-cream railway tea room with scalloped ochre canopy and copper kettle; ornate red and ivory platform bandstand with a sage roof, music stand and fiddle case. No people, lettering, numbers, borders, grid lines, shared ground or background.

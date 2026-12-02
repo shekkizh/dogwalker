@@ -1,33 +1,23 @@
 import Image from 'next/image';
 import { useId, type ButtonHTMLAttributes } from 'react';
-import {
-  COMMONS,
-  type CommonsPlace,
-  type CommonsStage,
-} from '@/lib/town/commons';
+import type { getCommons } from '@/lib/town/commons';
 import { ResidentPortrait } from './TownArt';
 import './commons-map.css';
 
 type SiteProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   location: string;
-  home: boolean;
-  stage: CommonsStage;
-  place: CommonsPlace | null;
+  commons: ReturnType<typeof getCommons>;
 };
 
-export function CommonsSite({
-  location,
-  home,
-  stage,
-  place,
-  ...button
-}: SiteProps) {
+export function CommonsSite({ location, commons, ...button }: SiteProps) {
   const caption = useId();
-  const venue = place && COMMONS[place.kind];
+  const { chapter, stage, place } = commons;
+  const venue = place && chapter.venues[place.kind];
   const supper = stage === 'invited' || stage === 'choose';
-  const meal = home ? 'Bea’s supper' : 'Apple picnic';
-  const name = venue?.name ?? (supper ? meal : 'Village green');
+  const name =
+    venue?.name ?? (stage === 'supper' ? 'Village green' : chapter.occasion);
   const guests = venue?.choices.filter((_, i) => place?.memories[i]) ?? [];
+  const host = !place || !guests.length ? (venue?.host ?? chapter.host) : null;
   const residents = guests.map((guest) => guest.resident).join(' and ');
 
   return (
@@ -42,16 +32,13 @@ export function CommonsSite({
       <Image
         unoptimized
         className="wb-commons-landmark"
-        src={
-          venue?.art ??
-          (supper ? '/town/life/commons-supper.webp' : '/town/clearing.webp')
-        }
+        src={venue?.art ?? (supper ? chapter.art : '/town/clearing.webp')}
         width={330}
         height={296}
         alt=""
         draggable={false}
       />
-      {place?.kind === 'kitchen' && (
+      {place?.kind === 'kitchen' && !place.local && (
         <>
           {place.memories[0] && (
             <Image
@@ -68,9 +55,9 @@ export function CommonsSite({
           )}
         </>
       )}
-      {(supper || guests.length > 0) && (
+      {(host || guests.length > 0) && (
         <span className="wb-commons-neighbors" aria-hidden="true">
-          {supper && <ResidentPortrait resident="Bea" />}
+          {host && <ResidentPortrait resident={host} />}
           {guests.map((guest) => (
             <ResidentPortrait key={guest.resident} resident={guest.resident} />
           ))}

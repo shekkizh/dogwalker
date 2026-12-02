@@ -8,7 +8,6 @@ import { planHeroRoute, sampleHeroRoute } from '@/lib/town/hero-route';
 import { heroFootpaths, heroSitePoint } from '@/lib/town/hero-spots';
 import type { Point } from '@/lib/town/paths';
 import type { Town } from '@/lib/town/simulation';
-import './crew-life.css';
 
 const homes = { june: 'gathering', theo: 'station', bea: 'market' } as const;
 type NeighborId = keyof typeof homes;
@@ -143,7 +142,7 @@ function Neighbor({
 }
 
 // The crew serves Riverbend. Other districts can dispatch them remotely.
-export const CrewLife = memo(function CrewLife({
+export default memo(function CrewLife({
   town,
   board,
   aspect,

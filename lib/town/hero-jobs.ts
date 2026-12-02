@@ -1,5 +1,6 @@
-import { BUILDINGS, type Town, type TownAction } from './simulation.ts';
-import { COMMONS } from './commons.ts';
+import { getResidentRequest } from './resident-requests.ts';
+import { BUILDINGS, type Town, type TownAction } from './town-state.ts';
+import { getCommons } from './commons.ts';
 import { getCrewBoard } from './crew.ts';
 import type { HeroActivity } from './hero-route.ts';
 
@@ -93,52 +94,45 @@ export function heroJob(town: Town, action: TownAction): Job | null {
           }
         : null;
     case 'joinCommons':
-      return {
-        target: 'gathering',
-        activity: 'celebrate',
-        label:
-          action.district === 0
-            ? 'Sharing supper with Bea'
-            : 'Sharing an apple picnic',
-        destination: 'Village green',
-      };
     case 'stockCommons':
-      return {
-        target: 'gathering',
-        activity: 'deliver',
-        label: 'Sharing the apples',
-        destination: 'Village green',
-      };
     case 'openCommons':
-      return {
-        target: 'gathering',
-        activity: 'build',
-        label:
-          action.kind === 'kitchen'
-            ? 'Setting the supper table'
-            : 'Hanging the first lanterns',
-        destination: 'Village green',
-      };
     case 'visitCommons': {
-      const venue = COMMONS[action.kind];
-      if (action.kind === 'garden')
+      const { chapter } = getCommons(town);
+      if (action.type === 'joinCommons')
         return {
-          target: action.choice === 0 ? 'station' : 'market',
+          target: 'gathering',
           activity: 'celebrate',
-          label:
-            action.choice === 0
-              ? 'Meeting Theo with a lantern'
-              : 'Meeting Hazel with a lantern',
-          destination: action.choice === 0 ? 'Station path' : 'Market path',
+          label: local.id === 0 ? 'Sharing supper with Bea' : chapter.join,
+          destination: 'Village green',
         };
+      if (action.type === 'stockCommons')
+        return {
+          target: 'gathering',
+          activity: 'deliver',
+          label: chapter.contribute,
+          destination: 'Village green',
+        };
+      const venue = chapter.venues[action.kind];
+      if (action.type === 'openCommons')
+        return {
+          target: 'gathering',
+          activity: 'build',
+          label: `Opening the ${venue.name.toLowerCase()}`,
+          destination: 'Village green',
+        };
+      const visit = venue.choices[action.choice];
       return {
-        target: 'gathering',
-        activity: action.choice === 0 ? 'bake' : 'deliver',
-        label:
-          action.choice === 0
-            ? 'Stamping bread with Otis'
-            : 'Serving supper to Alma',
-        destination: venue.name,
+        target: visit.target,
+        activity: visit.activity,
+        label: visit.label,
+        destination:
+          visit.target === 'gathering'
+            ? venue.name
+            : visit.target === 'station'
+              ? 'Station path'
+              : visit.target === 'civic'
+                ? 'Town works'
+                : 'Market path',
       };
     }
     case 'deliverOuting':
@@ -148,13 +142,17 @@ export function heroJob(town: Town, action: TownAction): Job | null {
         label: 'Giving Bea the loaf',
         destination: 'Bea at the market',
       };
-    case 'deliver':
+    case 'deliver': {
+      const order = town.orders[action.slot];
+      if (!order) return null;
+      const request = getResidentRequest(order);
       return {
-        target: 'market',
+        target: request.site,
         activity: 'deliver',
         label: 'Handing over the order',
-        destination: town.orders[action.slot]?.resident + ' at the market',
+        destination: 'Meeting ' + order.resident,
       };
+    }
     case 'sell':
       return {
         target: 'market',

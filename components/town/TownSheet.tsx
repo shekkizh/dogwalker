@@ -2,6 +2,7 @@
 
 import {
   createContext,
+  Suspense,
   useContext,
   useEffect,
   useId,
@@ -60,7 +61,9 @@ export function TownSheet({
         </button>
       </div>
       <div className="wb-sheet-body">
-        {children}
+        <Suspense fallback={<output>Opening {title.toLowerCase()}…</output>}>
+          {children}
+        </Suspense>
         <output className="wb-panel-feedback" aria-live="polite">
           {feedback}
         </output>

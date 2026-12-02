@@ -1,4 +1,4 @@
-import { decodeTown, type Town } from './simulation';
+import { decodeTown, type Town } from './town-state';
 
 export const SAVE_KEY = 'willowbrook-town-v1';
 const BACKUP_KEY = SAVE_KEY + '-previous';

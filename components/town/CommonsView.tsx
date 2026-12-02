@@ -3,13 +3,11 @@
 import Image from 'next/image';
 import { ArrowRight } from 'lucide-react';
 import {
-  COMMONS,
-  COMMONS_APPLES,
   type CommonsChoice,
   type CommonsKind,
   type getCommons,
 } from '@/lib/town/commons';
-import { ResidentPortrait, TownArt } from './TownArt';
+import { ResidentPortrait } from './TownArt';
 import './commons-view.css';
 
 const projects: readonly CommonsKind[] = ['kitchen', 'garden'];
@@ -31,10 +29,9 @@ function GreenArt({ src }: { src: string }) {
 
 interface CommonsProps {
   location: string;
-  home?: boolean;
   commons: ReturnType<typeof getCommons>;
   busy: boolean;
-  apples: number;
+  stock: number;
   prepareLabel?: string;
   onPrepare: () => void;
   onOpen: (kind: CommonsKind) => void;
@@ -43,38 +40,25 @@ interface CommonsProps {
 
 export function CommonsView({
   location,
-  home = false,
   commons,
   busy,
-  apples,
+  stock,
   prepareLabel,
   onPrepare,
   onOpen,
   onVisit,
 }: CommonsProps) {
+  const { chapter } = commons;
   if (commons.stage === 'supper' || commons.stage === 'contribute') {
-    const supper = commons.stage === 'supper';
-    const missing = Math.max(0, COMMONS_APPLES - apples);
-    const action = supper
-      ? 'Bring 3 wheat to Bea'
-      : missing
-        ? 'Visit the orchard'
-        : `Share ${COMMONS_APPLES} apples`;
+    const missing = Math.max(0, chapter.amount - stock);
     return (
       <section className="commons-view commons-need">
         <div className="commons-voice">
-          {supper ? (
-            <ResidentPortrait resident="Bea" />
-          ) : (
-            <TownArt name="apples" />
-          )}
+          <ResidentPortrait resident={chapter.host} />
           <div>
-            <h3>{supper ? 'Bea’s market supper' : 'Apples for the green'}</h3>
-            <p>
-              {supper
-                ? 'Bea needs 3 wheat to bake for the neighbors. Bring them to her at the market, then join everyone for supper.'
-                : `The neighbors in ${location} need ${COMMONS_APPLES} apples to share. ${missing ? `Pick ${missing} more at the orchard.` : 'You have both in your basket.'}`}
-            </p>
+            <h3>{chapter.occasion}</h3>
+            <p>{chapter.ask}</p>
+            <small>{`${Math.min(stock, chapter.amount)}/${chapter.amount} ${chapter.good} in your basket`}</small>
           </div>
         </div>
         <button
@@ -83,7 +67,10 @@ export function CommonsView({
           onClick={onPrepare}
           disabled={busy}
         >
-          {prepareLabel ?? action}
+          {prepareLabel ??
+            (missing
+              ? `Gather ${missing} ${chapter.good}`
+              : chapter.contribute)}
           <ArrowRight size={15} aria-hidden="true" />
         </button>
       </section>
@@ -94,14 +81,10 @@ export function CommonsView({
     return (
       <div className="commons-view">
         <section className="commons-place">
-          <GreenArt src="/town/life/growers-picnic.webp" />
+          <GreenArt src={chapter.art} />
           <div>
-            <h3>{home ? 'Supper is ready' : 'The apple picnic'}</h3>
-            <p>
-              {home
-                ? 'Bea sets the warm loaf on the table. She pulls out a chair for Maya.'
-                : 'The neighbors spread a blanket and set down the apple basket. There’s room for Maya and Mochi.'}
-            </p>
+            <h3>{chapter.occasion}</h3>
+            <p>{chapter.invited}</p>
           </div>
         </section>
         <button
@@ -110,8 +93,7 @@ export function CommonsView({
           onClick={onPrepare}
           disabled={busy}
         >
-          {prepareLabel ??
-            (home ? 'Join Bea for supper' : 'Join the apple picnic')}
+          {prepareLabel ?? chapter.join}
           <ArrowRight size={15} aria-hidden="true" />
         </button>
       </div>
@@ -121,18 +103,11 @@ export function CommonsView({
   if (commons.stage === 'choose') {
     return (
       <div className="commons-view">
-        <section
-          className="commons-place"
-          aria-label={home ? 'Supper on the green' : 'The apple picnic'}
-        >
-          <GreenArt src="/town/life/growers-picnic.webp" />
+        <section className="commons-place" aria-label={chapter.occasion}>
+          <ResidentPortrait resident={chapter.host} />
           <div>
-            <h3>{home ? 'At Bea’s table' : 'On the picnic blanket'}</h3>
-            <p>
-              {home
-                ? '“Pull up a chair, Maya. Nobody’s eaten together here in years. What should we keep on the green?”'
-                : 'June passes Maya the apple slices. “When we’ve packed this blanket away, what shall we leave here for everyone?”'}
-            </p>
+            <h3>{chapter.host}</h3>
+            <p>{chapter.decision}</p>
           </div>
         </section>
         <p className="commons-decision">
@@ -140,13 +115,18 @@ export function CommonsView({
         </p>
         <div className="commons-places">
           {projects.map((kind) => {
-            const project = COMMONS[kind];
+            const project = chapter.venues[kind];
             return (
               <article className="commons-place" key={kind}>
                 <GreenArt src={project.art} />
                 <div>
                   <h3>{project.name}</h3>
                   <p>{project.description}</p>
+                  {project.gift && (
+                    <small className="commons-gift">
+                      Meet both neighbors to bring home {project.gift.label}.
+                    </small>
+                  )}
                   <button
                     type="button"
                     className="wb-primary"
@@ -166,7 +146,7 @@ export function CommonsView({
 
   const place = commons.place;
   if (!place) return null;
-  const project = COMMONS[place.kind];
+  const project = chapter.venues[place.kind];
   const remembered = choices.filter((index) => place.memories[index]);
   const scene = place.last !== null ? project.choices[place.last] : null;
   return (
@@ -178,15 +158,12 @@ export function CommonsView({
         <GreenArt src={project.art} />
         <div>
           <h3>{scene ? scene.label : project.host}</h3>
-          <p>
-            {scene
-              ? scene.memory
-              : place.kind === 'kitchen'
-                ? '“There’s a loaf to bake and a seat to save. Will you stay for supper?”'
-                : '“The lanterns are ready. Who shall we walk home?”'}
-          </p>
+          <p>{scene ? scene.memory : project.welcome}</p>
           {remembered.length === choices.length && (
-            <p className="commons-farewell">{project.together}</p>
+            <p className="commons-farewell">
+              {project.together}
+              {project.gift && ` You brought home ${project.gift.label}.`}
+            </p>
           )}
         </div>
       </section>

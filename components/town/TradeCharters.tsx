@@ -13,7 +13,7 @@ import {
   type TradeBoard,
   type TradeOffer,
   type TradeStop,
-} from '@/lib/town/simulation';
+} from '@/lib/town/town-state';
 import { terrainArt } from '@/lib/town/landscape';
 
 function trainingEffect(town: Town, offer: TradeOffer) {

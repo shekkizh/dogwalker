@@ -8,9 +8,9 @@ import {
   GOODS,
   type Good,
   type Town,
-} from '@/lib/town/simulation';
+} from '@/lib/town/town-state';
 
-export const civicArt = ['market', 'pavilion', 'conservatory'];
+import { civicArt } from './TownArt';
 
 export function CivicProject({
   town,

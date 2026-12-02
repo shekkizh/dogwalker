@@ -2,9 +2,9 @@ import type { Metadata } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Willowbrook · A growing town',
+  title: 'Willowbrook · A village with a story',
   description:
-    'Help Maya and Mochi bring the neighbors together. Give Riverbend a community kitchen or a lantern garden, then spend time with the people who use it.',
+    'Walk with Maya and Mochi through Willowbrook. Meet the neighbors, hear their stories, and decide what each village green becomes.',
   icons: { icon: '/town/ui/crest.webp' },
 };
 

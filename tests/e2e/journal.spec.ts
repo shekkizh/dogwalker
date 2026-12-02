@@ -132,13 +132,13 @@ test('Maya’s cross-district journal directions open the destination order boar
     page.getByRole('region', { name: 'Clover Meadow interactive map' }),
   ).toBeVisible();
   await expect(
-    sheet.getByRole('heading', { name: 'Order board' }),
+    sheet.getByRole('heading', { name: 'Village board' }),
   ).toBeVisible();
-  const june = sheet
+  const ravi = sheet
     .getByRole('article')
     .filter({ has: page.getByRole('heading', { name: 'Orchard picnic' }) });
-  await june.getByRole('button', { name: 'Deliver order' }).click();
-  await expect(sheet.getByText(/Delivered to June!/)).toBeVisible({
+  await ravi.getByRole('button', { name: 'Take 44 coins' }).click();
+  await expect(sheet.getByText(/Delivered to Ravi!/)).toBeVisible({
     timeout: 20000,
   });
   await sheet.getByRole('button', { name: 'Close panel' }).click();
