@@ -33,6 +33,7 @@ const portraits = new Set([
 
 export function ResidentPortrait({ resident }: { resident: string }) {
   const name = resident.toLowerCase();
-  if (portraits.has(name)) return <TownArt name={name} className="wb-portrait" />;
+  if (portraits.has(name))
+    return <TownArt name={name} className="wb-portrait" />;
   return <span className="wb-monogram">{resident[0]}</span>;
 }
