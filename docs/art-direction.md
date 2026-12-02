@@ -43,7 +43,7 @@ The town uses original artwork generated with the built-in GPT Image tool. The r
 
 ### Residents on the green
 
-Each resident has a 96 × 96 portrait in `public/town/ui/` and a 100 × 100 figure in `public/town/life/resident-<name>.webp`. The figures share a foot line at y = 96.
+The eight residents below each have a 96 × 96 portrait in `public/town/ui/` and a 100 × 100 figure in `public/town/life/resident-<name>.webp`. The figures share a foot line at y = 96.
 
 The built-in image generator painted the portraits individually using the same direction. Frame the head and shoulders inside a thin brass medallion with an olive interior and transparent corners. Use warm storybook gouache with light from the upper left. Keep the eyes and the shape of the headwear clear at 42 pixels. For the companion figures, paint the same costumes head to toe in three-quarter view, each resident holding a familiar tool.
 
@@ -57,6 +57,12 @@ The built-in image generator painted the portraits individually using the same d
 | Bram, potter             | Bald crown, ginger beard, clay-stained apron and a blue-glazed pot                    |
 | Zuri, dyer               | Indigo headwrap, amber earrings, violet smock and a skein of dyed yarn                |
 | Finn, fiddler            | Tilted green felt hat, dark wavy hair, russet waistcoat and fiddle                    |
+
+### A working day in Riverbend
+
+Hazel checks a scored loaf over her gingham-lined basket in the morning. Otis tips a wooden scoop into his flour sack in the afternoon. In the evening Alma balances a copper teapot and offers a cup to a neighbor on a stool. The scenes follow the player's local clock. When one of these residents has a request, their working pose appears at the meeting place.
+
+The original gouache paintings were generated with the OpenAI Image API. Each resident's WebP contains four 100 × 100 cels with the feet registered at y = 96. The seated guest has a separate cell so Alma can keep her serving pose when she meets Maya elsewhere. The animation holds the readable extremes of each gesture. Reduced motion uses the first cel.
 
 ## Living districts
 
