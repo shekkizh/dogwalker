@@ -42,6 +42,7 @@ import {
   GatheringArt,
   ResidentPortrait,
   ResidentFigure,
+  RiverbendRoutine,
 } from './TownArt';
 import { nearestWalkPoint, type HeroCommand } from '@/lib/town/hero-route';
 import type { Point as GroundPoint } from '@/lib/town/paths';
@@ -678,6 +679,16 @@ function DistrictScene({
           mirrored={mirrored}
           bakeryDoor={bakeryDoor}
         />
+        {districtIndex === 0 && (
+          <RiverbendRoutine
+            now={now}
+            busy={[
+              customer,
+              greenGuest,
+              ...residents.map(({ resident }) => resident),
+            ]}
+          />
+        )}
         {crewBoard && town.crew.hired.length > 0 && (
           <Suspense fallback={null}>
             <CrewLife
