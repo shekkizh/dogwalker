@@ -1,0 +1,25 @@
+.next-invitation .green-story-content {
+  border-top: 3px solid var(--wb-pine);
+}
+.village-letter > img {
+  width: 100%;
+  height: clamp(90px, 18vh, 150px);
+  object-fit: cover;
+  border-radius: 8px;
+}
+.village-letter h3 {
+  margin: 12px 0 4px;
+}
+.village-letter p {
+  margin: 6px 0 14px;
+  line-height: 1.4;
+}
+.village-letter .letter-fare {
+  padding-top: 12px;
+  border-top: 1px solid var(--wb-rule);
+  font-size: 14px;
+}
+.village-letter .wb-primary {
+  width: 100%;
+  justify-content: space-between;
+}

@@ -1,0 +1,107 @@
+.ferry-trip {
+  color: #34483f;
+}
+.ferry-water {
+  position: relative;
+  isolation: isolate;
+  height: clamp(105px, 21vh, 152px);
+  overflow: hidden;
+  border: 1px solid #93b7ac;
+  border-radius: 14px;
+  background: linear-gradient(
+    158deg,
+    #e4eed0 2%,
+    #a3cbbc 25%,
+    #82bdc0 65%,
+    #d0e1c4
+  );
+}
+.ferry-water::before {
+  position: absolute;
+  inset: 0;
+  content: '';
+  background: repeating-linear-gradient(
+    170deg,
+    transparent 0 19px,
+    #ecffe844 20px 21px,
+    transparent 22px 38px
+  );
+}
+.ferry-pier,
+.ferry-boat {
+  position: absolute;
+  bottom: 6%;
+}
+.ferry-pier {
+  height: 92%;
+  width: auto;
+  right: 5%;
+}
+.ferry-boat {
+  width: auto;
+  height: 58%;
+  aspect-ratio: 1;
+  left: 6%;
+  object-fit: cover;
+  object-position: left;
+  transition: left 1300ms ease-in-out;
+}
+.ferry-arrived .ferry-boat {
+  left: 39%;
+}
+.wb-still .ferry-boat {
+  transition: none;
+}
+.ferry-trip h3 {
+  margin: 14px 0 6px;
+  font:
+    700 1.3rem Georgia,
+    serif;
+}
+.ferry-trip p,
+.ferry-trip blockquote {
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+.ferry-trip p {
+  margin: 0 0 14px;
+}
+.ferry-trip blockquote {
+  margin: 0 0 15px;
+  padding: 10px 14px;
+  border-inline-start: 3px solid #b69b57;
+  background: #f7edce;
+  font-family: Georgia, serif;
+}
+.ferry-trip blockquote small {
+  display: block;
+  margin-bottom: 3px;
+  font-family: system-ui, sans-serif;
+}
+.ferry-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ferry-choices button,
+.ferry-later {
+  min-height: 42px;
+  border-radius: 9px;
+  padding: 6px 12px;
+  color: #345243;
+  font-weight: 650;
+}
+.ferry-choices button {
+  background: #eff3df;
+  border: 1px solid #a2b59c;
+}
+.ferry-later {
+  background: transparent;
+  border: 0;
+  text-decoration: underline;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ferry-boat {
+    transition: none;
+  }
+}

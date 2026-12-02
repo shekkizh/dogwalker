@@ -2,6 +2,18 @@
 
 Independent Codex reviewers played the browser build as a new player, examined movement and web performance, and exercised the economy as a game developer. The scores describe those checks. Long-term human retention still needs observation with players.
 
+## After Bea’s supper
+
+Three agents started with empty saves and followed the visible controls. Their first detours exposed the points where the village stopped giving them direction.
+
+| What the player tried | Where the thread broke | What the player can do now |
+| --- | --- | --- |
+| Revisit the kitchen after meeting Alma and Otis on a 320 × 568 phone | Both guests offered their first invitations again. | Go to the bakery, start a batch or take up Bea’s journal recipe. Both first visits are in the memory drawer. |
+| Choose “Visit Riverbend for wheat” from Otis’s board request in Clover Meadow | Collecting the wheat brought back June’s finished chapter. | Follow Otis from the board through the workshop and delivery, including after reloading the tab. |
+| Trade apples with Ravi and bring bread to Iona | Ravi’s replacement wanted another apple picnic. Iona promised a trip to the lost landing, then disappeared after payment. | The next request changes goods when possible. Iona saves a ferry passage in Maya’s journal, where the player can take the trip and chart the landing. |
+
+A separate fresh phone replay followed Ravi’s invitation into Clover Meadow, brought the two apples and continued the blossom count. Back in Riverbend, the player followed Mochi from the lantern garden, found a picnic bell and later used the garden’s shortcut to a neighbor request while Mochi rested.
+
 ## Playing as Maya
 
 The first recording showed wheat entering storage while Maya stood more than 300 pixels from the field. The independent player rated agency 1/5. In the revised recording, Maya reached the field in 0.38 seconds, cut the wheat, and received it 1.13 seconds after the click. At the market, she turned toward Bea and handed over the parcel before the wallet changed.

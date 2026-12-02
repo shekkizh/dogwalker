@@ -91,6 +91,7 @@ interface Props {
   needsLoaf: boolean;
   onAction: (action: JournalAction) => void;
   onStep: (step: MayaJournalStep) => void;
+  onFerry: () => void;
 }
 export function MayaJournal({
   journal,
@@ -99,10 +100,13 @@ export function MayaJournal({
   needsLoaf,
   onAction,
   onStep,
+  onFerry,
 }: Props) {
   const [leaving, setLeaving] = useState('');
   const active = journal.active;
   const earned = journal.keepsakes.filter((k) => k.count > 0);
+  const charted = journal.ferry && journal.ferry !== 'invited';
+  const pages = journal.completed + (charted ? 1 : 0);
   return (
     <div className="mj-journal">
       <header className="mj-heading">
@@ -117,14 +121,39 @@ export function MayaJournal({
           <p>Maya’s field journal</p>
           <h3>{active ? active.outing.title : 'Where shall we go?'}</h3>
           <small>
-            {journal.completed} {journal.completed === 1 ? 'page' : 'pages'}{' '}
-            saved
+            {pages} {pages === 1 ? 'page' : 'pages'} saved
             {journal.wearing
               ? ` · Wearing ${KEEPSAKES[journal.wearing].name.toLowerCase()}`
               : ''}
           </small>
         </div>
       </header>
+      {journal.ferry && (
+        <section className="mj-card" aria-label="Iona’s ferry">
+          <div className="mj-card-heading">
+            <Image
+              unoptimized
+              width={70}
+              height={65}
+              src="/town/life/survey-landing.webp"
+              alt=""
+            />
+            <div>
+              <small>Iona’s ferry</small>
+              <h4>The lost landing</h4>
+            </div>
+          </div>
+          <p>
+            {charted
+              ? 'Iona tucked our chart into my journal.'
+              : 'Iona has kept a seat for me on the boat.'}
+          </p>
+          <button className="mj-start" disabled={busy} onClick={onFerry}>
+            {charted ? 'Read the landing chart' : 'Take Iona’s ferry'}{' '}
+            <ArrowRight size={14} />
+          </button>
+        </section>
+      )}
       {active ? (
         <section className="mj-current" aria-label="Current outing">
           <p className="mj-summary">{active.outing.summary}</p>

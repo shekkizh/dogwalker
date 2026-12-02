@@ -16,14 +16,10 @@ import {
   BookOpen,
   ClipboardList,
   Check,
-  ChevronDown,
   ChevronRight,
   Compass,
   Crosshair,
-  Feather,
   Flag,
-  Hand,
-  Headphones,
   Leaf,
   LayoutGrid,
   MapPin,
@@ -65,13 +61,13 @@ import {
   type TownAction,
   type TradeStop,
 } from '@/lib/town/town-state';
-import { getResidentRequest } from '@/lib/town/resident-requests';
+import { getResidentRequest, isIonasFerry } from '@/lib/town/resident-requests';
 import { useTown } from '@/lib/town/use-town';
 import { terrainArt } from '@/lib/town/landscape';
 import { createTownSound, type TownSoundCue } from '@/lib/town/sound';
 import TownMap from './TownMap';
-import { Ingredients, unitOfGood } from './Ingredients';
 import { Feedback, TownSheet as Sheet } from './TownSheet';
+import type { OrderControls, OrderStep, SupplyStep } from './ResidentOrders';
 import { ResidentSpeech } from './ResidentSpeech';
 import { GatheringArt, ResidentPortrait, TownArt as Art } from './TownArt';
 import { useReturnVisit } from '@/lib/town/use-return-visit';
@@ -114,8 +110,21 @@ type Section =
   | 'charter'
   | 'region'
   | 'commons'
+  | 'invitation'
   | 'crew'
+  | 'ferry'
   | 'journal';
+const PinnedOrder = lazy(() =>
+  import('./ResidentOrders').then(({ PinnedOrder }) => ({
+    default: PinnedOrder,
+  })),
+);
+const ResidentRequestList = lazy(() =>
+  import('./ResidentOrders').then(({ ResidentRequestList }) => ({
+    default: ResidentRequestList,
+  })),
+);
+const FerryTrip = lazy(() => import('./FerryTrip'));
 const AtlasReturn = lazy(() => import('./AtlasReturn'));
 const StorageView = lazy(() =>
   import('./ProductionViews').then(({ StorageView }) => ({
@@ -170,23 +179,15 @@ const CivicProject = lazy(() =>
 const CommonsView = lazy(() =>
   import('./CommonsView').then(({ CommonsView }) => ({ default: CommonsView })),
 );
+const NextInvitation = lazy(() => import('./NextInvitation'));
 const GatheringView = lazy(() =>
   import('./GatheringView').then(({ GatheringView }) => ({
     default: GatheringView,
   })),
 );
-const SaveTransfer = lazy(() =>
-  import('./SaveTransfer').then(({ SaveTransfer }) => ({
-    default: SaveTransfer,
-  })),
-);
+const TownSettings = lazy(() => import('./TownSettings'));
 const MayaJournal = lazy(() =>
   import('./MayaJournal').then(({ MayaJournal }) => ({ default: MayaJournal })),
-);
-const PlayerAccount = lazy(() =>
-  import('./PlayerAccount').then(({ PlayerAccount }) => ({
-    default: PlayerAccount,
-  })),
 );
 const ShiftBoard = lazy(() =>
   import('./ShiftBoard').then(({ ShiftBoard }) => ({ default: ShiftBoard })),
@@ -263,34 +264,6 @@ const defaultPreference = () => true;
 const savedSound = () => readPreference('sound');
 const savedMotion = () => readPreference('motion');
 
-function ParcelCredit({ offer, request }: { offer: Order; request: Order }) {
-  const good = (Object.keys(request.needs) as Good[]).find(
-    (item) => (request.needs[item] ?? 0) > (offer.needs[item] ?? 0),
-  );
-  if (!good) return null;
-  return (
-    <small className="wb-parcel-credit">
-      A market parcel covers 1 {unitOfGood[good]}.
-    </small>
-  );
-}
-
-function Rewards({ order }: { order: Order }) {
-  return (
-    <span className="wb-rewards">
-      <span title="Coins">
-        <Art name="coin" />
-        <b>{order.coins}</b>
-        <span className="wb-sr"> coins</span>
-      </span>
-      <span title="Experience">
-        <Art name="star" />
-        <b>{order.xp} XP</b>
-      </span>
-    </span>
-  );
-}
-
 function useRegionSummary(town: Town) {
   return useMemo(
     () => ({ region: getRegion(town), residents: population(town) }),
@@ -314,14 +287,33 @@ function StepButton({
   );
 }
 
+const guideStorageKey = 'willowbrook-current-guide';
+
+function readGuide() {
+  try {
+    return sessionStorage.getItem(guideStorageKey);
+  } catch {
+    return null;
+  }
+}
+
+const noGuide = () => null;
+
+function orderGuide(generation: number, order: Order) {
+  return `${generation}/${order.id}`;
+}
+
 function TownGame() {
   const { town, ready, now, perform, restore, saveWarning } = useTown();
   const away = useReturnVisit(ready, town.generation);
   const [section, setSection] = useState<Section | null>(null);
+  const [ferryReturn, setFerryReturn] = useState<Section | null>(null);
   const [selected, setSelected] = useState(0);
-  const [guide, setGuide] = useState<'green' | { orderId: string } | null>(
-    null,
-  );
+  // An unfinished errand belongs to this tab and this version of its town.
+  const greenGuide = `${town.generation}/green`;
+  const savedGuide = useSyncExternalStore(subscribeDisplay, readGuide, noGuide);
+  const [selectedGuide, setGuide] = useState<string | null>();
+  const guide = selectedGuide === undefined ? savedGuide : selectedGuide;
   const [toolsOpen, setToolsOpen] = useState(false);
   const [greenFolded, setGreenFolded] = useState(false);
   const compact = useSyncExternalStore(
@@ -407,18 +399,10 @@ function TownGame() {
   const level = levelProgress(town.xp);
   const orders = getOrders(town);
   const pinned =
-    guide && guide !== 'green'
-      ? orders.find((order) => order.id === guide.orderId)
+    guide && guide !== greenGuide
+      ? orders.find((order) => orderGuide(town.generation, order) === guide)
       : undefined;
-  const ticket = pinned ?? orders[0];
-  const ticketStory = getResidentRequest(ticket);
   const commons = getCommons(town);
-  const outstanding = (Object.keys(ticket.needs) as Good[]).flatMap((good) => {
-    const shortage = (ticket.needs[good] ?? 0) - town.inventory[good];
-    return shortage > 0
-      ? [`${shortage} more ${GOODS[good].toLowerCase()}`]
-      : [];
-  });
   const currentPlot = district.plots[selected];
   const gathering = getGathering(town, district.id);
   const tradeBoard = getTradeBoard(town);
@@ -448,6 +432,9 @@ function TownGame() {
   ).length;
   const unavailable = busy || !ready;
   const close = useCallback(() => setSection(null), []);
+  const closeInvitation = useCallback(() => {
+    setSection((current) => (current === 'invitation' ? null : current));
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -485,16 +472,38 @@ function TownGame() {
     if (cue) player.play(cue);
   }
 
+  const currentGuide = guide === greenGuide || pinned ? guide : null;
+  useEffect(() => {
+    if (!ready) return;
+    try {
+      if (currentGuide) sessionStorage.setItem(guideStorageKey, currentGuide);
+      else sessionStorage.removeItem(guideStorageKey);
+    } catch {
+      // The in-memory selection still works when browser storage is unavailable.
+    }
+  }, [ready, currentGuide]);
+
+  function pinOrder(order: Order) {
+    setTrailHunt(null);
+    setGuide(orderGuide(town.generation, order));
+    setFolded(false);
+    close();
+  }
+
+  function openFerry() {
+    setFerryReturn(section);
+    setSection('ferry');
+  }
+
   function show(next: Section) {
     if (working.current) return;
     playCue('open');
     if (next === 'build') setSelected(freePlots[0] ?? 0);
     if (next === 'commons') {
       setTrailHunt(null);
-      setGuide('green');
+      setGuide(greenGuide);
       setGreenFolded(false);
     }
-    if (next === 'journal') setGuide(null);
     setSection(next);
   }
 
@@ -619,6 +628,11 @@ function TownGame() {
     let committed: ActionResult | undefined;
     try {
       const result = await perform(action, orderedFrom);
+      const customer =
+        result.ok && action.type === 'deliver' && orderedFrom
+          ? getOrders(orderedFrom, action.district)[action.slot]
+          : undefined;
+      const offerFerry = customer && isIonasFerry(customer);
       const firstSupper =
         orderedFrom && getCommons(orderedFrom, 0).stage === 'supper';
       const guidingSupper =
@@ -636,18 +650,18 @@ function TownGame() {
       }
       setToast((previous) => ({
         id: (previous?.id ?? 0) + 1,
-        origin: section,
+        origin: offerFerry ? 'ferry' : section,
         ...result,
         message,
       }));
       if (result.ok) {
         const cue = actionCues[action.type];
         if (cue) audio.current?.play(cue);
-        if (action.type === 'deliver' && orderedFrom) {
-          const customer = orderedFrom.orders[action.slot];
+        if (action.type === 'deliver' && orderedFrom && customer) {
           const request = getResidentRequest(customer);
+          if (offerFerry) openFerry();
           setGuide((current) =>
-            current && current !== 'green' && current.orderId === customer.id
+            current === orderGuide(orderedFrom.generation, customer)
               ? null
               : current,
           );
@@ -963,21 +977,7 @@ function TownGame() {
     inspectSource(supplier(good, restrictedDistrict));
   }
 
-  type SupplyStep = {
-    type: 'supply';
-    label: string;
-    source?: Source;
-    collect: boolean;
-    missing: Good;
-    good: string;
-    amount: number;
-    reserved: number;
-    fullyReserved: boolean;
-  };
-  type TaskStep =
-    | SupplyStep
-    | { type: 'deliver'; label: string; order: Order; supper: boolean }
-    | { type: 'stock' | 'join'; label: string };
+  type TaskStep = OrderStep | { type: 'stock' | 'join'; label: string };
   function supplyStep(missing: Good): SupplyStep {
     const source = supplier(missing);
     const ripe = source?.plot.readyAt != null && source.plot.readyAt <= now;
@@ -1012,7 +1012,7 @@ function TownGame() {
     };
   }
 
-  function orderStep(order: Order, supper = false): TaskStep {
+  function orderStep(order: Order, supper = false): OrderStep {
     const missing = (Object.keys(order.needs) as Good[]).find(
       (good) => town.inventory[good] < (order.needs[good] ?? 0),
     );
@@ -1048,54 +1048,17 @@ function TownGame() {
     }
   }
 
-  function orderAction(order: Order, supper = false) {
-    const step = orderStep(order, supper);
-    const exchange = getResidentRequest(order).exchange;
-    if (step.type === 'deliver' && exchange)
-      return (
-        <div className="resident-payment" aria-label="Choose your payment">
-          <StepButton
-            label={`Take ${order.coins} coins`}
-            busy={unavailable}
-            onClick={() => runStep(step)}
-          />
-          <button
-            className="resident-swap"
-            disabled={unavailable}
-            onClick={() => runStep(step, 'exchange')}
-          >
-            <Art name={exchange.good} />
-            <span>
-              Trade for {exchange.quantity} {GOODS[exchange.good].toLowerCase()}
-              {exchange.coins > 0 && ` + ${exchange.coins} coins`}
-            </span>
-          </button>
-        </div>
-      );
-    const button = (
-      <StepButton
-        label={step.label}
-        busy={unavailable}
-        onClick={() => runStep(step)}
-      />
-    );
-    if (step.type !== 'supply' || !step.reserved) return button;
-    return (
-      <div className="wb-order-allocation">
-        <small>
-          {step.fullyReserved
-            ? `Charter reserves all ${step.amount} ${step.good}. ${order.resident} still needs ${(order.needs[step.missing] ?? 0) - town.inventory[step.missing]}.`
-            : `${step.reserved} of ${step.amount} for charter cargo`}
-        </small>
-        {button}
-        {step.fullyReserved && (
-          <button className="wb-review-charter" onClick={() => show('charter')}>
-            Review charter
-          </button>
-        )}
-      </div>
-    );
-  }
+  const orderControls: OrderControls = {
+    now,
+    busy: unavailable,
+    pinnedId: pinned?.id,
+    getStep: orderStep,
+    onStep(order, step, reward) {
+      if (section === 'orders' && step.type === 'supply') pinOrder(order);
+      runStep(step, reward);
+    },
+    onCharter: () => show('charter'),
+  };
 
   function greenPreparation(): TaskStep | undefined {
     if (commons.stage === 'supper') return orderStep(orders[0], true);
@@ -1172,15 +1135,35 @@ function TownGame() {
     else void act({ type: 'visit', district: id }, locate);
   }
 
-  function exploreDistrict(id: number) {
-    const finish = () => {
-      setFocusPlot(null);
-      setViewKey((key) => key + 1);
-      close();
-    };
-    if (id === district.id) finish();
-    else void act({ type: 'visit', district: id }, finish);
+  function arriveInDistrict() {
+    setFocusPlot(null);
+    setViewKey((key) => key + 1);
+    close();
   }
+
+  function exploreDistrict(id: number) {
+    if (id === district.id) arriveInDistrict();
+    else void act({ type: 'visit', district: id }, arriveInDistrict);
+  }
+
+  function travelToGreen(id: number) {
+    const action: TownAction =
+      id === nextDistrict
+        ? { type: 'expand' }
+        : { type: 'visit', district: id };
+    void act(action, () => {
+      setGuide(greenGuide);
+      setGreenFolded(false);
+      arriveInDistrict();
+    });
+  }
+
+  const venueTheme = commons.place?.kind === 'kitchen' ? 'wheat' : 'lantern';
+  const venueOuting =
+    !commons.place?.local &&
+    (journal.active?.outing.keepsake === venueTheme
+      ? journal.active.outing
+      : journal.offers.find((outing) => outing.keepsake === venueTheme));
 
   function preference(which: 'sound' | 'motion', value: boolean) {
     if (which === 'sound') {
@@ -1194,6 +1177,9 @@ function TownGame() {
       /* Apply to this visit. */
     }
   }
+
+  // A restore in another tab can withdraw a passage while its sheet is open.
+  if (section === 'ferry' && !town.journal.ferry) setSection(ferryReturn);
 
   if (!ready) {
     return (
@@ -1254,19 +1240,22 @@ function TownGame() {
               false,
             );
             if (slot === 0 && district.id === 0 && commons.stage === 'supper') {
-              setGuide('green');
+              setGuide(greenGuide);
               setGreenFolded(false);
             } else {
-              setGuide({ orderId: order.id });
-              setFolded(false);
+              pinOrder(order);
             }
           }}
           onSelectCivic={() => show('civic')}
           onSelectCommons={() => show('commons')}
           onVisitLocal={(choice) => {
             if (unavailable) return;
+            if (commons.place?.memories[choice]) {
+              show('commons');
+              return;
+            }
             setTrailHunt(null);
-            setGuide('green');
+            setGuide(greenGuide);
             setGreenFolded(false);
             visitGreen(choice);
           }}
@@ -1451,7 +1440,7 @@ function TownGame() {
               ))}
             </div>
           </aside>
-        ) : journal.active && guide !== 'green' && !pinned ? (
+        ) : journal.active && guide !== greenGuide && !pinned ? (
           <aside
             className="wb-ticket maya-outing-card"
             aria-label="Pinned Maya outing"
@@ -1495,6 +1484,29 @@ function TownGame() {
               </div>
             )}
           </aside>
+        ) : !pinned && commons.place?.memories.every(Boolean) ? (
+          <Suspense
+            fallback={
+              <aside className="wb-ticket green-folded">
+                <output>Opening the next invitation…</output>
+              </aside>
+            }
+          >
+            <NextInvitation
+              town={town}
+              venue={commons.chapter.venues[commons.place.kind].name}
+              busy={unavailable}
+              folded={greenFolded}
+              reading={section === 'invitation'}
+              onRead={() => show('invitation')}
+              onClose={closeInvitation}
+              onFold={setGreenFolded}
+              onRevisit={() => show('commons')}
+              onTravel={travelToGreen}
+              onEarn={pinOrder}
+              onJournal={() => show('journal')}
+            />
+          </Suspense>
         ) : !pinned ? (
           <GreenStory
             commons={commons}
@@ -1527,87 +1539,29 @@ function TownGame() {
               )
             }
             onVisit={() => show('commons')}
-            onNoticeboard={() => show('orders')}
           />
         ) : (
-          <aside
-            className={`wb-ticket${folded ? ' wb-folded' : ''}`}
-            aria-label="Pinned resident order"
+          <Suspense
+            fallback={
+              <aside className="wb-ticket">
+                <output>Opening resident order…</output>
+              </aside>
+            }
           >
-            <button
-              className="wb-ticket-cap"
-              aria-expanded={!folded}
-              aria-controls="wb-ticket-body"
-              onClick={() => setFolded(!folded)}
-            >
-              <Feather size={15} />
-              <span>Resident order</span>
-              <ChevronDown size={16} className="wb-fold-arrow" />
-            </button>
-            {folded && compact && (
-              <div className="wb-pocket-order" id="wb-ticket-body">
-                <div>
-                  <ResidentPortrait resident={ticket.resident} />
-                  <span>
-                    <strong>{ticket.resident}</strong>
-                    {outstanding.length
-                      ? ` needs ${outstanding.join(' and ')}`
-                      : '’s order is ready'}
-                  </span>
-                </div>
-                <ParcelCredit
-                  offer={ticket}
-                  request={town.orders[ticket.slot]}
-                />
-                {orderAction(ticket)}
-              </div>
-            )}
-            {!folded && (
-              <div className="wb-ticket-body" id="wb-ticket-body">
-                <div className="wb-resident">
-                  <ResidentPortrait resident={ticket.resident} />
-                  <div>
-                    <small>
-                      {ticket.resident} · {ticketStory.role}
-                    </small>
-                    <h2>{ticket.title}</h2>
-                  </div>
-                </div>
-                <p className="resident-voice">“{ticketStory.invitation}”</p>
-                <ResidentSpeech
-                  key={ticket.id}
-                  resident={ticket.resident}
-                  line={ticketStory.invitation}
-                  sound={sound && !section}
-                />
-                <Ingredients needs={ticket.needs} inventory={town.inventory} />
-                <div className="wb-ticket-reward">
-                  <small>Reward</small>
-                  <Rewards order={ticket} />
-                </div>
-                <ParcelCredit
-                  offer={ticket}
-                  request={town.orders[ticket.slot]}
-                />
-                {orderAction(ticket)}
-              </div>
-            )}
-            <button className="green-back" onClick={() => setGuide('green')}>
-              Back to the village green
-            </button>
-            {(town.harvests < 2 || (!trail.remaining && !folded)) && (
-              <div className="maya-field-note">
-                {town.harvests < 2 && (
-                  <span>Tap a path to walk with Mochi.</span>
-                )}
-                {!trail.remaining && (
-                  <button onClick={startHunt} disabled={unavailable}>
-                    <PawPrint size={13} /> Follow a scent
-                  </button>
-                )}
-              </div>
-            )}
-          </aside>
+            <PinnedOrder
+              town={town}
+              ticket={pinned}
+              compact={compact}
+              folded={folded}
+              unavailable={unavailable}
+              canHunt={!trail.remaining}
+              sound={sound && !section}
+              controls={orderControls}
+              onFold={() => setFolded(!folded)}
+              onBack={() => setGuide(greenGuide)}
+              onHunt={startHunt}
+            />
+          </Suspense>
         )}
         {saveWarning && (
           <output className="wb-storage-alert">{saveWarning}</output>
@@ -1889,54 +1843,13 @@ function TownGame() {
                     onOpen={() => show('charter')}
                   />
                 )}
-                <div className="wb-order-list">
-                  {orders.map((order) => (
-                    <article key={order.id} className="wb-order-row">
-                      <div className="wb-order-heading">
-                        <ResidentPortrait resident={order.resident} />
-                        <div>
-                          <small>
-                            {order.resident} · {getResidentRequest(order).role}
-                          </small>
-                          <h3>{order.title}</h3>
-                        </div>
-                        <button
-                          className={`wb-pin${pinned?.id === order.id ? ' is-pinned' : ''}`}
-                          aria-pressed={pinned?.id === order.id}
-                          aria-label={`Pin ${order.title}`}
-                          onClick={() => {
-                            setTrailHunt(null);
-                            setGuide({ orderId: order.id });
-                            setFolded(false);
-                            close();
-                          }}
-                        >
-                          <Flag size={16} />
-                        </button>
-                      </div>
-                      <p className="resident-voice">
-                        “{getResidentRequest(order).invitation}”
-                      </p>
-                      <ResidentSpeech
-                        resident={order.resident}
-                        line={getResidentRequest(order).invitation}
-                        sound={sound}
-                      />
-                      <Ingredients
-                        needs={order.needs}
-                        inventory={town.inventory}
-                      />
-                      <ParcelCredit
-                        offer={order}
-                        request={town.orders[order.slot]}
-                      />
-                      <div className="wb-order-bottom">
-                        <Rewards order={order} />
-                        {orderAction(order)}
-                      </div>
-                    </article>
-                  ))}
-                </div>
+                <ResidentRequestList
+                  town={town}
+                  orders={orders}
+                  sound={sound}
+                  onPin={pinOrder}
+                  controls={orderControls}
+                />
                 {!tradeBoard && (
                   <CharterSummary
                     board={null}
@@ -2078,13 +1991,7 @@ function TownGame() {
               <button
                 className="wb-primary"
                 disabled={unavailable || town.coins < costToExpand}
-                onClick={() =>
-                  void act({ type: 'expand' }, () => {
-                    setFocusPlot(null);
-                    setViewKey((key) => key + 1);
-                    close();
-                  })
-                }
+                onClick={() => void act({ type: 'expand' }, arriveInDistrict)}
               >
                 Claim district
                 <span>
@@ -2130,6 +2037,35 @@ function TownGame() {
               onPrepare={() => greenStep && runStep(greenStep)}
               onOpen={openGreen}
               onVisit={visitGreen}
+              trailRemaining={trail.remaining}
+              outing={
+                venueOuting
+                  ? {
+                      title: venueOuting.title,
+                      active: Boolean(journal.active),
+                    }
+                  : undefined
+              }
+              onActivity={(activity) => {
+                if (activity === 'trail') startHunt();
+                else if (activity === 'gathering') show('gathering');
+                else if (activity === 'neighbors') show('orders');
+                else if (activity === 'outing' && venueOuting) {
+                  if (journal.active) show('journal');
+                  else
+                    void act(
+                      { type: 'startOuting', id: venueOuting.id },
+                      () => {
+                        setGuide(null);
+                        close();
+                      },
+                    );
+                } else if (activity === 'bread' || activity === 'apples') {
+                  inspectSource(
+                    supplier(activity, district.id) ?? supplier(activity),
+                  );
+                }
+              }}
             />
           </Sheet>
         )}
@@ -2198,6 +2134,23 @@ function TownGame() {
           </Sheet>
         )}
 
+        {section === 'ferry' && town.journal.ferry && (
+          <Sheet
+            title="The lost landing"
+            context="Iona’s ferry"
+            close={() => setSection(ferryReturn)}
+          >
+            <FerryTrip
+              ferry={town.journal.ferry}
+              fromDelivery={ferryReturn !== 'journal'}
+              assignment={mayaAssignment}
+              onCrew={() => show('crew')}
+              busy={unavailable}
+              onChart={(mark) => void act({ type: 'chartLanding', mark })}
+              onLeave={() => setSection(ferryReturn)}
+            />
+          </Sheet>
+        )}
         {section === 'journal' && (
           <Sheet
             title="Maya’s journal"
@@ -2211,8 +2164,19 @@ function TownGame() {
                 collectsNow={collectsNow}
                 needsLoaf={needsLoaf}
                 busy={unavailable}
-                onAction={(action) => void act(action)}
-                onStep={journalStep}
+                onAction={(action) =>
+                  void act(
+                    action,
+                    action.type === 'startOuting'
+                      ? () => setGuide(null)
+                      : undefined,
+                  )
+                }
+                onStep={(step) => {
+                  setGuide(null);
+                  journalStep(step);
+                }}
+                onFerry={openFerry}
               />
             </Suspense>
             <section className="maya-journal-trail">
@@ -2247,68 +2211,14 @@ function TownGame() {
             icon={<Settings />}
             close={close}
           >
-            <div className="wb-setting-row">
-              <Headphones size={20} />
-              <span>
-                <b>Game sounds</b>
-                <small>
-                  Resident voices, district ambience and action sounds
-                </small>
-              </span>
-              <button
-                role="switch"
-                aria-checked={sound}
-                aria-label="Game sounds"
-                className="wb-switch"
-                onClick={() => preference('sound', !sound)}
-              >
-                <i />
-              </button>
-            </div>
-            <div className="wb-setting-row">
-              <Leaf size={20} />
-              <span>
-                <b>World animations</b>
-                <small>Ambient movement on the map</small>
-              </span>
-              <button
-                role="switch"
-                aria-checked={motion}
-                aria-label="World animations"
-                className="wb-switch"
-                onClick={() => preference('motion', !motion)}
-              >
-                <i />
-              </button>
-            </div>
-            <Suspense fallback={<output>Opening town saves…</output>}>
-              <SaveTransfer town={town} restore={restore} />
-              <PlayerAccount
-                town={town}
-                restore={restore}
-                focusOnOpen={section === 'account'}
-              />
-            </Suspense>
-            <div className="wb-guide">
-              <h3>Playing Willowbrook</h3>
-              <p>
-                <Sprout size={16} />
-                Help each neighborhood make a place to meet. In Riverbend, bring
-                Bea wheat for supper, then choose a community kitchen or lantern
-                garden.
-              </p>
-              <p>
-                <Flag size={16} />
-                Visit the place you opened and choose a neighbor to spend time
-                with. The town remembers what they did together.
-              </p>
-              <p>
-                <Hand size={16} />
-                Tap a path or use WASD to walk Maya. Drag to explore. Town tools
-                holds your inventory, village board and building plans. Keys 1–5
-                open those tools. Press 6 for crew shifts.
-              </p>
-            </div>
+            <TownSettings
+              town={town}
+              restore={restore}
+              sound={sound}
+              motion={motion}
+              preference={preference}
+              focusAccount={section === 'account'}
+            />
           </Sheet>
         )}
 

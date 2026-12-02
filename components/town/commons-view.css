@@ -139,6 +139,48 @@
   font-size: 13px;
 }
 
+.commons-memories li {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+}
+
+.commons-memories .wb-portrait {
+  width: 30px;
+  height: 30px;
+}
+
+.commons-memories .commons-farewell {
+  margin-top: 12px;
+}
+
+.commons-return {
+  display: grid;
+  gap: 10px;
+}
+
+.commons-return > button {
+  min-height: 42px;
+}
+
+.commons-return .commons-outing {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid var(--wb-edge);
+  border-radius: 8px;
+  background: #fffaf0;
+  color: var(--wb-pine);
+  font-weight: 700;
+}
+
+.commons-trail-wait {
+  font-size: 13px;
+  color: var(--wb-pine);
+}
+
 @media (max-width: 420px) {
   .commons-view {
     gap: 10px;

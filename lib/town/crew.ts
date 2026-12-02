@@ -276,6 +276,7 @@ const FIELD_ACTIONS = new Set<TownAction['type']>([
   'expand',
   'visit',
   'sniffTrail',
+  'chartLanding',
   'deliverOuting',
   'stockCommons',
   'joinCommons',

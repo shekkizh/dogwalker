@@ -53,6 +53,7 @@ import { changeCommons } from './commons.ts';
 import { finishTrail } from './mochi-trail.ts';
 import {
   getResidentRequest,
+  isIonasFerry,
   nextResidentRequest,
 } from './resident-requests.ts';
 
@@ -95,14 +96,20 @@ function refillOrder(
           (good) => good === 'wheat' || good === 'apples' || good === 'milk',
         )
       : goods;
+  // The first wheat harvest leaves enough for a grower's request after supper.
+  // Once the board is open, vary the work in the slot the player just filled.
+  const previous = Object.keys(town.orders[slot].needs)[0];
+  const different = eligible.filter((good) => good !== previous);
+  const rotation =
+    (serial === 1 && slot === 0) || !different.length ? eligible : different;
   const otherRequests = new Set(
     town.orders
       .filter((order) => order.slot !== slot)
       .map((order) => Object.keys(order.needs)[0]),
   );
-  const missing = eligible.filter((good) => !otherRequests.has(good));
-  const choices = missing.length ? missing : eligible;
-  const good = choices[(serial + slot * 2) % choices.length];
+  const missing = rotation.filter((good) => !otherRequests.has(good));
+  const choices = missing.length ? missing : rotation;
+  const good = choices[(Math.floor(serial / 2) + slot) % choices.length];
   const scale = Math.min(8, Math.floor(getLevel(town.xp) / 3));
   const quantity = 2 + ((Math.floor(serial / 2) + slot) % (2 + scale));
   const extra =
@@ -116,6 +123,7 @@ function refillOrder(
     district,
     town.orders,
     recentResidents,
+    Boolean(town.journal.ferry),
   );
   return makeOrder(slot, serial, good, quantity, story, extra);
 }
@@ -279,6 +287,7 @@ function transitionTown(
     return patch ? commit(town, patch, message) : reject(town, message);
   }
   if (
+    action.type === 'chartLanding' ||
     action.type === 'startOuting' ||
     action.type === 'deliverOuting' ||
     action.type === 'abandonOuting' ||
@@ -576,15 +585,17 @@ function transitionTown(
       action.reward !== 'exchange'
     )
       return reject(town, 'Choose one of the rewards this resident offers.');
+    const local = town.districts[action.district ?? town.activeDistrict];
+    const fulfilled = parcelOrder(order, local);
     const exchange =
-      action.reward === 'exchange' ? getResidentRequest(order).exchange : null;
+      action.reward === 'exchange'
+        ? getResidentRequest(fulfilled).exchange
+        : null;
     if (action.reward === 'exchange' && (!exchange || action.id !== order.id))
       return reject(
         town,
         'Review this resident’s current exchange before delivering.',
       );
-    const local = town.districts[action.district ?? town.activeDistrict];
-    const fulfilled = parcelOrder(order, local);
     const parcels = fulfilled !== order;
     if (
       action.expectedParcel !== undefined &&
@@ -627,6 +638,10 @@ function transitionTown(
         coins: town.coins + coins,
         xp: town.xp + order.xp,
         recentResidents,
+        journal:
+          isIonasFerry(order) && !town.journal.ferry
+            ? { ...town.journal, ferry: 'invited' }
+            : town.journal,
         delivered: town.delivered + 1,
       },
       `Delivered to ${order.resident}! +${coins} coins${exchange ? ` · +${exchange.quantity} ${exchange.good}` : ''} · +${order.xp} XP${parcels ? ' · 1 ferry parcel used' : ''}`,

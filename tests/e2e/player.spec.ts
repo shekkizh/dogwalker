@@ -423,6 +423,10 @@ test('two local chapter goals open a guild, advance the atlas and supply a works
     .getByRole('button', { name: 'Take 60 coins' })
     .click();
   await expect(dialog.getByText(/Delivered to Iona!/)).toBeVisible();
+  await dialog.getByRole('button', { name: 'Sail another day' }).click();
+  await expect(
+    dialog.getByRole('heading', { name: 'Village board' }),
+  ).toBeVisible();
   await page.keyboard.press('Escape');
   await openAtlas();
   await expect(
@@ -484,7 +488,9 @@ test('a full farming district can choose a market ferry and use its parcel for a
     run({ type: 'build', plot, kind: 'field' });
   }
   run({ type: 'sell', good: 'wheat', quantity: 1 });
-  const payout = town.orders[0].coins;
+  const wheatOrder = town.orders.find((order) => order.needs.wheat === 3)!;
+  expect(wheatOrder).toBeDefined();
+  const payout = wheatOrder.coins;
   expect(town.inventory.wheat).toBe(2);
   await page.addInitScript((save) => {
     if (!localStorage.getItem('willowbrook-town-v1'))
@@ -510,16 +516,14 @@ test('a full farming district can choose a market ferry and use its parcel for a
     .click();
   await expect(dialog.getByText(/Market parcels 1\/1/)).toBeVisible();
   await dialog.getByRole('button', { name: 'Close panel' }).click();
-  const pinned = await pinResidentOrder(page, town.orders[0].title);
+  const pinned = await pinResidentOrder(page, wheatOrder.title);
   await expect(
     pinned.getByText('A market parcel covers 1 wheat.'),
   ).toBeVisible();
   await pinned.getByRole('button', { name: `Take ${payout} coins` }).click();
   await expect(
     page.getByText(
-      new RegExp(
-        `Delivered to ${town.orders[0].resident}!.*\\+${payout} coins`,
-      ),
+      new RegExp(`Delivered to ${wheatOrder.resident}!.*\\+${payout} coins`),
     ),
   ).toBeVisible();
   await expect(pinned.getByText(/A market parcel covers/)).toHaveCount(0);

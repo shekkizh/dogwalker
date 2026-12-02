@@ -23,9 +23,9 @@ const neighbors = {
     role: 'Miller',
     terrain: 0,
     site: 'works',
-    gift: 'wheat',
+    gift: 'bread',
     exchangeThanks:
-      'This is the good grain from the top bin. Keep it dry on the walk home.',
+      'The baker tests each milling with a little loaf. This one rose beautifully.',
   },
   Alma: {
     role: 'Innkeeper',
@@ -302,6 +302,13 @@ const requests: Record<Good, RequestStory[]> = {
 export const ORCHARD_REQUEST = requests.apples[0];
 export const FERRY_REQUEST = requests.bread[0];
 
+export function isIonasFerry(order: Order) {
+  return (
+    order.resident === FERRY_REQUEST.resident &&
+    order.title === FERRY_REQUEST.title
+  );
+}
+
 export function nextResidentRequest(
   good: Good,
   serial: number,
@@ -309,12 +316,15 @@ export function nextResidentRequest(
   district: District,
   board: Order[],
   recentResidents: string[],
+  hasFerryPassage = false,
 ) {
   const offers = requests[good];
   const start = (serial + slot + district.id) % offers.length;
   const rotation = [...offers.slice(start), ...offers.slice(0, start)];
-  const candidates = rotation.filter((story) =>
-    board.every((order) => order.resident !== story.resident),
+  const candidates = rotation.filter(
+    (story) =>
+      (!hasFerryPassage || story !== FERRY_REQUEST) &&
+      board.every((order) => order.resident !== story.resident),
   );
   const unseen = candidates.filter(
     (story) => !recentResidents.includes(story.resident),
@@ -361,20 +371,25 @@ export function getResidentRequest(order: Order) {
       exchange: null,
     };
   const person = neighbors[story.resident];
-  const gift = exchanges[person.gift];
+  const good = [person.gift, ...(Object.keys(exchanges) as Good[])].find(
+    (good) => !order.needs[good] && exchanges[good].cost <= order.coins,
+  );
   return {
     role: person.role,
     site: person.site,
     invitation: story.invitation,
     thanks: story.thanks,
     exchange:
-      story === SUPPER_REQUEST || order.coins < gift.cost
+      story === SUPPER_REQUEST || !good
         ? null
         : {
-            good: person.gift,
-            quantity: gift.quantity,
-            coins: order.coins - gift.cost,
-            thanks: person.exchangeThanks,
+            good,
+            quantity: exchanges[good].quantity,
+            coins: order.coins - exchanges[good].cost,
+            thanks:
+              good === person.gift
+                ? person.exchangeThanks
+                : 'Take my share of the market basket. I put it aside for you.',
           },
   };
 }
