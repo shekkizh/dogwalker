@@ -67,6 +67,7 @@ import { terrainArt } from '@/lib/town/landscape';
 import { createTownSound, type TownSoundCue } from '@/lib/town/sound';
 import TownMap from './TownMap';
 import { Feedback, TownSheet as Sheet } from './TownSheet';
+import type { OrderControls, OrderStep, SupplyStep } from './ResidentOrders';
 import { ResidentSpeech } from './ResidentSpeech';
 import { GatheringArt, ResidentPortrait, TownArt as Art } from './TownArt';
 import { useReturnVisit } from '@/lib/town/use-return-visit';
@@ -976,21 +977,7 @@ function TownGame() {
     inspectSource(supplier(good, restrictedDistrict));
   }
 
-  type SupplyStep = {
-    type: 'supply';
-    label: string;
-    source?: Source;
-    collect: boolean;
-    missing: Good;
-    good: string;
-    amount: number;
-    reserved: number;
-    fullyReserved: boolean;
-  };
-  type TaskStep =
-    | SupplyStep
-    | { type: 'deliver'; label: string; order: Order; supper: boolean }
-    | { type: 'stock' | 'join'; label: string };
+  type TaskStep = OrderStep | { type: 'stock' | 'join'; label: string };
   function supplyStep(missing: Good): SupplyStep {
     const source = supplier(missing);
     const ripe = source?.plot.readyAt != null && source.plot.readyAt <= now;
@@ -1025,7 +1012,7 @@ function TownGame() {
     };
   }
 
-  function orderStep(order: Order, supper = false): TaskStep {
+  function orderStep(order: Order, supper = false): OrderStep {
     const missing = (Object.keys(order.needs) as Good[]).find(
       (good) => town.inventory[good] < (order.needs[good] ?? 0),
     );
@@ -1061,74 +1048,17 @@ function TownGame() {
     }
   }
 
-  function orderAction(order: Order, supper = false) {
-    const step = orderStep(order, supper);
-    const exchange = getResidentRequest(order).exchange;
-    if (step.type === 'deliver' && exchange)
-      return (
-        <div className="resident-payment" aria-label="Choose your payment">
-          <StepButton
-            label={`Take ${order.coins} coins`}
-            busy={unavailable}
-            onClick={() => runStep(step)}
-          />
-          <button
-            className="resident-swap"
-            disabled={unavailable}
-            onClick={() => runStep(step, 'exchange')}
-          >
-            <Art name={exchange.good} />
-            <span>
-              Trade for {exchange.quantity} {GOODS[exchange.good].toLowerCase()}
-              {exchange.coins > 0 && ` + ${exchange.coins} coins`}
-            </span>
-          </button>
-        </div>
-      );
-    const button = (
-      <StepButton
-        label={step.label}
-        busy={unavailable}
-        onClick={() => {
-          if (section === 'orders' && step.type === 'supply') pinOrder(order);
-          runStep(step);
-        }}
-      />
-    );
-    if (
-      step.type === 'supply' &&
-      pinned?.id === order.id &&
-      step.source?.district.id === district.id &&
-      step.source.plot.readyAt != null &&
-      step.source.plot.readyAt > now
-    ) {
-      const remaining = Math.ceil((step.source.plot.readyAt - now) / 1000);
-      return (
-        <div className="wb-order-allocation">
-          <small>
-            {GOODS[step.missing]} ready in {remaining}s
-          </small>
-          {button}
-        </div>
-      );
-    }
-    if (step.type !== 'supply' || !step.reserved) return button;
-    return (
-      <div className="wb-order-allocation">
-        <small>
-          {step.fullyReserved
-            ? `Charter reserves all ${step.amount} ${step.good}. ${order.resident} still needs ${(order.needs[step.missing] ?? 0) - town.inventory[step.missing]}.`
-            : `${step.reserved} of ${step.amount} for charter cargo`}
-        </small>
-        {button}
-        {step.fullyReserved && (
-          <button className="wb-review-charter" onClick={() => show('charter')}>
-            Review charter
-          </button>
-        )}
-      </div>
-    );
-  }
+  const orderControls: OrderControls = {
+    now,
+    busy: unavailable,
+    pinnedId: pinned?.id,
+    getStep: orderStep,
+    onStep(order, step, reward) {
+      if (section === 'orders' && step.type === 'supply') pinOrder(order);
+      runStep(step, reward);
+    },
+    onCharter: () => show('charter'),
+  };
 
   function greenPreparation(): TaskStep | undefined {
     if (commons.stage === 'supper') return orderStep(orders[0], true);
@@ -1626,7 +1556,7 @@ function TownGame() {
               unavailable={unavailable}
               canHunt={!trail.remaining}
               sound={sound && !section}
-              action={orderAction(pinned)}
+              controls={orderControls}
               onFold={() => setFolded(!folded)}
               onBack={() => setGuide(greenGuide)}
               onHunt={startHunt}
@@ -1916,10 +1846,9 @@ function TownGame() {
                 <ResidentRequestList
                   town={town}
                   orders={orders}
-                  pinnedId={pinned?.id}
                   sound={sound}
                   onPin={pinOrder}
-                  renderAction={orderAction}
+                  controls={orderControls}
                 />
                 {!tradeBoard && (
                   <CharterSummary
