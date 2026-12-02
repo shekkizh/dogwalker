@@ -2,11 +2,15 @@
 
 In Willowbrook you play Maya, helping the neighbors turn an empty village green into a place they love. Bring Bea wheat for the first supper. Then choose what stays in Riverbend: a community kitchen where Otis and Alma can share a meal, or a lantern garden where Maya and her dog Mochi can light Theo’s and Hazel’s paths home. Choose whom to spend time with. When both neighbors have visited, their shared tradition completes the chapter and stays in your saved town.
 
-You can stop there, revisit the people you brought together, or help another district make its own choice. Open **Town tools** when you want to manage the farm, trade, or expand. Each additional green asks for two apples for a neighborhood picnic before you choose its permanent meeting place.
+The **Noticeboard** lets Maya build a working life in Riverbend. Start with a walk for Mochi. As neighbors come to trust her, hire June, Theo or Bea and send them on separate jobs. A gardener, a ferry runner and a cook each bring a different advantage. Do enough council work as town manager and the neighbors will ask Maya to take office.
+
+Open **Town tools** to manage the farm, trade, or expand. Each additional green asks for two apples for a neighborhood picnic before you choose its permanent meeting place.
 
 ## Playing
 
 - Tap a path to walk Maya and Mochi there. Select a ripe crop or choose a job and Maya walks to the site, works, then collects or spends the goods. You can cancel a job while she’s on the way. Fields, orchards and dairies restart after collection. The bakery uses wheat and the creamery uses milk.
+- At the noticeboard, check the forecast, choose an available worker and advance to the next bell. Wages and supplies come from the town when you send someone. Every active worker gets the same two hours. The noon bell brings a new request, and a downpour or high winds can hold up outdoor work. If you call someone back early, the request closes for the day. The shift clock waits while you look around or close the game.
+- As mayor, choose a daily directive and take on public mandates. Every three completed mandates fund the next Riverbend civic project. Maya can dispatch the crew from other districts and return to Riverbend to take a job herself.
 - Open **Maya’s journal** to choose a personal outing. Its next step stays pinned on the map, and finishing the story earns a keepsake Maya can wear. **Follow a scent** lets you read Mochi’s clue and choose where to investigate while a batch is baking. Two more harvests, deliveries or builds open his next optional trail. When an outing calls for a scent, Mochi can follow it immediately in that district.
 - Deliver resident orders or sell surplus goods from Storage. New orders draw on the production chains available in your town.
 - Use Build to develop an open plot. Explore opens the district atlas. New districts add six sites and a local production specialty. Town works builds landmarks and permanently increases the local harvest payout.
@@ -15,7 +19,7 @@ You can stop there, revisit the people you brought together, or help another dis
 - At freight mastery, keep the full payout or invest in a freight platform. Express platforms speed up new production cycles. Cooperative platforms help supply charter cargo.
 - Open the Regional Atlas in Explore to develop links between your districts. Fulfill both local goals and choose what the partners will build together. Canals move irrigation water, guilds supply workshop ingredients, and market ferries bring parcels for resident orders. Each commission opens a new chapter. The ledger preserves your place during time away.
 - Each commission adds permanent storage for its service. An irrigated crop left for another growing cycle holds one extra good until collection. After time away, the atlas can take you straight to a waiting harvest. Towns with more than eight districts can search their atlas by name.
-- Drag the map or use the zoom controls. With a map control focused, **WASD** walks Maya and the arrow keys pan. Keys **1–5** open the town tools. **Escape** closes a panel.
+- Drag the map or use the zoom controls. With a map control focused, **WASD** walks Maya and the arrow keys pan. Keys **1–6** open the town tools. **Escape** closes a panel.
 
 The town saves to this browser after each action. Settings can export the town as a JSON file or restore it on another browser. Restoring shows the incoming town for confirmation and keeps a recoverable copy of the previous town. Production uses real-world time, including time spent away. A completed batch waits for collection. Districts, building upgrades and civic projects can keep growing after the introductory unlocks.
 

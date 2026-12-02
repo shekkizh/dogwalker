@@ -1,5 +1,6 @@
 import { BUILDINGS, type Town, type TownAction } from './simulation.ts';
 import { COMMONS } from './commons.ts';
+import { getCrewBoard } from './crew.ts';
 import type { HeroActivity } from './hero-route.ts';
 
 export type HeroTarget =
@@ -15,6 +16,16 @@ type Job = {
   label: string;
   destination: string;
 };
+
+type Notice = ReturnType<typeof getCrewBoard>['jobs'][number];
+
+export function crewSiteTarget(town: Town, site: Notice['site']): HeroTarget {
+  if (site === 'field' || site === 'orchard' || site === 'bakery') {
+    const plot = town.districts[0].plots.findIndex((p) => p?.kind === site);
+    return plot < 0 ? 'market' : { plot };
+  }
+  return site;
+}
 
 export function heroJob(town: Town, action: TownAction): Job | null {
   const local = town.districts[town.activeDistrict];
@@ -50,6 +61,37 @@ export function heroJob(town: Town, action: TownAction): Job | null {
     return { target, activity: activity[kind], label, destination };
   }
   switch (action.type) {
+    case 'assignCrew': {
+      if (action.worker !== 'maya' || town.activeDistrict !== 0) return null;
+      const notice = getCrewBoard(town).jobs.find(
+        (job) => job.id === action.job,
+      );
+      if (!notice) return null;
+      const activities: Partial<Record<Notice['site'], HeroActivity>> = {
+        bakery: 'bake',
+        civic: 'build',
+        field: 'harvest',
+        orchard: 'pick',
+      };
+      return {
+        target: crewSiteTarget(town, notice.site),
+        activity:
+          notice.kind === 'mochi'
+            ? 'sniff'
+            : (activities[notice.site] ?? 'deliver'),
+        label: 'Starting the job',
+        destination: notice.title,
+      };
+    }
+    case 'takeOffice':
+      return town.activeDistrict === 0
+        ? {
+            target: 'civic',
+            activity: 'celebrate',
+            label: 'Taking office',
+            destination: 'Riverbend town hall',
+          }
+        : null;
     case 'joinCommons':
       return {
         target: 'gathering',

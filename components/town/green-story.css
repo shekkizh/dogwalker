@@ -104,6 +104,33 @@
   gap: 7px;
   font-size: 13px;
 }
+.wb-tools .wb-board-toggle {
+  width: auto;
+  flex-direction: row;
+  gap: 7px;
+  padding: 7px 12px;
+  min-height: 42px;
+  font-size: 13px;
+  color: var(--wb-pine);
+  white-space: nowrap;
+}
+.wb-board-toggle + .wb-tools-toggle {
+  border-left-color: var(--wb-rule);
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+.wb-game .wb-crew-travel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px auto;
+  padding: 6px 9px;
+  font-size: 13px;
+  border: 1px solid var(--wb-rule);
+  border-radius: 8px;
+  color: var(--wb-pine);
+  background: var(--wb-paper);
+}
 .wb-tools[data-expanded] .wb-tools-toggle {
   order: 1;
   min-width: 32px;
@@ -143,11 +170,17 @@
   .wb-tools-items:not([hidden]) {
     flex: 1;
     display: grid;
-    grid-template-columns: 0.82fr 0.98fr 0.94fr 1fr 1.25fr;
+    grid-template-columns: 0.8fr 1fr 0.95fr 1fr 1.25fr 0.9fr;
   }
   .wb-tools[data-expanded] .wb-tools-items button {
     width: 100%;
     padding-inline: 0;
     font-size: 10px;
+  }
+}
+
+@media (min-width: 641px) and (max-width: 800px) {
+  .wb-game[data-tools-open] :is(.wb-camera, .wb-place) {
+    bottom: calc(var(--wb-bottom) + 76px);
   }
 }

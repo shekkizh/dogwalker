@@ -77,6 +77,7 @@ export function GreenStory({
   prepare,
   busy,
   onVisit,
+  onNoticeboard,
   onMeet,
   folded,
   onFold,
@@ -87,6 +88,7 @@ export function GreenStory({
   prepare?: ReactNode;
   busy: boolean;
   onVisit: () => void;
+  onNoticeboard: () => void;
   onMeet: (choice: CommonsChoice) => void;
   folded: boolean;
   onFold: (value: boolean) => void;
@@ -131,6 +133,15 @@ export function GreenStory({
           </button>
         </div>
         <p>{chapter.text}</p>
+        {chapter.complete && home && (
+          <button
+            className="wb-primary"
+            onClick={onNoticeboard}
+            disabled={busy}
+          >
+            Read the town notices <ArrowRight size={16} />
+          </button>
+        )}
         {prepare ?? (
           <button
             className={chapter.complete ? 'green-revisit' : 'wb-primary'}

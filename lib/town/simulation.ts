@@ -1,3 +1,14 @@
+import { getCivicProject } from './civic.ts';
+export { getCivicProject } from './civic.ts';
+import {
+  changeCrew,
+  civicGrantDue,
+  emptyCrew,
+  mayaReservedFor,
+  validCrew,
+  type CrewAction,
+  type CrewState,
+} from './crew.ts';
 import {
   changeCommons,
   validCommons,
@@ -232,6 +243,7 @@ export interface Town {
   region: RegionState | null;
   journal: MayaJournalState;
   trail: TrailRecord;
+  crew: CrewState;
 }
 
 export interface TradeStop {
@@ -256,6 +268,7 @@ export interface TradeBoard {
 }
 
 export type TownAction =
+  | CrewAction
   | JournalAction
   | CommonsAction
   | { type: 'sniffTrail'; district: number; serial: number; spot: number }
@@ -400,65 +413,6 @@ const SPECIALTIES: Good[] = ['apples', 'wheat', 'bread', 'milk', 'cheese'];
 
 export function districtSpecialty(id: number): Good | null {
   return id === 0 ? null : SPECIALTIES[(id - 1) % SPECIALTIES.length];
-}
-
-const CIVIC_PROJECTS: { title: string; description: string; needs: Basket }[] =
-  [
-    {
-      title: 'Riverside market',
-      description:
-        'Fit out the waterside stalls so growers can sell their harvest.',
-      needs: { wheat: 3, apples: 2 },
-    },
-    {
-      title: 'Festival pavilion',
-      description:
-        'Give local musicians a summer stage and stock the picnic tables.',
-      needs: { wheat: 4, bread: 2 },
-    },
-    {
-      title: 'Town conservatory',
-      description:
-        'Raise a glasshouse where the gardeners can share their seedlings.',
-      needs: { apples: 4, bread: 3 },
-    },
-    {
-      title: 'Harvest fair',
-      description: 'Bring the growers together for the district harvest fair.',
-      needs: { wheat: 6, apples: 4 },
-    },
-    {
-      title: 'Lantern parade',
-      description: 'Help the bakers feed the families along the lantern walk.',
-      needs: { bread: 4, milk: 2 },
-    },
-    {
-      title: 'Winter garden',
-      description:
-        'Plant an all-season garden and prepare lunch for the volunteers.',
-      needs: { apples: 4, cheese: 2 },
-    },
-  ];
-
-export function getCivicProject(town: Town, districtId = town.activeDistrict) {
-  const completed = town.districts[districtId].civicStage;
-  const projectIndex = completed < 3 ? completed : 3 + ((completed - 3) % 3);
-  const tier = Math.max(0, Math.floor((completed - 3) / 3));
-  const definition = CIVIC_PROJECTS[projectIndex];
-  const needs: Basket = {};
-  for (const good of Object.keys(definition.needs) as Good[]) {
-    needs[good] = (definition.needs[good] ?? 0) + tier;
-  }
-  return {
-    title: definition.title,
-    description: definition.description,
-    needs,
-    stage: completed + 1,
-    level: Math.min(6, completed + 2),
-    cost: 65 + 35 * completed,
-    xp: 20 + completed * 2,
-    harvestBonus: (completed + 1) * 2,
-  };
 }
 
 export function upgradeCost(plot: Plot) {
@@ -719,6 +673,7 @@ export function createTown(now: number): Town {
     region: null,
     journal: emptyJournal(),
     trail: emptyTrail(),
+    crew: emptyCrew(now),
   };
 }
 
@@ -1015,6 +970,17 @@ export function plotChangedDuringJob(
   );
 }
 
+function completeCivicStage(town: Town, districtId: number) {
+  const districts = town.districts.slice();
+  const district = districts[districtId];
+  districts[districtId] = {
+    ...district,
+    civicStage: district.civicStage + 1,
+    gathering: advanceGathering(town, district, 'fundProject'),
+  };
+  return districts;
+}
+
 function replacePlot(
   town: Town,
   districtId: number,
@@ -1058,6 +1024,37 @@ function transitionTown(
   action: TownAction,
   now: number,
 ): Transition {
+  const reserved = mayaReservedFor(town, action);
+  if (reserved)
+    return reject(
+      town,
+      `Maya is working on “${reserved}”. Open the town noticeboard to advance time or withdraw.`,
+    );
+  if (
+    action.type === 'hireCrew' ||
+    action.type === 'assignCrew' ||
+    action.type === 'releaseCrew' ||
+    action.type === 'advanceCrew' ||
+    action.type === 'takeOffice' ||
+    action.type === 'issueDirective'
+  ) {
+    const { patch, message } = changeCrew(town, action);
+    if (!patch) return reject(town, message);
+    if (patch.crew && civicGrantDue(town.crew, patch.crew)) {
+      const project = getCivicProject(town, 0);
+      const bulletin = `${message} A council grant completed the ${project.title.toLowerCase()} in Riverbend. Local harvests now pay ${3 + project.harvestBonus} coins.`;
+      return commit(
+        town,
+        {
+          ...patch,
+          crew: { ...patch.crew, bulletin },
+          districts: completeCivicStage(town, 0),
+        },
+        bulletin,
+      );
+    }
+    return commit(town, patch, message);
+  }
   if (
     action.type === 'stockCommons' ||
     action.type === 'joinCommons' ||
@@ -1289,12 +1286,7 @@ function transitionTown(
       return reject(town, `Reach level ${project.level} to fund this project.`);
     if (town.coins < project.cost || !canAfford(town.inventory, project.needs))
       return reject(town, 'Gather the project goods and coins first.');
-    const districts = town.districts.slice();
-    districts[action.district] = {
-      ...district,
-      civicStage: project.stage,
-      gathering: advanceGathering(town, district, 'fundProject'),
-    };
+    const districts = completeCivicStage(town, action.district);
     return commit(
       town,
       {
@@ -1780,6 +1772,9 @@ export function decodeTown(raw: string | null): Town | null {
     )
       return null;
     const town = value as unknown as Town;
+    if (value.crew === undefined)
+      town.crew = emptyCrew(town.districts[0].plots[0]?.readyAt ?? 0);
+    if (!validCrew(town.crew, town.districts[0].commons)) return null;
     if (value.trail === undefined) town.trail = emptyTrail();
     if (
       !validTrail(town.trail) ||
