@@ -10,7 +10,7 @@ import {
   type Town,
 } from '@/lib/town/simulation';
 
-export const civicArt = ['market', 'pavilion', 'conservatory'];
+import { civicArt } from './TownArt';
 
 export function CivicProject({
   town,

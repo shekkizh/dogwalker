@@ -40,11 +40,13 @@ test('a recovering tab preserves both its exportable town and a newer durable sa
   );
 
   const secondTools = await openTownTools(second);
-  await secondTools.getByRole('button', { name: /Orders/ }).click();
+  await secondTools
+    .getByRole('button', { name: 'Village board', exact: true })
+    .click();
   const picnic = second
     .getByRole('article')
     .filter({ has: second.getByRole('heading', { name: 'Orchard picnic' }) });
-  await picnic.getByRole('button', { name: 'Deliver order' }).click();
+  await picnic.getByRole('button', { name: 'Take 44 coins' }).click();
   await expect(page.locator('.wb-storage-alert')).toContainText(
     'Another tab saved a different town',
   );

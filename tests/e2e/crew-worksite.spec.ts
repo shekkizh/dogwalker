@@ -44,10 +44,11 @@ test('a returning player can inspect work at the site and see an outdoor shift p
     'Set the supper table',
   );
   const board = page.getByRole('button', {
-    name: 'Town noticeboard',
+    name: 'Village board',
     exact: true,
   });
   await board.click();
+  await page.getByRole('button', { name: 'Crew shifts', exact: true }).click();
   await page.getByRole('button', { name: 'Work until noon' }).click();
   const hall = page.getByRole('article', {
     name: 'Open the dry hall',
@@ -74,6 +75,7 @@ test('a returning player can inspect work at the site and see an outdoor shift p
     theo.getByText('Waiting for the weather to clear'),
   ).toBeVisible();
   await board.click();
+  await page.getByRole('button', { name: 'Crew shifts', exact: true }).click();
   await page.getByRole('button', { name: 'Work until 2 pm' }).click();
   await page.keyboard.press('Escape');
   await expect(chip).toContainText('2h');

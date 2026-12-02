@@ -15,9 +15,10 @@ test('a small tablet can reach the district and camera controls with Notices in 
       .boundingBox();
     expect(control!.y + control!.height).toBeLessThanOrEqual(dock!.y);
   }
-  await page.getByRole('button', { name: 'Town noticeboard' }).click();
+  await page.getByRole('button', { name: 'Village board' }).click();
+  await page.getByRole('button', { name: 'Crew shifts', exact: true }).click();
   await expect(
-    page.getByRole('dialog', { name: 'Town noticeboard' }),
+    page.getByRole('dialog', { name: 'Village board' }),
   ).toBeVisible();
 });
 
@@ -27,14 +28,15 @@ test('Maya can leave a shift to help on the farm, and the withdrawn request stay
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
   const board = page.getByRole('button', {
-    name: 'Town noticeboard',
+    name: 'Village board',
     exact: true,
   });
-  const sheet = page.getByRole('dialog', { name: 'Town noticeboard' });
+  const sheet = page.getByRole('dialog', { name: 'Village board' });
   const field = page.getByRole('button', {
     name: /Wheat field, plot 1, Ready to collect/,
   });
   await board.click();
+  await page.getByRole('button', { name: 'Crew shifts', exact: true }).click();
   await sheet
     .getByRole('button', { name: 'Send Maya on Mochi’s morning walk' })
     .click();
@@ -55,6 +57,7 @@ test('Maya can leave a shift to help on the farm, and the withdrawn request stay
   await expect(field).toHaveCount(0);
   await page.reload();
   await board.click();
+  await page.getByRole('button', { name: 'Crew shifts', exact: true }).click();
   await sheet.getByText('Day’s record · 1').click();
   await expect(sheet.getByText('Withdrawn for today')).toBeVisible();
 });
@@ -65,11 +68,12 @@ test('a new walker can take a dated village request and resume the same shift', 
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/');
   const noticeboard = page.getByRole('button', {
-    name: 'Town noticeboard',
+    name: 'Village board',
     exact: true,
   });
-  const sheet = page.getByRole('dialog', { name: 'Town noticeboard' });
+  const sheet = page.getByRole('dialog', { name: 'Village board' });
   await noticeboard.click();
+  await page.getByRole('button', { name: 'Crew shifts', exact: true }).click();
   await expect(
     sheet.getByRole('heading', { name: 'Day 1 · 8 am' }),
   ).toBeVisible();
@@ -85,6 +89,7 @@ test('a new walker can take a dated village request and resume the same shift', 
   });
   await page.reload();
   await noticeboard.click();
+  await page.getByRole('button', { name: 'Crew shifts', exact: true }).click();
   await expect(card.getByText(/Maya on the job/)).toBeVisible();
   await sheet.getByRole('button', { name: 'Work until 10 am' }).click();
   await expect(
@@ -93,6 +98,7 @@ test('a new walker can take a dated village request and resume the same shift', 
   const bulletin = await sheet.locator('.shift-bulletin').innerText();
   await page.reload();
   await noticeboard.click();
+  await page.getByRole('button', { name: 'Crew shifts', exact: true }).click();
   await expect(sheet.locator('.shift-bulletin')).toHaveText(bulletin);
   await expect(
     sheet.getByRole('heading', { name: 'Day 1 · 10 am' }),
@@ -141,11 +147,12 @@ test('the first hire can take a second request alongside Maya and both return af
   }, JSON.stringify(town));
   await page.goto('/');
   const open = page.getByRole('button', {
-    name: 'Town noticeboard',
+    name: 'Village board',
     exact: true,
   });
-  const sheet = page.getByRole('dialog', { name: 'Town noticeboard' });
+  const sheet = page.getByRole('dialog', { name: 'Village board' });
   await open.click();
+  await page.getByRole('button', { name: 'Crew shifts', exact: true }).click();
   await sheet
     .getByRole('button', { name: 'June is available to hire' })
     .click();
@@ -167,6 +174,7 @@ test('the first hire can take a second request alongside Maya and both return af
   });
   await page.reload();
   await open.click();
+  await page.getByRole('button', { name: 'Crew shifts', exact: true }).click();
   await expect(sheet.getByText('2 requests underway')).toBeVisible();
   await sheet.getByRole('button', { name: 'Work until 10 am' }).click();
   await expect(sheet.locator('.shift-bulletin')).toContainText('June finished');
@@ -202,11 +210,12 @@ test('Maya can sign a town priority, open the next day and return to the signed 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
   const open = page.getByRole('button', {
-    name: 'Town noticeboard',
+    name: 'Village board',
     exact: true,
   });
-  const board = page.getByRole('dialog', { name: 'Town noticeboard' });
+  const board = page.getByRole('dialog', { name: 'Village board' });
   await open.click();
+  await page.getByRole('button', { name: 'Crew shifts', exact: true }).click();
   await board.getByRole('button', { name: 'Take office' }).click();
   const tomorrow = board.getByRole('button', { name: 'Open day 2' });
   await expect(board.locator('.shift-rank')).toHaveText('Mayor');
@@ -222,6 +231,7 @@ test('Maya can sign a town priority, open the next day and return to the signed 
   await expect(board.getByText('Town mandate', { exact: true })).toBeVisible();
   await page.reload();
   await open.click();
+  await page.getByRole('button', { name: 'Crew shifts', exact: true }).click();
   await board.getByRole('button', { name: 'Council', exact: true }).click();
   await expect(board.getByText('Public pantry', { exact: true })).toBeVisible();
   await expect(board.getByText('0 of 3 mandates completed')).toBeVisible();

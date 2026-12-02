@@ -1,4 +1,4 @@
-import Image from 'next/image';
+import { GatheringArt } from './TownArt';
 import { ArrowRight, CalendarHeart, Check, Sprout } from 'lucide-react';
 import {
   BUILDINGS,
@@ -11,32 +11,6 @@ import {
   type GatheringKind,
   type Plot,
 } from '@/lib/town/simulation';
-
-const art: Record<GatheringKind, string> = {
-  growers: 'growers-picnic',
-  makers: 'makers-fair',
-  lanterns: 'lantern-supper',
-};
-
-export function GatheringArt({
-  kind = 'growers',
-  className = '',
-}: {
-  kind?: GatheringKind;
-  className?: string;
-}) {
-  return (
-    <Image
-      unoptimized
-      src={`/town/life/${art[kind]}.webp`}
-      width={180}
-      height={140}
-      className={className}
-      alt=""
-      draggable={false}
-    />
-  );
-}
 
 type Gathering = ReturnType<typeof getGathering>;
 

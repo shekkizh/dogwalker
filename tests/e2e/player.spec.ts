@@ -86,19 +86,23 @@ test('a regional charter reserves local harvests and trains the chosen destinati
   const dialog = page.getByRole('dialog');
   const dock = await openTownTools(page);
   async function openCharter() {
-    await dock.getByRole('button', { name: /Orders/ }).click();
+    await dock
+      .getByRole('button', { name: 'Village board', exact: true })
+      .click();
     await dialog
       .getByRole('button', { name: /Regional trade charters/ })
       .click();
   }
 
-  await dock.getByRole('button', { name: /Orders/ }).click();
+  await dock
+    .getByRole('button', { name: 'Village board', exact: true })
+    .click();
   await dialog
     .getByRole('article')
     .filter({ has: page.getByRole('heading', { name: 'Orchard picnic' }) })
-    .getByRole('button', { name: 'Deliver order' })
+    .getByRole('button', { name: 'Take 44 coins' })
     .click();
-  await dialog.getByText(/Delivered to June!/).waitFor();
+  await dialog.getByText(/Delivered to Ravi!/).waitFor();
   await page.keyboard.press('Escape');
   await dock.getByRole('button', { name: 'Explore' }).click();
   await dialog.getByRole('button', { name: /Claim district/ }).click();
@@ -187,8 +191,8 @@ for (const alternate of [false, true]) {
         .getByRole('button', { name: 'Visit Clover Meadow for bread' })
         .click();
       await dialog.getByRole('button', { name: 'Collect 2 bread' }).click();
-      await pinned.getByRole('button', { name: 'Deliver order' }).click();
-      await expect(page.getByText(/Delivered to Theo!/)).toBeVisible();
+      await pinned.getByRole('button', { name: 'Take 60 coins' }).click();
+      await expect(page.getByText(/Delivered to Iona!/)).toBeVisible();
       return;
     }
     await expect(
@@ -416,9 +420,9 @@ test('two local chapter goals open a guild, advance the atlas and supply a works
   await dialog
     .getByRole('article')
     .filter({ has: page.getByRole('heading', { name: 'Bread for the ferry' }) })
-    .getByRole('button', { name: 'Deliver order' })
+    .getByRole('button', { name: 'Take 60 coins' })
     .click();
-  await expect(dialog.getByText(/Delivered to Theo!/)).toBeVisible();
+  await expect(dialog.getByText(/Delivered to Iona!/)).toBeVisible();
   await page.keyboard.press('Escape');
   await openAtlas();
   await expect(
@@ -510,9 +514,13 @@ test('a full farming district can choose a market ferry and use its parcel for a
   await expect(
     pinned.getByText('A market parcel covers 1 wheat.'),
   ).toBeVisible();
-  await pinned.getByRole('button', { name: 'Deliver order' }).click();
+  await pinned.getByRole('button', { name: `Take ${payout} coins` }).click();
   await expect(
-    page.getByText(new RegExp('Delivered to Otis!.*\\+' + payout + ' coins')),
+    page.getByText(
+      new RegExp(
+        `Delivered to ${town.orders[0].resident}!.*\\+${payout} coins`,
+      ),
+    ),
   ).toBeVisible();
   await expect(pinned.getByText(/A market parcel covers/)).toHaveCount(0);
 });

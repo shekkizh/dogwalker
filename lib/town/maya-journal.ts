@@ -231,7 +231,7 @@ function steps(plan: Plan, rank: number): MayaJournalStep[] {
     kind: 'deliver',
     district,
     label: 'Fill a resident’s order',
-    detail: 'Open the order board here and deliver any resident request.',
+    detail: 'Open the Village board here and deliver any resident request.',
   });
   const gather = (district: number): MayaJournalStep => ({
     kind: 'gather',

@@ -1,72 +1,82 @@
 import { ArrowRight, ChevronDown, ChevronUp, Leaf } from 'lucide-react';
 import type { ReactNode } from 'react';
-import {
-  COMMONS,
-  type CommonsChoice,
-  type getCommons,
-} from '@/lib/town/commons';
+import { type CommonsChoice, type getCommons } from '@/lib/town/commons';
 import { ResidentPortrait } from './TownArt';
 
 type Commons = ReturnType<typeof getCommons>;
+const chapterLength = 6;
 
-function story(commons: Commons, location: string, home: boolean) {
-  const { place } = commons;
+function story(
+  commons: Commons,
+  location: string,
+  home: boolean,
+  readyToContribute: boolean,
+) {
+  const { place, chapter } = commons;
   if (place) {
-    const venue = COMMONS[place.kind];
+    const venue = chapter.venues[place.kind];
     if (place.last !== null) {
-      const encounter = venue.choices[place.last];
-      const together = place.memories.every(Boolean);
+      if (place.memories.every(Boolean))
+        return {
+          done: chapterLength,
+          title: `${location} is back together`,
+          resident: venue.host,
+          text: venue.together,
+          action: `Visit the ${venue.name.toLowerCase()} again`,
+        };
       const next: CommonsChoice = place.last === 0 ? 1 : 0;
+      const guest = venue.choices[next];
       return {
-        title: together ? `${location} is back together` : encounter.label,
-        resident: encounter.resident,
-        text: together ? venue.together : encounter.memory,
-        action: together
-          ? `Visit the ${venue.name.toLowerCase()} again`
-          : venue.choices[next].label,
-        next: together ? undefined : next,
-        complete: together,
+        done: 5,
+        title: venue.name,
+        resident: guest.resident,
+        text: guest.detail,
+        action: guest.label,
+        next,
       };
     }
     return {
+      done: 4,
       title: `The ${venue.name.toLowerCase()} is open`,
       resident: venue.host,
-      text:
-        place.kind === 'kitchen'
-          ? 'The stove is warm. Who gets the first place at the table?'
-          : 'The lanterns are lit. Who will you and Mochi walk home?',
-      action:
-        place.kind === 'kitchen'
-          ? 'Invite a neighbor'
-          : 'Choose a path to light',
+      text: home
+        ? place.kind === 'kitchen'
+          ? 'Otis wants to bake. Alma could use a seat after her shift. Who gets the first invitation?'
+          : 'Hazel is closing her market stall. Theo takes the last train. Who will you walk home?'
+        : venue.welcome,
+      action: venue.invitation,
     };
   }
   if (commons.stage === 'choose')
     return {
+      done: 3,
       title: 'What stays on the green?',
-      resident: 'Bea',
+      resident: chapter.host,
       text: home
-        ? 'Supper brought everyone back. Shall we make a kitchen for shared meals or a lantern garden for walks home?'
-        : 'Our apple picnic could become a tradition. Shall we build a kitchen for shared meals or a garden for walks home?',
+        ? 'Keep the supper table set in a community kitchen, or plant a lantern garden to light the paths home.'
+        : chapter.decision,
       action: 'Choose a meeting place',
     };
   if (commons.stage === 'invited')
     return {
-      title: home ? 'There’s a seat for Maya' : 'There’s a picnic on the green',
-      resident: 'Bea',
+      done: 2,
+      title: home ? 'There’s a seat for Maya' : chapter.occasion,
+      resident: chapter.host,
       text: home
-        ? 'Bea has baked the bread. She’s saved you and Mochi a spot at the table.'
-        : 'The neighbors have spread a blanket and sliced the apples. Come sit with them.',
-      action: home ? 'Join Bea for supper' : 'Join the apple picnic',
+        ? 'Bea has baked the bread. She’s saving you and Mochi a seat on the village green.'
+        : chapter.invited,
+      action: chapter.join,
     };
   return {
-    title: `Give ${location} a meeting place`,
-    resident: 'Bea',
-    text:
-      commons.stage === 'supper'
-        ? '“We used to eat together on the green. Bring me three wheat and I’ll bake for everyone.”'
-        : 'Bring two apples to share on the green. Then choose what the neighbors will make here.',
-    action: 'Bring two apples to the green',
+    done: readyToContribute ? 1 : 0,
+    title: home ? `Give ${location} a meeting place` : chapter.occasion,
+    resident: chapter.host,
+    text: home
+      ? readyToContribute
+        ? 'Your wheat is ready. Bring it to Bea at the market so she can bake the supper bread.'
+        : chapter.ask
+      : chapter.ask,
+    action: chapter.contribute,
   };
 }
 
@@ -74,6 +84,7 @@ export function GreenStory({
   commons,
   location,
   home,
+  readyToContribute,
   prepare,
   busy,
   onVisit,
@@ -85,6 +96,7 @@ export function GreenStory({
   commons: Commons;
   location: string;
   home: boolean;
+  readyToContribute: boolean;
   prepare?: ReactNode;
   busy: boolean;
   onVisit: () => void;
@@ -93,7 +105,11 @@ export function GreenStory({
   folded: boolean;
   onFold: (value: boolean) => void;
 }) {
-  const chapter = story(commons, location, home);
+  const chapter = story(commons, location, home, readyToContribute);
+  const complete = chapter.done === chapterLength;
+  const progress = complete
+    ? 'Chapter complete'
+    : `Step ${chapter.done + 1} of ${chapterLength}`;
   if (folded)
     return (
       <aside
@@ -101,24 +117,34 @@ export function GreenStory({
         aria-label="Village green story"
       >
         <button
-          aria-label="Show village green story"
+          aria-label={`Show village green story. ${commons.chapter.occasion}. ${progress}.`}
           aria-expanded={false}
           onClick={() => onFold(false)}
         >
-          <Leaf size={15} /> Village green <ChevronDown size={15} />
+          <Leaf size={15} aria-hidden="true" />
+          {home ? commons.chapter.occasion : location}
+          <small>
+            {complete ? '✓' : `${chapter.done + 1}/${chapterLength}`}
+          </small>
+          <ChevronDown size={15} aria-hidden="true" />
         </button>
       </aside>
     );
   return (
     <aside className="wb-ticket green-story" aria-label="Village green story">
       <div className="green-story-content">
+        <progress
+          className="green-story-progress"
+          aria-label={commons.chapter.occasion}
+          value={chapter.done}
+          max={chapterLength}
+          aria-valuetext={progress}
+        />
         <div className="green-story-heading">
           <ResidentPortrait resident={chapter.resident} />
           <div>
             <small>
-              {chapter.complete
-                ? 'Chapter complete'
-                : chapter.resident + ' · Village green'}
+              {chapter.resident} · {progress}
             </small>
             <h2>{chapter.title}</h2>
           </div>
@@ -133,18 +159,18 @@ export function GreenStory({
           </button>
         </div>
         <p>{chapter.text}</p>
-        {chapter.complete && home && (
+        {complete && (
           <button
             className="wb-primary"
             onClick={onNoticeboard}
             disabled={busy}
           >
-            Read the town notices <ArrowRight size={16} />
+            Help a neighbor on the board <ArrowRight size={16} />
           </button>
         )}
         {prepare ?? (
           <button
-            className={chapter.complete ? 'green-revisit' : 'wb-primary'}
+            className={complete ? 'green-revisit' : 'wb-primary'}
             onClick={() =>
               chapter.next === undefined ? onVisit() : onMeet(chapter.next)
             }

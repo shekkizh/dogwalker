@@ -15,7 +15,9 @@ export async function openTownTools(page: Page) {
 
 export async function pinResidentOrder(page: Page, title: string) {
   const tools = await openTownTools(page);
-  await tools.getByRole('button', { name: /Orders/ }).click();
+  await tools
+    .getByRole('button', { name: 'Village board', exact: true })
+    .click();
   await page
     .getByRole('dialog')
     .getByRole('button', { name: `Pin ${title}`, exact: true })

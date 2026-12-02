@@ -218,12 +218,21 @@ function greenMemories(green: CommonsState) {
     : 0;
 }
 
-function hiringProgress(town: Town) {
-  const memories = greenMemories(town.districts[0].commons);
+function hiringProgress(town: Pick<Town, 'districts' | 'delivered' | 'crew'>) {
+  const memories = town.districts.reduce(
+    (total, district) => total + greenMemories(district.commons),
+    0,
+  );
   const note = memories
     ? ` · ${memories} ${memories === 1 ? 'memory' : 'memories'} from the green`
     : '';
-  return { total: town.crew.trust + memories, note };
+  const deliveries = town.delivered
+    ? ` · ${town.delivered} ${town.delivered === 1 ? 'delivery' : 'deliveries'}`
+    : '';
+  return {
+    total: town.crew.trust + memories + town.delivered,
+    note: note + deliveries,
+  };
 }
 
 function milestone(town: Town) {
@@ -737,7 +746,7 @@ function isPriority(value: unknown) {
 
 export function validCrew(
   value: unknown,
-  green: CommonsState,
+  town: Pick<Town, 'districts' | 'delivered' | 'crew'>,
 ): value is CrewState {
   if (typeof value !== 'object' || !value) return false;
   const c = value as CrewState;
@@ -775,7 +784,7 @@ export function validCrew(
     !c.hired.every((id) => HIRES.includes(id)) ||
     new Set(c.hired).size !== c.hired.length ||
     (c.hired.length > 0 &&
-      c.trust + greenMemories(green) < HIRE_TRUST[c.hired.length - 1]) ||
+      hiringProgress(town).total < HIRE_TRUST[c.hired.length - 1]) ||
     ((c.councilJobs > 0 || c.mayor) && c.hired.length < 2) ||
     (c.mayor &&
       (c.trust < OFFICE_TRUST || c.councilJobs < OFFICE_COUNCIL_JOBS)) ||

@@ -265,11 +265,11 @@ test('distinct Riverbend green memories from a legacy town count toward hiring',
       visits,
       choice: 0,
     });
+  assert.equal(getCrewBoard(town).workers[1].hireReason, null);
   assert.match(
-    getCrewBoard(town).workers[1].hireReason,
-    /Help 1 more neighbor · 1 memory from the green/,
+    getCrewBoard(town).nextMilestone,
+    /1 memory from the green · 1 delivery/,
   );
-  reject(town, { type: 'hireCrew', worker: 'bea' });
   town = take(town, {
     type: 'visitCommons',
     district: 0,
@@ -304,7 +304,7 @@ test('withdrawing a worker releases the reservation and forfeits the committed s
     const result = applyAction(town, action, 0);
     assert.equal(result.town, town);
     assert.ok(result.message.includes(current));
-    assert.match(result.message, /noticeboard/);
+    assert.match(result.message, /Crew shifts on the Village board/);
   }
   assert.equal(
     mayaReservedFor(town, {

@@ -1,4 +1,11 @@
 import { getCivicProject } from './civic.ts';
+import {
+  getResidentRequest,
+  nextResidentRequest,
+  SUPPER_REQUEST,
+  ORCHARD_REQUEST,
+  FERRY_REQUEST,
+} from './resident-requests.ts';
 export { getCivicProject } from './civic.ts';
 import {
   changeCrew,
@@ -237,6 +244,7 @@ export interface Town {
   activeDistrict: number;
   districts: District[];
   orders: Order[];
+  recentResidents: string[];
   delivered: number;
   harvests: number;
   built: number;
@@ -281,6 +289,7 @@ export type TownAction =
       id?: string;
       district?: number;
       expectedParcel?: boolean;
+      reward?: 'coins' | 'exchange';
     }
   | { type: 'commissionWork'; chapter: number; kind: RegionalWork }
   | { type: 'sell'; good: Good; quantity: number }
@@ -321,34 +330,6 @@ const VALUES: Record<Good, number> = {
 export function salePrice(good: Good) {
   return Math.floor(VALUES[good] * 0.5);
 }
-const REQUESTS: Record<Good, [string, string][]> = {
-  wheat: [
-    ['Bea', 'The morning market'],
-    ['Otis', 'Flour for the mill'],
-    ['Alma', 'A basket for the inn'],
-  ],
-  apples: [
-    ['June', 'Orchard picnic'],
-    ['Hazel', 'A treat for Mochi'],
-    ['Hazel', 'Sunday apple pie'],
-  ],
-  bread: [
-    ['Theo', 'Bread for the ferry'],
-    ['Bea', 'A breakfast basket'],
-    ['June', 'The supper table'],
-  ],
-  milk: [
-    ['Alma', 'Milk for the inn'],
-    ['Hazel', 'The ice cream cart'],
-    ['Bea', 'Morning coffee'],
-  ],
-  cheese: [
-    ['Otis', 'A ploughman’s lunch'],
-    ['Theo', 'Cheese for the ferry'],
-    ['June', 'The picnic hamper'],
-  ],
-};
-
 export function getLevel(xp: number) {
   return Math.floor((Math.sqrt(9 + 0.4 * xp) - 1) / 2);
 }
@@ -611,10 +592,9 @@ function makeOrder(
   serial: number,
   good: Good,
   quantity: number,
-  variant: number,
+  story: Pick<Order, 'resident' | 'title'>,
   extra?: Good,
 ): Order {
-  const [resident, title] = REQUESTS[good][variant % REQUESTS[good].length];
   const needs: Basket = { [good]: quantity };
   let value = VALUES[good] * quantity;
   if (extra && extra !== good) {
@@ -624,8 +604,8 @@ function makeOrder(
   return {
     slot,
     id: `${slot}-${serial}`,
-    resident,
-    title,
+    resident: story.resident,
+    title: story.title,
     needs,
     coins: value + 12,
     xp: 7 + Math.ceil(value / 5),
@@ -663,10 +643,11 @@ export function createTown(now: number): Town {
       },
     ],
     orders: [
-      makeOrder(0, 0, 'wheat', 3, 0),
-      makeOrder(1, 0, 'apples', 2, 0),
-      makeOrder(2, 0, 'bread', 2, 0),
+      makeOrder(0, 0, 'wheat', 3, SUPPER_REQUEST),
+      makeOrder(1, 0, 'apples', 2, ORCHARD_REQUEST),
+      makeOrder(2, 0, 'bread', 2, FERRY_REQUEST),
     ],
+    recentResidents: [],
     delivered: 0,
     harvests: 0,
     built: 0,
@@ -859,7 +840,12 @@ function loadCargo(town: Town, districtId: number, good: Good, amount: number) {
   };
 }
 
-function refillOrder(town: Town, slot: number) {
+function refillOrder(
+  town: Town,
+  slot: number,
+  district: District,
+  recentResidents: string[],
+) {
   const serial = town.delivered + 1;
   const sustainable = availableGoods(town.districts);
   // An older or hand-authored workshop-only map can exhaust its stored ingredients.
@@ -887,13 +873,15 @@ function refillOrder(town: Town, slot: number) {
     scale && slot !== 0 && serial % 3 === 0
       ? goods[(goods.indexOf(good) + 1) % goods.length]
       : undefined;
-  const offers = REQUESTS[good];
-  const first = (Math.floor(serial / goods.length) + slot) % offers.length;
-  const activeTitles = new Set(town.orders.map((order) => order.title));
-  const choicesByTitle = offers.map((_, i) => (first + i) % offers.length);
-  const variant =
-    choicesByTitle.find((i) => !activeTitles.has(offers[i][1])) ?? first;
-  return makeOrder(slot, serial, good, quantity, variant, extra);
+  const story = nextResidentRequest(
+    good,
+    serial,
+    slot,
+    district,
+    town.orders,
+    recentResidents,
+  );
+  return makeOrder(slot, serial, good, quantity, story, extra);
 }
 
 function changeBasket(
@@ -1029,7 +1017,7 @@ function transitionTown(
   if (reserved)
     return reject(
       town,
-      `Maya is working on “${reserved}”. Open the town noticeboard to advance time or withdraw.`,
+      `Maya is working on “${reserved}”. Open Crew shifts on the Village board to advance time or withdraw.`,
     );
   if (
     action.type === 'chooseCrewPriority' ||
@@ -1358,6 +1346,19 @@ function transitionTown(
     const order = town.orders[action.slot];
     if (!order || (action.id && order.id !== action.id))
       return reject(town, 'This order has already been filled.');
+    if (
+      action.reward !== undefined &&
+      action.reward !== 'coins' &&
+      action.reward !== 'exchange'
+    )
+      return reject(town, 'Choose one of the rewards this resident offers.');
+    const exchange =
+      action.reward === 'exchange' ? getResidentRequest(order).exchange : null;
+    if (action.reward === 'exchange' && (!exchange || action.id !== order.id))
+      return reject(
+        town,
+        'Review this resident’s current exchange before delivering.',
+      );
     const local = town.districts[action.district ?? town.activeDistrict];
     const fulfilled = parcelOrder(order, local);
     const parcels = fulfilled !== order;
@@ -1380,18 +1381,31 @@ function transitionTown(
       };
     }
     const orders = town.orders.slice();
-    orders[action.slot] = refillOrder(town, action.slot);
+    const recentResidents = [
+      order.resident,
+      ...town.recentResidents.filter((name) => name !== order.resident),
+    ].slice(0, 8);
+    orders[action.slot] = refillOrder(
+      town,
+      action.slot,
+      local,
+      recentResidents,
+    );
+    const inventory = changeBasket(town.inventory, fulfilled.needs, -1);
+    const coins = exchange?.coins ?? order.coins;
+    if (exchange) inventory[exchange.good] += exchange.quantity;
     return commit(
       town,
       {
-        inventory: changeBasket(town.inventory, fulfilled.needs, -1),
+        inventory,
         districts,
         orders,
-        coins: town.coins + order.coins,
+        coins: town.coins + coins,
         xp: town.xp + order.xp,
+        recentResidents,
         delivered: town.delivered + 1,
       },
-      `Delivered to ${order.resident}! +${order.coins} coins · +${order.xp} XP${parcels ? ' · 1 ferry parcel used' : ''}`,
+      `Delivered to ${order.resident}! +${coins} coins${exchange ? ` · +${exchange.quantity} ${exchange.good}` : ''} · +${order.xp} XP${parcels ? ' · 1 ferry parcel used' : ''}`,
     );
   }
 
@@ -1773,11 +1787,19 @@ export function decodeTown(raw: string | null): Town | null {
       !value.orders.every(validOrder)
     )
       return null;
+    if (value.recentResidents === undefined) value.recentResidents = [];
+    if (
+      !Array.isArray(value.recentResidents) ||
+      value.recentResidents.length > 8 ||
+      !value.recentResidents.every((name) => typeof name === 'string') ||
+      new Set(value.recentResidents).size !== value.recentResidents.length
+    )
+      return null;
     const town = value as unknown as Town;
     if (value.crew === undefined)
       town.crew = emptyCrew(town.districts[0].plots[0]?.readyAt ?? 0);
     migrateCrew(town.crew);
-    if (!validCrew(town.crew, town.districts[0].commons)) return null;
+    if (!validCrew(town.crew, town)) return null;
     if (value.trail === undefined) town.trail = emptyTrail();
     if (
       !validTrail(town.trail) ||

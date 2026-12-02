@@ -12,9 +12,7 @@ import {
 } from 'react';
 import Image from 'next/image';
 import {
-  ArrowDownToLine,
   ArrowRight,
-  ArrowUp,
   BookOpen,
   ClipboardList,
   Check,
@@ -28,7 +26,6 @@ import {
   Headphones,
   Leaf,
   LayoutGrid,
-  LockKeyhole,
   MapPin,
   Minus,
   PawPrint,
@@ -36,7 +33,6 @@ import {
   Plus,
   Settings,
   Sprout,
-  Timer,
   UsersRound,
   X,
 } from 'lucide-react';
@@ -59,14 +55,8 @@ import {
   levelProgress,
   population,
   productionAmount,
-  productionDuration,
-  currentCycleDuration,
-  irrigationBonus,
-  irrigationBonusAt,
   salePrice,
-  upgradeCost,
   type ActionResult,
-  type Basket,
   type BuildingKind,
   type District,
   type Good,
@@ -76,28 +66,19 @@ import {
   type TownAction,
   type TradeStop,
 } from '@/lib/town/simulation';
+import { getResidentRequest } from '@/lib/town/resident-requests';
 import { useTown } from '@/lib/town/use-town';
 import { terrainArt } from '@/lib/town/landscape';
 import { createTownSound, type TownSoundCue } from '@/lib/town/sound';
 import TownMap from './TownMap';
+import { Ingredients, unitOfGood } from './Ingredients';
 import { Feedback, TownSheet as Sheet } from './TownSheet';
-import { ResidentPortrait, TownArt as Art } from './TownArt';
-import { CharterSummary, TradeCharters } from './TradeCharters';
-import { CivicProject } from './CivicProject';
+import { ResidentSpeech } from './ResidentSpeech';
+import { GatheringArt, ResidentPortrait, TownArt as Art } from './TownArt';
 import { AtlasReturn, useReturnVisit } from './AtlasReturn';
-import { DistrictDirectory } from './DistrictDirectory';
-import {
-  RegionalAtlas,
-  RegionalEntry,
-  RegionalNetwork,
-  type RegionalGoal,
-} from './RegionalAtlas';
-import { GatheringArt, GatheringView } from './GatheringView';
-import { CommonsView } from './CommonsView';
+import type { RegionalGoal } from './RegionalAtlas';
 import { GreenStory } from './GreenStory';
 import {
-  COMMONS,
-  COMMONS_APPLES,
   getCommons,
   type CommonsChoice,
   type CommonsKind,
@@ -113,6 +94,7 @@ import type { HeroCommand } from '@/lib/town/hero-route';
 import './town.css';
 import './player-hud.css';
 import './green-story.css';
+import './residents.css';
 
 type PlayerCommand = HeroCommand & {
   destination?: string;
@@ -135,6 +117,59 @@ type Section =
   | 'commons'
   | 'crew'
   | 'journal';
+const ProducerView = lazy(() =>
+  import('./ProductionViews').then(({ ProducerView }) => ({
+    default: ProducerView,
+  })),
+);
+const ConstructionView = lazy(() =>
+  import('./ProductionViews').then(({ ConstructionView }) => ({
+    default: ConstructionView,
+  })),
+);
+const CharterSummary = lazy(() =>
+  import('./TradeCharters').then(({ CharterSummary }) => ({
+    default: CharterSummary,
+  })),
+);
+const TradeCharters = lazy(() =>
+  import('./TradeCharters').then(({ TradeCharters }) => ({
+    default: TradeCharters,
+  })),
+);
+const RegionalAtlas = lazy(() =>
+  import('./RegionalAtlas').then(({ RegionalAtlas }) => ({
+    default: RegionalAtlas,
+  })),
+);
+const RegionalEntry = lazy(() =>
+  import('./RegionalAtlas').then(({ RegionalEntry }) => ({
+    default: RegionalEntry,
+  })),
+);
+const RegionalNetwork = lazy(() =>
+  import('./RegionalAtlas').then(({ RegionalNetwork }) => ({
+    default: RegionalNetwork,
+  })),
+);
+const DistrictDirectory = lazy(() =>
+  import('./DistrictDirectory').then(({ DistrictDirectory }) => ({
+    default: DistrictDirectory,
+  })),
+);
+const CivicProject = lazy(() =>
+  import('./CivicProject').then(({ CivicProject }) => ({
+    default: CivicProject,
+  })),
+);
+const CommonsView = lazy(() =>
+  import('./CommonsView').then(({ CommonsView }) => ({ default: CommonsView })),
+);
+const GatheringView = lazy(() =>
+  import('./GatheringView').then(({ GatheringView }) => ({
+    default: GatheringView,
+  })),
+);
 const SaveTransfer = lazy(() =>
   import('./SaveTransfer').then(({ SaveTransfer }) => ({
     default: SaveTransfer,
@@ -155,10 +190,9 @@ const ShiftBoard = lazy(() =>
 const tools = [
   { section: 'build', label: 'Build' },
   { section: 'stock', label: 'Storage' },
-  { section: 'orders', label: 'Orders' },
+  { section: 'orders', label: 'Village board' },
   { section: 'districts', label: 'Explore' },
   { section: 'gathering', label: 'Gatherings' },
-  { section: 'crew', label: 'Notices' },
 ] as const;
 const actionCues: Partial<Record<TownAction['type'], TownSoundCue>> = {
   collect: 'collect',
@@ -188,13 +222,6 @@ const actionCues: Partial<Record<TownAction['type'], TownSoundCue>> = {
 };
 const buildings = Object.keys(BUILDINGS) as BuildingKind[];
 const goods = Object.keys(GOODS) as Good[];
-const unitOfGood: Record<Good, string> = {
-  wheat: 'wheat',
-  apples: 'apple',
-  bread: 'loaf of bread',
-  milk: 'milk',
-  cheese: 'cheese',
-};
 const format = new Intl.NumberFormat('en-US');
 const producerFor = (good: Good) =>
   buildings.find((kind) => BUILDINGS[kind].good === good)!;
@@ -260,51 +287,6 @@ function Rewards({ order }: { order: Order }) {
   );
 }
 
-function Ingredients({
-  needs,
-  inventory,
-}: {
-  needs: Basket;
-  inventory: Record<Good, number>;
-}) {
-  return (
-    <div className="wb-ingredients">
-      {(Object.keys(needs) as Good[]).map((good) => {
-        const needed = needs[good] ?? 0;
-        const enough = inventory[good] >= needed;
-        return (
-          <div key={good}>
-            <span className="wb-item-art">
-              <Art name={good} />
-            </span>
-            <b>{GOODS[good]}</b>
-            <span
-              className={enough ? 'wb-quantity wb-complete' : 'wb-quantity'}
-            >
-              {inventory[good]} / {needed}
-            </span>
-            {enough && <Check size={13} aria-hidden="true" />}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-function plotStatus(
-  plot: Plot,
-  district: District,
-  now: number,
-  inventory: Record<Good, number>,
-) {
-  if (plot.readyAt === null)
-    return canAfford(inventory, productionInputs(plot, district))
-      ? 'Ready to start'
-      : 'Needs ingredients';
-  if (plot.readyAt <= now) return 'Ready to collect';
-  return `Ready in ${Math.ceil((plot.readyAt - now) / 1000)}s`;
-}
-
 function useRegionSummary(town: Town) {
   return useMemo(
     () => ({ region: getRegion(town), residents: population(town) }),
@@ -333,7 +315,9 @@ function TownGame() {
   const away = useReturnVisit(ready, town.generation);
   const [section, setSection] = useState<Section | null>(null);
   const [selected, setSelected] = useState(0);
-  const [guide, setGuide] = useState<'green' | number | null>(null);
+  const [guide, setGuide] = useState<'green' | { orderId: string } | null>(
+    null,
+  );
   const [toolsOpen, setToolsOpen] = useState(false);
   const [greenFolded, setGreenFolded] = useState(false);
   const compact = useSyncExternalStore(
@@ -400,6 +384,7 @@ function TownGame() {
     district: number;
     resident: string;
     line: string;
+    point: GroundPoint;
   } | null>(null);
 
   const audio = useRef<ReturnType<typeof createTownSound> | null>(null);
@@ -417,7 +402,12 @@ function TownGame() {
   );
   const level = levelProgress(town.xp);
   const orders = getOrders(town);
-  const ticket = typeof guide === 'number' ? orders[guide] : orders[0];
+  const pinned =
+    guide && guide !== 'green'
+      ? orders.find((order) => order.id === guide.orderId)
+      : undefined;
+  const ticket = pinned ?? orders[0];
+  const ticketStory = getResidentRequest(ticket);
   const commons = getCommons(town);
   const outstanding = (Object.keys(ticket.needs) as Good[]).flatMap((good) => {
     const shortage = (ticket.needs[good] ?? 0) - town.inventory[good];
@@ -496,6 +486,7 @@ function TownGame() {
     playCue('open');
     if (next === 'build') setSelected(freePlots[0] ?? 0);
     if (next === 'commons') {
+      setTrailHunt(null);
       setGuide('green');
       setGreenFolded(false);
     }
@@ -521,6 +512,11 @@ function TownGame() {
           ['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName))
       )
         return;
+      if (event.key === '6') {
+        event.preventDefault();
+        setSection('crew');
+        return;
+      }
       const tool = tools.find((_, index) => String(index + 1) === event.key);
       if (tool) {
         event.preventDefault();
@@ -624,7 +620,7 @@ function TownGame() {
       const guidingSupper =
         firstSupper &&
         district.id === 0 &&
-        typeof guide !== 'number' &&
+        !pinned &&
         !journal.active &&
         !toolsOpen;
       let message = result.message;
@@ -645,26 +641,27 @@ function TownGame() {
         if (cue) audio.current?.play(cue);
         if (action.type === 'deliver' && orderedFrom) {
           const customer = orderedFrom.orders[action.slot];
-          const starterSupper = action.slot === 0 && firstSupper;
-          const line = starterSupper
-            ? 'Supper’s on. Come find us on the green!'
-            : customer.needs.bread
-              ? 'Still warm. You made my morning!'
-              : customer.needs.apples
-                ? 'Just in time for our picnic!'
-                : customer.needs.wheat
-                  ? 'The mill can open. Thank you, Maya!'
-                  : 'Just what I needed. Thanks, Maya!';
+          const request = getResidentRequest(customer);
+          setGuide((current) =>
+            current && current !== 'green' && current.orderId === customer.id
+              ? null
+              : current,
+          );
           setHandoff({
             district: orderedFrom.activeDistrict,
             resident: customer.resident,
-            line,
+            line:
+              action.reward === 'exchange' && request.exchange
+                ? request.exchange.thanks
+                : request.thanks,
+            point: heroSitePoint(district.terrain, district.id, request.site),
           });
         }
         if (action.type === 'deliverOuting' && orderedFrom) {
           setHandoff({
             district: orderedFrom.activeDistrict,
             resident: 'Bea',
+            point: heroSitePoint(district.terrain, district.id, 'market'),
             line: 'Keep the crooked heel, Maya. That piece is yours.',
           });
         }
@@ -716,9 +713,10 @@ function TownGame() {
         destination: job.destination,
         greenGuest:
           action.type === 'visitCommons'
-            ? COMMONS[action.kind].choices[action.choice].resident
+            ? commons.chapter.venues[action.kind].choices[action.choice]
+                .resident
             : action.type === 'joinCommons'
-              ? 'Bea'
+              ? commons.chapter.host
               : undefined,
         customer:
           action.type === 'deliver'
@@ -1023,11 +1021,11 @@ function TownGame() {
     };
   }
 
-  function runStep(step: TaskStep) {
+  function runStep(step: TaskStep, reward?: 'exchange') {
     switch (step.type) {
       case 'deliver':
         void act(
-          { type: 'deliver', slot: step.order.slot, id: step.order.id },
+          { type: 'deliver', slot: step.order.slot, id: step.order.id, reward },
           step.supper ? close : undefined,
         );
         break;
@@ -1048,6 +1046,28 @@ function TownGame() {
 
   function orderAction(order: Order, supper = false) {
     const step = orderStep(order, supper);
+    const exchange = getResidentRequest(order).exchange;
+    if (step.type === 'deliver' && exchange)
+      return (
+        <div className="resident-payment" aria-label="Choose your payment">
+          <StepButton
+            label={`Take ${order.coins} coins`}
+            busy={unavailable}
+            onClick={() => runStep(step)}
+          />
+          <button
+            className="resident-swap"
+            disabled={unavailable}
+            onClick={() => runStep(step, 'exchange')}
+          >
+            <Art name={exchange.good} />
+            <span>
+              Trade for {exchange.quantity} {GOODS[exchange.good].toLowerCase()}
+              {exchange.coins > 0 && ` + ${exchange.coins} coins`}
+            </span>
+          </button>
+        </div>
+      );
     const button = (
       <StepButton
         label={step.label}
@@ -1078,12 +1098,13 @@ function TownGame() {
     if (commons.stage === 'invited')
       return {
         type: 'join',
-        label:
-          district.id === 0 ? 'Join Bea for supper' : 'Join the apple picnic',
+        label: commons.chapter.join,
       };
     if (commons.stage !== 'contribute') return undefined;
-    if (town.inventory.apples < COMMONS_APPLES) return supplyStep('apples');
-    return { type: 'stock', label: 'Bring two apples to the green' };
+    const chapter = commons.chapter;
+    if (town.inventory[chapter.good] < chapter.amount)
+      return supplyStep(chapter.good);
+    return { type: 'stock', label: chapter.contribute };
   }
 
   function openGreen(kind: CommonsKind) {
@@ -1170,183 +1191,6 @@ function TownGame() {
     }
   }
 
-  function plotPanel(plot: Plot) {
-    const recipe = BUILDINGS[plot.kind];
-    const nextDuration = productionDuration(plot, district);
-    const duration =
-      plot.readyAt != null
-        ? currentCycleDuration(plot, district)
-        : nextDuration;
-    const available = plot.readyAt !== null && plot.readyAt <= now;
-    const idle = plot.readyAt === null;
-    const progress = idle
-      ? 0
-      : Math.min(1, Math.max(0, 1 - (plot.readyAt! - now) / duration));
-    const inputs = productionInputs(plot, district);
-    const missing = (Object.keys(inputs) as Good[]).find(
-      (good) => town.inventory[good] < (inputs[good] ?? 0),
-    );
-    const cost = upgradeCost(plot);
-    const baseYield = productionAmount(plot);
-    const training =
-      district.trainedGood === recipe.good ? district.trainingRank : 0;
-    const irrigation = irrigationBonus(plot, now);
-    const bonusAt = irrigationBonusAt(plot);
-    const gatheringBonus =
-      productionAmount(plot, district, now) - baseYield - training - irrigation;
-    const allocation = cargoForHarvest(
-      town,
-      district.id,
-      recipe.good,
-      productionAmount(plot, district, now),
-    );
-    return (
-      <>
-        <div className="wb-producer">
-          <Image
-            unoptimized
-            width={180}
-            height={140}
-            className="wb-building-art"
-            src={`/town/${plot.kind}.webp`}
-            alt=""
-          />
-          <div>
-            <span className="wb-tag">
-              <Sprout size={12} />
-              Level {plot.level}
-            </span>
-            <p>{recipe.description}</p>
-            <div className="wb-line">
-              <Timer size={13} />
-              {Math.ceil(nextDuration / 1000)}s for the next batch
-            </div>
-          </div>
-        </div>
-        <div className="wb-production">
-          <div>
-            <b>{plotStatus(plot, district, now, town.inventory)}</b>
-            <span>
-              {productionAmount(plot, district, now)}{' '}
-              {GOODS[recipe.good].toLowerCase()}
-            </span>
-          </div>
-          <div className="wb-progress">
-            <i style={{ width: `${progress * 100}%` }} />
-          </div>
-        </div>
-        {bonusAt != null && (
-          <p className="wb-trade-note">
-            <Sprout size={13} />
-            {irrigation
-              ? `Canal water added 1 extra ${unitOfGood[recipe.good]} to this harvest.`
-              : `Leave this irrigated batch for ${Math.max(1, Math.ceil((bonusAt - now) / 1000))}s to gain 1 extra ${unitOfGood[recipe.good]}.`}
-          </p>
-        )}
-        {district.platform?.mode === 'express' && (
-          <p className="wb-trade-note">
-            <Route size={13} />
-            Express platform shortens new batches by{' '}
-            {district.platform.tier * 10}%.
-          </p>
-        )}
-        {district.network.water > 0 && !Object.keys(recipe.inputs).length && (
-          <p className="wb-trade-note">
-            <Sprout size={13} />
-            One stored water shortens the next growing cycle by 40%.
-          </p>
-        )}
-        {district.network.supplies > 0 &&
-          Object.keys(recipe.inputs).length > 0 && (
-            <p className="wb-trade-note">
-              <Flag size={13} />
-              One guild supply replaces an ingredient in the next batch.
-            </p>
-          )}
-        {training > 0 && (
-          <p className="wb-trade-note">
-            <Flag size={13} />
-            Regional training adds {training} per batch.
-          </p>
-        )}
-        {allocation.cargo > 0 && (
-          <p className="wb-trade-note">
-            <Flag size={13} />
-            <span>
-              {allocation.cargo} from this batch will load your trade charter.
-              {allocation.platformCargo > 0 && (
-                <> Local partners supply {allocation.platformCargo} more.</>
-              )}
-            </span>
-          </p>
-        )}
-        {idle && <Ingredients needs={inputs} inventory={town.inventory} />}
-        {available ? (
-          <button
-            className="wb-primary"
-            disabled={unavailable}
-            onClick={() => collectPlot(selected, true)}
-          >
-            Collect {productionAmount(plot, district, now)}{' '}
-            {GOODS[recipe.good].toLowerCase()}
-            <ArrowDownToLine size={16} />
-          </button>
-        ) : idle ? (
-          <button
-            className="wb-primary"
-            disabled={unavailable}
-            onClick={() =>
-              missing
-                ? findGoods(missing)
-                : void act(
-                    { type: 'produce', plot: selected, district: district.id },
-                    close,
-                  )
-            }
-          >
-            {missing
-              ? `Find ${GOODS[missing].toLowerCase()}`
-              : `Make ${GOODS[recipe.good].toLowerCase()}`}
-            <ArrowRight size={16} />
-          </button>
-        ) : (
-          <p className="wb-note">
-            The next batch will be ready in{' '}
-            {Math.ceil((plot.readyAt! - now) / 1000)} seconds.
-          </p>
-        )}
-        <div className="wb-upgrade">
-          <div>
-            <b>Upgrade to level {plot.level + 1}</b>
-            <small>
-              Base yield {baseYield} → {baseYield + 1} per batch.
-              {training > 0 ? ` Regional training adds ${training}.` : ''}
-              {gatheringBonus > 0
-                ? ` The gathering adds ${gatheringBonus}.`
-                : ''}
-            </small>
-          </div>
-          <button
-            className="wb-price"
-            disabled={unavailable || town.coins < cost}
-            aria-label={`Upgrade for ${cost} coins`}
-            onClick={() =>
-              void act({
-                type: 'upgrade',
-                plot: selected,
-                district: district.id,
-              })
-            }
-          >
-            <ArrowUp size={13} />
-            <Art name="coin" />
-            {cost}
-          </button>
-        </div>
-      </>
-    );
-  }
-
   if (!ready) {
     return (
       <main className="wb-game wb-opening" aria-busy="true">
@@ -1386,8 +1230,59 @@ function TownGame() {
           districtIndex={district.id}
           now={now}
           onSelectPlot={selectPlot}
+          onMeetResident={(slot) => {
+            if (working.current || !ready) return;
+            if (mayaAssignment) {
+              show('crew');
+              return;
+            }
+            setTrailHunt(null);
+            const order = orders[slot];
+            const site = getResidentRequest(order).site;
+            beginTrip(
+              {
+                point: heroSitePoint(district.terrain, district.id, site),
+                activity: 'walk',
+                label: `Meeting ${order.resident}`,
+                atSite: true,
+              },
+              () => {},
+              false,
+            );
+            if (slot === 0 && district.id === 0 && commons.stage === 'supper') {
+              setGuide('green');
+              setGreenFolded(false);
+            } else {
+              setGuide({ orderId: order.id });
+              setFolded(false);
+            }
+          }}
           onSelectCivic={() => show('civic')}
           onSelectCommons={() => show('commons')}
+          onVisitLocal={(choice) => {
+            if (unavailable) return;
+            setTrailHunt(null);
+            setGuide('green');
+            setGreenFolded(false);
+            visitGreen(choice);
+          }}
+          onMeetHost={() =>
+            beginTrip(
+              {
+                point: heroSitePoint(
+                  district.terrain,
+                  district.id,
+                  'gathering',
+                ),
+                activity: 'celebrate',
+                label: `Meeting ${commons.chapter.host}`,
+                destination: commons.chapter.occasion,
+                greenGuest: commons.chapter.host,
+                atSite: true,
+              },
+              () => show('commons'),
+            )
+          }
           onSelectTrade={() => show('charter')}
           onSelectRegion={() => show('region')}
           onSelectGathering={() => show('gathering')}
@@ -1395,6 +1290,20 @@ function TownGame() {
           zoom={zoom}
           resetViewKey={viewKey}
           reducedMotion={!motion}
+          storyPlot={
+            !heroCommand &&
+            !mayaAssignment &&
+            !journal.active &&
+            !hunting &&
+            !pinned &&
+            greenStep?.type === 'supply' &&
+            greenStep.source?.district.id === district.id
+              ? {
+                  index: greenStep.source.index,
+                  label: `For ${commons.chapter.host}`,
+                }
+              : null
+          }
           focusedPlot={focusPlot}
           focusedWork={focus?.kind === 'work' ? focus.request : null}
         />
@@ -1505,7 +1414,7 @@ function TownGame() {
             </div>
             <strong>{mayaAssignment}</strong>
             <button className="wb-primary" onClick={() => show('crew')}>
-              Return to the noticeboard <ArrowRight size={15} />
+              Return to crew shifts <ArrowRight size={15} />
             </button>
           </aside>
         ) : hunting ? (
@@ -1538,7 +1447,7 @@ function TownGame() {
               ))}
             </div>
           </aside>
-        ) : journal.active && guide === null ? (
+        ) : journal.active && guide !== 'green' && !pinned ? (
           <aside
             className="wb-ticket maya-outing-card"
             aria-label="Pinned Maya outing"
@@ -1582,9 +1491,12 @@ function TownGame() {
               </div>
             )}
           </aside>
-        ) : typeof guide !== 'number' ? (
+        ) : !pinned ? (
           <GreenStory
             commons={commons}
+            readyToContribute={
+              greenStep?.type === 'deliver' || greenStep?.type === 'stock'
+            }
             folded={greenFolded}
             onFold={setGreenFolded}
             location={location}
@@ -1593,15 +1505,25 @@ function TownGame() {
             onMeet={visitGreen}
             prepare={
               greenStep && (
-                <StepButton
-                  label={greenStep.label}
-                  busy={unavailable}
-                  onClick={() => runStep(greenStep)}
-                />
+                <>
+                  {commons.stage === 'supper' &&
+                    greenStep.type === 'supply' && (
+                      <ResidentSpeech
+                        resident={orders[0].resident}
+                        line={getResidentRequest(orders[0]).invitation}
+                        sound={sound && !section}
+                      />
+                    )}
+                  <StepButton
+                    label={greenStep.label}
+                    busy={unavailable}
+                    onClick={() => runStep(greenStep)}
+                  />
+                </>
               )
             }
             onVisit={() => show('commons')}
-            onNoticeboard={() => show('crew')}
+            onNoticeboard={() => show('orders')}
           />
         ) : (
           <aside
@@ -1641,10 +1563,19 @@ function TownGame() {
                 <div className="wb-resident">
                   <ResidentPortrait resident={ticket.resident} />
                   <div>
-                    <small>From {ticket.resident}</small>
+                    <small>
+                      {ticket.resident} · {ticketStory.role}
+                    </small>
                     <h2>{ticket.title}</h2>
                   </div>
                 </div>
+                <p className="resident-voice">“{ticketStory.invitation}”</p>
+                <ResidentSpeech
+                  key={ticket.id}
+                  resident={ticket.resident}
+                  line={ticketStory.invitation}
+                  sound={sound && !section}
+                />
                 <Ingredients needs={ticket.needs} inventory={town.inventory} />
                 <div className="wb-ticket-reward">
                   <small>Reward</small>
@@ -1726,13 +1657,18 @@ function TownGame() {
           {!toolsOpen && (
             <button
               className="wb-board-toggle"
-              aria-keyshortcuts="6"
-              title="Town noticeboard (6)"
-              onClick={() => show('crew')}
+              aria-keyshortcuts="3"
+              title="Village board (3)"
+              onClick={() => show('orders')}
               disabled={unavailable}
-              aria-label="Town noticeboard"
+              aria-label="Village board"
             >
-              <ClipboardList size={18} /> Noticeboard
+              <span className="board-faces" aria-hidden="true">
+                {orders.slice(0, 2).map((order) => (
+                  <ResidentPortrait key={order.id} resident={order.resident} />
+                ))}
+              </span>
+              Village board
             </button>
           )}
           <button
@@ -1761,7 +1697,7 @@ function TownGame() {
                 disabled={unavailable}
                 onClick={() => show(tool.section)}
                 aria-label={
-                  tool.section === 'crew' ? 'Town noticeboard' : undefined
+                  tool.section === 'orders' ? 'Village board' : undefined
                 }
                 aria-keyshortcuts={String(i + 1)}
                 title={
@@ -1785,8 +1721,6 @@ function TownGame() {
                         {gatheringBadge}
                       </i>
                     </>
-                  ) : tool.section === 'crew' ? (
-                    <ClipboardList size={27} />
                   ) : (
                     <Art name={tool.section} />
                   )}
@@ -1852,7 +1786,27 @@ function TownGame() {
             icon={<Sprout />}
             close={close}
           >
-            {plotPanel(currentPlot)}
+            <ProducerView
+              town={town}
+              plot={currentPlot}
+              now={now}
+              unavailable={unavailable}
+              onCollect={() => collectPlot(selected, true)}
+              onFind={findGoods}
+              onProduce={() =>
+                void act(
+                  { type: 'produce', plot: selected, district: district.id },
+                  close,
+                )
+              }
+              onUpgrade={() =>
+                void act({
+                  type: 'upgrade',
+                  plot: selected,
+                  district: district.id,
+                })
+              }
+            />
           </Sheet>
         )}
 
@@ -1863,117 +1817,26 @@ function TownGame() {
             icon={<Art name="build" />}
             close={close}
           >
-            {freePlots.length > 0 ? (
-              <>
-                <label className="wb-site-label">
-                  Building site
-                  <select
-                    value={
-                      freePlots.includes(selected) ? selected : freePlots[0]
-                    }
-                    onChange={(e) => {
-                      setSelected(Number(e.target.value));
-                      setFocusPlot(Number(e.target.value));
-                    }}
-                  >
-                    {freePlots.map((id) => (
-                      <option value={id} key={id}>
-                        Plot {id + 1}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <div className="wb-catalog">
-                  {buildings.map((kind) => {
-                    const entry = BUILDINGS[kind];
-                    const locked = level.level < entry.level;
-                    return (
-                      <div className="wb-build-row" key={kind}>
-                        <Image
-                          unoptimized
-                          width={72}
-                          height={60}
-                          className="wb-build-img"
-                          src={`/town/${kind}.webp`}
-                          alt=""
-                        />
-                        <div>
-                          <b>{entry.name}</b>
-                          <small>
-                            {entry.yield} {GOODS[entry.good].toLowerCase()} ·{' '}
-                            {Math.ceil(
-                              productionDuration(
-                                { kind, level: 1, readyAt: null },
-                                district,
-                                false,
-                              ) / 1000,
-                            )}
-                            s
-                          </small>
-                        </div>
-                        <button
-                          className="wb-price"
-                          disabled={
-                            unavailable || locked || town.coins < entry.cost
-                          }
-                          aria-label={
-                            locked
-                              ? `Lv. ${entry.level} unlocks ${entry.name}`
-                              : `Build ${entry.name} for ${entry.cost} coins`
-                          }
-                          onClick={() => {
-                            const site = freePlots.includes(selected)
-                              ? selected
-                              : freePlots[0];
-                            void act(
-                              {
-                                type: 'build',
-                                kind,
-                                plot: site,
-                                district: district.id,
-                              },
-                              () => {
-                                setFocusPlot(site);
-                                close();
-                              },
-                            );
-                          }}
-                        >
-                          {locked ? (
-                            <>
-                              <LockKeyhole size={13} />
-                              Lv. {entry.level}
-                            </>
-                          ) : (
-                            <>
-                              <Art name="coin" />
-                              {entry.cost}
-                            </>
-                          )}
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-                <p className="wb-note">
-                  Buildings add residents and produce goods for the order board.
-                </p>
-              </>
-            ) : (
-              <>
-                <p>
-                  Every plot in {location} is in use. Open a neighboring
-                  district for more building space.
-                </p>
-                <button
-                  className="wb-primary"
-                  onClick={() => show('districts')}
-                >
-                  Explore districts
-                  <ArrowRight size={16} />
-                </button>
-              </>
-            )}
+            <ConstructionView
+              town={town}
+              selected={selected}
+              freePlots={freePlots}
+              unavailable={unavailable}
+              onChoose={(index) => {
+                setSelected(index);
+                setFocusPlot(index);
+              }}
+              onBuild={(kind, site) =>
+                void act(
+                  { type: 'build', kind, plot: site, district: district.id },
+                  () => {
+                    setFocusPlot(site);
+                    close();
+                  },
+                )
+              }
+              onExplore={() => show('districts')}
+            />
           </Sheet>
         )}
 
@@ -2023,55 +1886,106 @@ function TownGame() {
           </Sheet>
         )}
 
-        {section === 'orders' && (
+        {(section === 'orders' || section === 'crew') && (
           <Sheet
-            title="Order board"
-            context={`${town.delivered} delivered`}
+            title="Village board"
+            context={section === 'crew' ? 'Riverbend' : location}
             icon={<Art name="orders" />}
             close={close}
           >
-            {tradeBoard && (
-              <CharterSummary
-                board={tradeBoard}
-                onOpen={() => show('charter')}
-              />
-            )}
-            <div className="wb-order-list">
-              {orders.map((order) => (
-                <article key={order.id} className="wb-order-row">
-                  <div className="wb-order-heading">
-                    <ResidentPortrait resident={order.resident} />
-                    <div>
-                      <small>From {order.resident}</small>
-                      <h3>{order.title}</h3>
-                    </div>
-                    <button
-                      className={`wb-pin${guide === order.slot ? ' is-pinned' : ''}`}
-                      aria-pressed={guide === order.slot}
-                      aria-label={`Pin ${order.title}`}
-                      onClick={() => {
-                        setGuide(order.slot);
-                        setFolded(false);
-                        close();
-                      }}
-                    >
-                      <Flag size={16} />
-                    </button>
-                  </div>
-                  <Ingredients needs={order.needs} inventory={town.inventory} />
-                  <ParcelCredit
-                    offer={order}
-                    request={town.orders[order.slot]}
+            <nav className="village-board-views" aria-label="Village board">
+              <button
+                aria-pressed={section === 'orders'}
+                onClick={() => show('orders')}
+              >
+                <UsersRound size={16} /> Neighbors
+              </button>
+              <button
+                aria-pressed={section === 'crew'}
+                onClick={() => show('crew')}
+              >
+                <ClipboardList size={16} /> Crew shifts
+              </button>
+            </nav>
+            {section === 'orders' ? (
+              <>
+                {tradeBoard && (
+                  <CharterSummary
+                    board={tradeBoard}
+                    onOpen={() => show('charter')}
                   />
-                  <div className="wb-order-bottom">
-                    <Rewards order={order} />
-                    {orderAction(order)}
-                  </div>
-                </article>
-              ))}
-            </div>
-            {!tradeBoard && (
-              <CharterSummary board={null} onOpen={() => show('districts')} />
+                )}
+                <div className="wb-order-list">
+                  {orders.map((order) => (
+                    <article key={order.id} className="wb-order-row">
+                      <div className="wb-order-heading">
+                        <ResidentPortrait resident={order.resident} />
+                        <div>
+                          <small>
+                            {order.resident} · {getResidentRequest(order).role}
+                          </small>
+                          <h3>{order.title}</h3>
+                        </div>
+                        <button
+                          className={`wb-pin${pinned?.id === order.id ? ' is-pinned' : ''}`}
+                          aria-pressed={pinned?.id === order.id}
+                          aria-label={`Pin ${order.title}`}
+                          onClick={() => {
+                            setTrailHunt(null);
+                            setGuide({ orderId: order.id });
+                            setFolded(false);
+                            close();
+                          }}
+                        >
+                          <Flag size={16} />
+                        </button>
+                      </div>
+                      <p className="resident-voice">
+                        “{getResidentRequest(order).invitation}”
+                      </p>
+                      <ResidentSpeech
+                        resident={order.resident}
+                        line={getResidentRequest(order).invitation}
+                        sound={sound}
+                      />
+                      <Ingredients
+                        needs={order.needs}
+                        inventory={town.inventory}
+                      />
+                      <ParcelCredit
+                        offer={order}
+                        request={town.orders[order.slot]}
+                      />
+                      <div className="wb-order-bottom">
+                        <Rewards order={order} />
+                        {orderAction(order)}
+                      </div>
+                    </article>
+                  ))}
+                </div>
+                {!tradeBoard && (
+                  <CharterSummary
+                    board={null}
+                    onOpen={() => show('districts')}
+                  />
+                )}
+              </>
+            ) : (
+              <>
+                {district.id !== 0 && (
+                  <button
+                    className="wb-crew-travel"
+                    onClick={() => void act({ type: 'visit', district: 0 })}
+                    disabled={unavailable}
+                  >
+                    <Compass size={16} /> Visit Riverbend{' '}
+                    <ArrowRight size={15} />
+                  </button>
+                )}
+                <Suspense fallback={<output>Opening crew shifts…</output>}>
+                  <ShiftBoard town={town} busy={unavailable} onAction={act} />
+                </Suspense>
+              </>
             )}
           </Sheet>
         )}
@@ -2079,7 +1993,7 @@ function TownGame() {
         {section === 'charter' && (
           <Sheet
             title="Regional trade charters"
-            context="Order board"
+            context="Village board"
             icon={<Art name="districts" />}
             close={close}
           >
@@ -2224,7 +2138,7 @@ function TownGame() {
           <Sheet
             title={
               commons.place
-                ? COMMONS[commons.place.kind].name
+                ? commons.chapter.venues[commons.place.kind].name
                 : 'The village green'
             }
             context={location}
@@ -2233,10 +2147,9 @@ function TownGame() {
           >
             <CommonsView
               location={location}
-              home={district.id === 0}
               commons={commons}
               busy={unavailable}
-              apples={town.inventory.apples}
+              stock={town.inventory[commons.chapter.good]}
               prepareLabel={greenStep?.label}
               onPrepare={() => greenStep && runStep(greenStep)}
               onOpen={openGreen}
@@ -2309,28 +2222,6 @@ function TownGame() {
           </Sheet>
         )}
 
-        {section === 'crew' && (
-          <Sheet
-            title="Town noticeboard"
-            context="Riverbend"
-            icon={<ClipboardList />}
-            close={close}
-          >
-            {district.id !== 0 && (
-              <button
-                className="wb-crew-travel"
-                onClick={() => void act({ type: 'visit', district: 0 })}
-                disabled={unavailable}
-              >
-                <Compass size={16} /> Visit Riverbend <ArrowRight size={15} />
-              </button>
-            )}
-            <Suspense fallback={<output>Opening the noticeboard…</output>}>
-              <ShiftBoard town={town} busy={unavailable} onAction={act} />
-            </Suspense>
-          </Sheet>
-        )}
-
         {section === 'journal' && (
           <Sheet
             title="Maya’s journal"
@@ -2384,7 +2275,9 @@ function TownGame() {
               <Headphones size={20} />
               <span>
                 <b>Game sounds</b>
-                <small>District ambience and action sounds</small>
+                <small>
+                  Resident voices, district ambience and action sounds
+                </small>
               </span>
               <button
                 role="switch"
@@ -2436,8 +2329,8 @@ function TownGame() {
               <p>
                 <Hand size={16} />
                 Tap a path or use WASD to walk Maya. Drag to explore. Town tools
-                holds your inventory, orders and building plans. Keys 1–5 open
-                those tools. Press 6 for the noticeboard.
+                holds your inventory, village board and building plans. Keys 1–5
+                open those tools. Press 6 for crew shifts.
               </p>
             </div>
           </Sheet>
