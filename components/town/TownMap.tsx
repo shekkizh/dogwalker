@@ -27,6 +27,8 @@ import {
   type Town,
 } from '@/lib/town/simulation';
 import { terrainArt } from '@/lib/town/landscape';
+import { getCommons } from '@/lib/town/commons';
+import { CommonsSite, PathLantern } from './CommonsSite';
 import { DistrictLife } from './DistrictLife';
 import { MayaAvatar } from './MayaAvatar';
 import { TrailLandmark } from './TrailLandmark';
@@ -119,6 +121,7 @@ interface Props {
   onHeroComplete: (id: number) => void;
   onWalk: (point: GroundPoint) => void;
   customer?: string;
+  greenGuest?: string;
   handoff: { district: number; resident: string; line: string } | null;
   scentSpots: TrailSpot[];
   onSniff: (spot: TrailSpot) => void;
@@ -132,6 +135,7 @@ interface Props {
   reducedMotion: boolean;
   onSelectCivic: () => void;
   onSelectGathering: () => void;
+  onSelectCommons: () => void;
   onSelectTrade: () => void;
   onSelectRegion: () => void;
   harvestReward?: {
@@ -255,6 +259,7 @@ function DistrictScene({
   onHeroComplete,
   onWalk,
   customer,
+  greenGuest,
   handoff,
   scentSpots,
   onSniff,
@@ -268,6 +273,7 @@ function DistrictScene({
   reducedMotion,
   onSelectCivic,
   onSelectGathering,
+  onSelectCommons,
   onSelectTrade,
   onSelectRegion,
   harvestReward,
@@ -292,6 +298,9 @@ function DistrictScene({
   const terrain = district.terrain;
   const art = terrainArt(terrain);
   const layout = landscapes[terrain];
+  const commons = getCommons(town, districtIndex);
+  const placeKind = commons.place?.kind;
+  const previousGreen = useRef({ district: districtIndex, kind: placeKind });
   const mirrored = Math.floor(districtIndex / 3) % 2 === 1;
   const width = Math.max(view.w, view.h * layout.aspect) * Math.max(1, zoom);
   const height = width / layout.aspect;
@@ -392,6 +401,26 @@ function DistrictScene({
     resetViewKey,
   ]);
 
+  // Reveal the landmark that just opened. Restoring or changing districts
+  // keeps the usual camera on Maya.
+  useLayoutEffect(() => {
+    const previous = previousGreen.current;
+    previousGreen.current = { district: districtIndex, kind: placeKind };
+    if (
+      previous.district !== districtIndex ||
+      previous.kind ||
+      !placeKind ||
+      !width ||
+      view.w >= 710
+    )
+      return;
+    const [rawX, y] = layout.gathering;
+    pan(
+      width * (0.5 - (mirrored ? 100 - rawX : rawX) / 100),
+      height * (0.56 - y / 100),
+    );
+  }, [districtIndex, placeKind, width, height, view.w, layout, mirrored, pan]);
+
   function site(index: number) {
     const [x, y] =
       layout.sites[
@@ -470,6 +499,8 @@ function DistrictScene({
 
   const [civicX, civicY] = layout.civic;
   const [gatheringX, gatheringY] = layout.gathering;
+  const eventX = mirrorX(gatheringX + 9.6);
+  const station = heroSitePoint(terrain, districtIndex, 'station');
   const [platformX, platformY] = layout.platform;
   const [worksX, worksY] = layout.works;
   const service = district.network.active;
@@ -639,6 +670,22 @@ function DistrictScene({
               </span>
             </div>
           )}
+        {greenGuest && commandHere && (
+          <div
+            className="wb-commons-visitor"
+            style={
+              {
+                left: mirrorX(commandHere.point[0]) + '%',
+                top: commandHere.point[1] + '%',
+                '--guest-offset-x':
+                  width * (mirrorX(commandHere.point[0]) / 100 - 0.5) + 'px',
+              } as CSSProperties
+            }
+          >
+            <ResidentPortrait resident={greenGuest} />
+            <span>{greenGuest}</span>
+          </div>
+        )}
         {scentSpots.map((spot) => (
           <button
             key={spot.node}
@@ -883,6 +930,44 @@ function DistrictScene({
             </span>
           </button>
         )}
+        <CommonsSite
+          {...mapControls}
+          location={districtLabel}
+          home={districtIndex === 0}
+          stage={commons.stage}
+          place={commons.place}
+          style={{
+            left: mirrorX(gatheringX) + '%',
+            top: gatheringY + '%',
+            zIndex: Math.round(gatheringY),
+          }}
+          onFocus={(event) =>
+            focusPoint(event, mirrorX(gatheringX), gatheringY)
+          }
+          onClick={(event) => {
+            if (!suppressClick.current || event.detail === 0) onSelectCommons();
+          }}
+        />
+        {commons.place?.kind === 'garden' && (
+          <>
+            {(commons.place.memories[0] ||
+              (greenGuest === 'Theo' && atDestination)) && (
+              <PathLantern
+                name="Theo’s station lantern"
+                x={mirrorX(station[0] - 1.8)}
+                y={station[1] + 0.8}
+              />
+            )}
+            {(commons.place.memories[1] ||
+              (greenGuest === 'Hazel' && atDestination)) && (
+              <PathLantern
+                name="Hazel’s market lantern"
+                x={mirrorX(market[0] - 1.8)}
+                y={market[1] + 0.8}
+              />
+            )}
+          </>
+        )}
         {(gathering.ready || gathering.active) && (
           <button
             {...mapControls}
@@ -895,17 +980,11 @@ function DistrictScene({
                 : 'Choose a gathering in ' + districtLabel
             }
             style={{
-              left: (mirrored ? 100 - gatheringX : gatheringX) + '%',
+              left: eventX + '%',
               top: gatheringY + '%',
               zIndex: Math.round(gatheringY),
             }}
-            onFocus={(event) =>
-              focusPoint(
-                event,
-                mirrored ? 100 - gatheringX : gatheringX,
-                gatheringY,
-              )
-            }
+            onFocus={(event) => focusPoint(event, eventX, gatheringY)}
             onClick={(event) => {
               if (!suppressClick.current || event.detail === 0)
                 onSelectGathering();

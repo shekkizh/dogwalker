@@ -1,14 +1,13 @@
 import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+import { openTownTools, pinResidentOrder } from './town-tools';
 
 test('a recovering tab preserves both its exportable town and a newer durable save', async ({
   page,
   context,
 }, info) => {
   await page.goto('/');
-  const pinned = page.getByRole('complementary', {
-    name: 'Pinned resident order',
-  });
+  const pinned = await pinResidentOrder(page, 'The morning market');
   await expect(
     pinned.getByRole('button', { name: 'Harvest 3 wheat' }),
   ).toBeEnabled();
@@ -40,10 +39,8 @@ test('a recovering tab preserves both its exportable town and a newer durable sa
     'Storage is unavailable',
   );
 
-  await second
-    .getByRole('navigation', { name: 'Town tools' })
-    .getByRole('button', { name: /Orders/ })
-    .click();
+  const secondTools = await openTownTools(second);
+  await secondTools.getByRole('button', { name: /Orders/ }).click();
   const picnic = second
     .getByRole('article')
     .filter({ has: second.getByRole('heading', { name: 'Orchard picnic' }) });

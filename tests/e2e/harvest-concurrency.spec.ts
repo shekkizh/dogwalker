@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import type { Town } from '../../lib/town/simulation';
+import { openTownTools } from './town-tools';
 
 async function exportTabTown(page: Page): Promise<Town> {
   await page.getByRole('button', { name: 'Town settings' }).click();
@@ -20,8 +21,10 @@ test('a harvest ordered in a suspended tab cannot collect a replacement batch al
     page.getByRole('button', { name: 'Wheat field, plot 1, Ready to collect' });
   await waiting.goto('/');
   await expect(ripeField(waiting)).toBeEnabled();
+  await openTownTools(waiting);
   await winning.goto('/');
   await expect(ripeField(winning)).toBeEnabled();
+  await openTownTools(winning);
   const initial: Town = await waiting.evaluate(() =>
     JSON.parse(localStorage.getItem('willowbrook-town-v1')!),
   );

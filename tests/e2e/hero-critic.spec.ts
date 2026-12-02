@@ -175,7 +175,11 @@ test('Mochi can investigate a wrong lead and then find the keepsake on the villa
         JSON.parse(localStorage.getItem('willowbrook-town-v1')!).trail
           .finds as number,
     );
-  await page.getByRole('button', { name: 'Follow a scent' }).click();
+  await page.getByRole('button', { name: 'Open Maya’s field journal' }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Follow a scent' })
+    .click();
   const clues = page.getByRole('complementary', { name: 'Mochi’s trail' });
   await expect(clues).toContainText('Freshly cut grass');
   const benchPin = page.getByRole('button', {

@@ -1,6 +1,8 @@
 # Willowbrook
 
-Willowbrook is a single-player browser game about growing a riverside town with Maya and her dog Mochi. The first resident needs wheat for the morning market. Harvest the starter field, deliver the order, and decide whether to reinvest in the farm, bake bread, or claim a neighboring district.
+In Willowbrook you play Maya, helping the neighbors turn an empty village green into a place they love. Bring Bea wheat for the first supper. Then choose what stays in Riverbend: a community kitchen where Otis and Alma can share a meal, or a lantern garden where Maya and her dog Mochi can light Theo’s and Hazel’s paths home. Choose whom to spend time with. When both neighbors have visited, their shared tradition completes the chapter and stays in your saved town.
+
+You can stop there, revisit the people you brought together, or help another district make its own choice. Open **Town tools** when you want to manage the farm, trade, or expand. Each additional green asks for two apples for a neighborhood picnic before you choose its permanent meeting place.
 
 ## Playing
 

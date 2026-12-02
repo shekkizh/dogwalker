@@ -24,6 +24,7 @@ import {
   Hand,
   Headphones,
   Leaf,
+  LayoutGrid,
   LockKeyhole,
   MapPin,
   Minus,
@@ -91,6 +92,15 @@ import {
 } from './RegionalAtlas';
 import { GatheringArt, GatheringView } from './GatheringView';
 import { MayaJournal } from './MayaJournal';
+import { CommonsView } from './CommonsView';
+import { GreenStory } from './GreenStory';
+import {
+  COMMONS,
+  COMMONS_APPLES,
+  getCommons,
+  type CommonsChoice,
+  type CommonsKind,
+} from '@/lib/town/commons';
 import { TrailLandmark } from './TrailLandmark';
 import { getMayaJournal, type MayaJournalStep } from '@/lib/town/maya-journal';
 import { heroJob } from '@/lib/town/hero-jobs';
@@ -100,8 +110,13 @@ import type { Point as GroundPoint } from '@/lib/town/paths';
 import type { HeroCommand } from '@/lib/town/hero-route';
 import './town.css';
 import './player-hud.css';
+import './green-story.css';
 
-type PlayerCommand = HeroCommand & { destination?: string; customer?: string };
+type PlayerCommand = HeroCommand & {
+  destination?: string;
+  customer?: string;
+  greenGuest?: string;
+};
 
 type Section =
   | 'build'
@@ -114,6 +129,7 @@ type Section =
   | 'gathering'
   | 'charter'
   | 'region'
+  | 'commons'
   | 'journal';
 const tools = [
   { section: 'build', label: 'Build' },
@@ -133,6 +149,10 @@ const actionCues: Partial<Record<TownAction['type'], TownSoundCue>> = {
   commissionWork: 'build',
   expand: 'build',
   hostGathering: 'gathering',
+  openCommons: 'gathering',
+  joinCommons: 'gathering',
+  visitCommons: 'gathering',
+  stockCommons: 'deliver',
   acceptCharter: 'open',
   cancelCharter: 'open',
   dispatchCharter: 'deliver',
@@ -265,12 +285,30 @@ function useRegionSummary(town: Town) {
   );
 }
 
+function StepButton({
+  label,
+  busy,
+  onClick,
+}: {
+  label: string;
+  busy: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button className="wb-primary" disabled={busy} onClick={onClick}>
+      {label} <ArrowRight size={16} />
+    </button>
+  );
+}
+
 function TownGame() {
   const { town, ready, now, perform, restore, saveWarning } = useTown();
   const away = useReturnVisit(ready, town.generation);
   const [section, setSection] = useState<Section | null>(null);
   const [selected, setSelected] = useState(0);
-  const [orderSlot, setOrderSlot] = useState(0);
+  const [guide, setGuide] = useState<'green' | number | null>(null);
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const [greenFolded, setGreenFolded] = useState(false);
   const compact = useSyncExternalStore(
     subscribeDisplay,
     compactDisplay,
@@ -350,7 +388,8 @@ function TownGame() {
   );
   const level = levelProgress(town.xp);
   const orders = getOrders(town);
-  const ticket = orders[orderSlot] ?? orders[0];
+  const ticket = typeof guide === 'number' ? orders[guide] : orders[0];
+  const commons = getCommons(town);
   const outstanding = (Object.keys(ticket.needs) as Good[]).flatMap((good) => {
     const shortage = (ticket.needs[good] ?? 0) - town.inventory[good];
     return shortage > 0
@@ -427,6 +466,11 @@ function TownGame() {
     if (working.current) return;
     playCue('open');
     if (next === 'build') setSelected(freePlots[0] ?? 0);
+    if (next === 'commons') {
+      setGuide('green');
+      setGreenFolded(false);
+    }
+    if (next === 'journal') setGuide(null);
     setSection(next);
   }
 
@@ -542,23 +586,42 @@ function TownGame() {
     let committed: ActionResult | undefined;
     try {
       const result = await perform(action, orderedFrom);
+      const firstSupper =
+        orderedFrom && getCommons(orderedFrom, 0).stage === 'supper';
+      const guidingSupper =
+        firstSupper &&
+        district.id === 0 &&
+        typeof guide !== 'number' &&
+        !journal.active &&
+        !toolsOpen;
+      let message = result.message;
+      if (result.ok && guidingSupper) {
+        if (action.type === 'collect' && result.harvest?.good === 'wheat')
+          message = 'The wheat is in your basket for Bea.';
+        if (action.type === 'deliver' && action.slot === 0)
+          message = 'Bea sets supper out on the village green.';
+      }
       setToast((previous) => ({
         id: (previous?.id ?? 0) + 1,
         origin: section,
         ...result,
+        message,
       }));
       if (result.ok) {
         const cue = actionCues[action.type];
         if (cue) audio.current?.play(cue);
         if (action.type === 'deliver' && orderedFrom) {
           const customer = orderedFrom.orders[action.slot];
-          const line = customer.needs.bread
-            ? 'Still warm. You made my morning!'
-            : customer.needs.apples
-              ? 'Just in time for our picnic!'
-              : customer.needs.wheat
-                ? 'The mill can open. Thank you, Maya!'
-                : 'Just what I needed. Thanks, Maya!';
+          const starterSupper = action.slot === 0 && firstSupper;
+          const line = starterSupper
+            ? 'Supper’s on. Come find us on the green!'
+            : customer.needs.bread
+              ? 'Still warm. You made my morning!'
+              : customer.needs.apples
+                ? 'Just in time for our picnic!'
+                : customer.needs.wheat
+                  ? 'The mill can open. Thank you, Maya!'
+                  : 'Just what I needed. Thanks, Maya!';
           setHandoff({
             district: orderedFrom.activeDistrict,
             resident: customer.resident,
@@ -604,6 +667,12 @@ function TownGame() {
         label: job.label,
         atSite: true,
         destination: job.destination,
+        greenGuest:
+          action.type === 'visitCommons'
+            ? COMMONS[action.kind].choices[action.choice].resident
+            : action.type === 'joinCommons'
+              ? 'Bea'
+              : undefined,
         customer:
           action.type === 'deliver'
             ? town.orders[action.slot]?.resident
@@ -845,36 +914,35 @@ function TownGame() {
     inspectSource(supplier(good, restrictedDistrict));
   }
 
-  function orderAction(order: Order) {
-    const missing = (Object.keys(order.needs) as Good[]).find(
-      (good) => town.inventory[good] < (order.needs[good] ?? 0),
-    );
-    if (!missing)
-      return (
-        <button
-          className="wb-primary"
-          disabled={unavailable}
-          onClick={() =>
-            void act({ type: 'deliver', slot: order.slot, id: order.id })
-          }
-        >
-          Deliver order
-          <ArrowRight size={16} />
-        </button>
-      );
+  type SupplyStep = {
+    type: 'supply';
+    label: string;
+    source?: Source;
+    collect: boolean;
+    missing: Good;
+    good: string;
+    amount: number;
+    reserved: number;
+    fullyReserved: boolean;
+  };
+  type TaskStep =
+    | SupplyStep
+    | { type: 'deliver'; label: string; order: Order; supper: boolean }
+    | { type: 'stock' | 'join'; label: string };
+  function supplyStep(missing: Good): SupplyStep {
     const source = supplier(missing);
-    const ready = source?.plot.readyAt != null && source.plot.readyAt <= now;
+    const ripe = source?.plot.readyAt != null && source.plot.readyAt <= now;
     const local = source?.district.id === district.id;
     const amount =
-      source && ready ? productionAmount(source.plot, source.district, now) : 0;
+      source && ripe ? productionAmount(source.plot, source.district, now) : 0;
     const reserved =
-      source && ready ? reservedForCharter(source.plot, source.district) : 0;
+      source && ripe ? reservedForCharter(source.plot, source.district) : 0;
     const fullyReserved = reserved > 0 && reserved === amount;
     const good = GOODS[missing].toLowerCase();
     let label = `Visit ${BUILDINGS[producerFor(missing)].name.toLowerCase()}`;
     if (source && !local)
       label = `Visit ${districtName(source.district.id)} for ${good}`;
-    else if (source && ready) {
+    else if (source && ripe) {
       const verb = Object.keys(BUILDINGS[source.plot.kind].inputs).length
         ? 'Collect'
         : 'Harvest';
@@ -882,30 +950,74 @@ function TownGame() {
         ? `Load ${amount} ${good} for charter`
         : `${verb} ${amount} ${good}`;
     }
-    const button = (
-      <button
-        className="wb-primary"
-        disabled={unavailable}
-        onClick={() =>
-          source && ready && local
-            ? collectPlot(source.index, true)
-            : inspectSource(source)
-        }
-      >
-        {label}
-        <ArrowRight size={16} />
-      </button>
+    return {
+      type: 'supply',
+      good,
+      missing,
+      label,
+      amount,
+      reserved,
+      fullyReserved,
+      source,
+      collect: Boolean(ripe && local),
+    };
+  }
+
+  function orderStep(order: Order, supper = false): TaskStep {
+    const missing = (Object.keys(order.needs) as Good[]).find(
+      (good) => town.inventory[good] < (order.needs[good] ?? 0),
     );
-    if (!reserved) return button;
+    if (missing) return supplyStep(missing);
+    return {
+      label: supper ? 'Bring wheat to Bea' : 'Deliver order',
+      type: 'deliver',
+      order,
+      supper,
+    };
+  }
+
+  function runStep(step: TaskStep) {
+    switch (step.type) {
+      case 'deliver':
+        void act(
+          { type: 'deliver', slot: step.order.slot, id: step.order.id },
+          step.supper ? close : undefined,
+        );
+        break;
+      case 'stock':
+        void act({ type: 'stockCommons', district: district.id }, close);
+        break;
+      case 'join':
+        void act({ type: 'joinCommons', district: district.id }, () =>
+          show('commons'),
+        );
+        break;
+      case 'supply':
+        if (step.collect && step.source) collectPlot(step.source.index, true);
+        else inspectSource(step.source);
+        break;
+    }
+  }
+
+  function orderAction(order: Order, supper = false) {
+    const step = orderStep(order, supper);
+    const button = (
+      <StepButton
+        label={step.label}
+        busy={unavailable}
+        onClick={() => runStep(step)}
+      />
+    );
+    if (step.type !== 'supply' || !step.reserved) return button;
     return (
       <div className="wb-order-allocation">
         <small>
-          {fullyReserved
-            ? `Charter reserves all ${amount} ${good}. ${order.resident} still needs ${(order.needs[missing] ?? 0) - town.inventory[missing]}.`
-            : `${reserved} of ${amount} for charter cargo`}
+          {step.fullyReserved
+            ? `Charter reserves all ${step.amount} ${step.good}. ${order.resident} still needs ${(order.needs[step.missing] ?? 0) - town.inventory[step.missing]}.`
+            : `${step.reserved} of ${step.amount} for charter cargo`}
         </small>
         {button}
-        {fullyReserved && (
+        {step.fullyReserved && (
           <button className="wb-review-charter" onClick={() => show('charter')}>
             Review charter
           </button>
@@ -913,6 +1025,40 @@ function TownGame() {
       </div>
     );
   }
+
+  function greenPreparation(): TaskStep | undefined {
+    if (commons.stage === 'supper') return orderStep(orders[0], true);
+    if (commons.stage === 'invited')
+      return {
+        type: 'join',
+        label:
+          district.id === 0 ? 'Join Bea for supper' : 'Join the apple picnic',
+      };
+    if (commons.stage !== 'contribute') return undefined;
+    if (town.inventory.apples < COMMONS_APPLES) return supplyStep('apples');
+    return { type: 'stock', label: 'Bring two apples to the green' };
+  }
+
+  function openGreen(kind: CommonsKind) {
+    void act({ type: 'openCommons', district: district.id, kind }, close);
+  }
+
+  function visitGreen(choice: CommonsChoice) {
+    const place = commons.place;
+    if (place)
+      void act(
+        {
+          type: 'visitCommons',
+          district: district.id,
+          kind: place.kind,
+          choice,
+          visits: place.visits,
+        },
+        close,
+      );
+  }
+
+  const greenStep = greenPreparation();
 
   function visitGoal(goal: RegionalGoal) {
     const owner = town.districts[goal.district];
@@ -1171,10 +1317,12 @@ function TownGame() {
       <main
         className={`wb-game${motion ? '' : ' wb-still'}`}
         data-chartering={Boolean(currentCharter) || undefined}
+        data-tools-open={toolsOpen || undefined}
       >
         <TownMap
           town={town}
           heroCommand={heroCommand}
+          greenGuest={heroCommand?.greenGuest}
           atDestination={atDestination}
           onHeroArrive={heroArrived}
           onHeroComplete={heroFinished}
@@ -1191,6 +1339,7 @@ function TownGame() {
           now={now}
           onSelectPlot={selectPlot}
           onSelectCivic={() => show('civic')}
+          onSelectCommons={() => show('commons')}
           onSelectTrade={() => show('charter')}
           onSelectRegion={() => show('region')}
           onSelectGathering={() => show('gathering')}
@@ -1317,7 +1466,7 @@ function TownGame() {
               ))}
             </div>
           </aside>
-        ) : journal.active ? (
+        ) : journal.active && guide === null ? (
           <aside
             className="wb-ticket maya-outing-card"
             aria-label="Pinned Maya outing"
@@ -1361,6 +1510,26 @@ function TownGame() {
               </div>
             )}
           </aside>
+        ) : typeof guide !== 'number' ? (
+          <GreenStory
+            commons={commons}
+            folded={greenFolded}
+            onFold={setGreenFolded}
+            location={location}
+            home={district.id === 0}
+            busy={unavailable}
+            onMeet={visitGreen}
+            prepare={
+              greenStep && (
+                <StepButton
+                  label={greenStep.label}
+                  busy={unavailable}
+                  onClick={() => runStep(greenStep)}
+                />
+              )
+            }
+            onVisit={() => show('commons')}
+          />
         ) : (
           <aside
             className={`wb-ticket${folded ? ' wb-folded' : ''}`}
@@ -1415,6 +1584,9 @@ function TownGame() {
                 {orderAction(ticket)}
               </div>
             )}
+            <button className="green-back" onClick={() => setGuide('green')}>
+              Back to the village green
+            </button>
             {(town.harvests < 2 || (!trail.remaining && !folded)) && (
               <div className="maya-field-note">
                 {town.harvests < 2 && (
@@ -1473,61 +1645,86 @@ function TownGame() {
             <ChevronRight size={15} />
           </button>
         </div>
-        <nav className="wb-tools" aria-label="Town tools">
-          {tools.map((tool, i) => (
-            <button
-              key={tool.section}
-              disabled={unavailable}
-              onClick={() => show(tool.section)}
-              aria-keyshortcuts={String(i + 1)}
-              title={
-                tool.section === 'gathering'
-                  ? gatheringLabel
-                  : tool.section === 'districts' && region?.ready
-                    ? 'Your region is ready to commission a public work.'
-                    : undefined
-              }
-            >
-              <span className="wb-tool-art">
-                {tool.section === 'gathering' ? (
-                  <>
-                    <GatheringArt
-                      kind={gathering.active ?? gathering.choices[0]}
-                      className="wb-art"
-                    />
-                    <i
-                      className={`wb-gathering-badge${gathering.ready ? ' wb-gathering-ready' : ''}`}
-                    >
-                      {gatheringBadge}
-                    </i>
-                  </>
-                ) : (
-                  <Art name={tool.section} />
-                )}
-                {tool.section === 'districts' && region?.ready && (
-                  <i aria-hidden="true">
-                    <Flag size={10} />
-                  </i>
-                )}
-                {tool.section === 'orders' &&
-                  (claims > 0 || waitingCharter) && (
-                    <i
-                      aria-label={
-                        waitingCharter
-                          ? 'Charter ready to dispatch'
-                          : `${claims} ready to deliver`
-                      }
-                    >
-                      {waitingCharter ? <Flag size={10} /> : claims}
+        <nav
+          className="wb-tools"
+          aria-label="Town tools"
+          data-expanded={toolsOpen || undefined}
+        >
+          <button
+            className="wb-tools-toggle"
+            aria-label="Town tools"
+            aria-expanded={toolsOpen}
+            aria-controls="town-tool-list"
+            onClick={() => setToolsOpen(!toolsOpen)}
+          >
+            {toolsOpen ? (
+              <X size={18} />
+            ) : (
+              <>
+                <LayoutGrid size={18} /> Town tools
+              </>
+            )}
+          </button>
+          <div
+            id="town-tool-list"
+            className="wb-tools-items"
+            hidden={!toolsOpen}
+          >
+            {tools.map((tool, i) => (
+              <button
+                key={tool.section}
+                disabled={unavailable}
+                onClick={() => show(tool.section)}
+                aria-keyshortcuts={String(i + 1)}
+                title={
+                  tool.section === 'gathering'
+                    ? gatheringLabel
+                    : tool.section === 'districts' && region?.ready
+                      ? 'Your region is ready to commission a public work.'
+                      : undefined
+                }
+              >
+                <span className="wb-tool-art">
+                  {tool.section === 'gathering' ? (
+                    <>
+                      <GatheringArt
+                        kind={gathering.active ?? gathering.choices[0]}
+                        className="wb-art"
+                      />
+                      <i
+                        className={`wb-gathering-badge${gathering.ready ? ' wb-gathering-ready' : ''}`}
+                      >
+                        {gatheringBadge}
+                      </i>
+                    </>
+                  ) : (
+                    <Art name={tool.section} />
+                  )}
+                  {tool.section === 'districts' && region?.ready && (
+                    <i aria-hidden="true">
+                      <Flag size={10} />
                     </i>
                   )}
-              </span>
-              <span>{tool.label}</span>
-              {tool.section === 'gathering' && (
-                <span className="wb-sr">{gatheringLabel}</span>
-              )}
-            </button>
-          ))}
+                  {tool.section === 'orders' &&
+                    (claims > 0 || waitingCharter) && (
+                      <i
+                        aria-label={
+                          waitingCharter
+                            ? 'Charter ready to dispatch'
+                            : `${claims} ready to deliver`
+                        }
+                      >
+                        {waitingCharter ? <Flag size={10} /> : claims}
+                      </i>
+                    )}
+                </span>
+                <span>{tool.label}</span>
+                {tool.section === 'gathering' && (
+                  <span className="wb-sr">{gatheringLabel}</span>
+                )}
+              </button>
+            ))}
+          </div>
         </nav>
         <div className="wb-camera" aria-label="Map controls">
           <div>
@@ -1759,11 +1956,11 @@ function TownGame() {
                       <h3>{order.title}</h3>
                     </div>
                     <button
-                      className={`wb-pin${orderSlot === order.slot ? ' is-pinned' : ''}`}
-                      aria-pressed={orderSlot === order.slot}
+                      className={`wb-pin${guide === order.slot ? ' is-pinned' : ''}`}
+                      aria-pressed={guide === order.slot}
                       aria-label={`Pin ${order.title}`}
                       onClick={() => {
-                        setOrderSlot(order.slot);
+                        setGuide(order.slot);
                         setFolded(false);
                         close();
                       }}
@@ -1889,7 +2086,8 @@ function TownGame() {
               </div>
               <h3>{districtName(nextDistrict)}</h3>
               <p>
-                Claim six plots and a first harvest.{' '}
+                Give this neighborhood its own meeting place. It comes with an
+                empty green, six plots and a first harvest.{' '}
                 {districtSpecialty(nextDistrict) && (
                   <>
                     {GOODS[districtSpecialty(nextDistrict)!]} production is 25%
@@ -1929,6 +2127,31 @@ function TownGame() {
               </span>
               <ChevronRight size={16} />
             </button>
+          </Sheet>
+        )}
+
+        {section === 'commons' && (
+          <Sheet
+            title={
+              commons.place
+                ? COMMONS[commons.place.kind].name
+                : 'The village green'
+            }
+            context={location}
+            icon={<Leaf />}
+            close={close}
+          >
+            <CommonsView
+              location={location}
+              home={district.id === 0}
+              commons={commons}
+              busy={unavailable}
+              apples={town.inventory.apples}
+              prepareLabel={greenStep?.label}
+              onPrepare={() => greenStep && runStep(greenStep)}
+              onOpen={openGreen}
+              onVisit={visitGreen}
+            />
           </Sheet>
         )}
 
@@ -2080,20 +2303,20 @@ function TownGame() {
               <h3>Playing Willowbrook</h3>
               <p>
                 <Sprout size={16} />
-                Tap a path to walk Maya and Mochi there. Tap a ready building
-                and Maya will travel there to collect its batch. Select a
-                growing building or visit its producer from Storage to manage
-                upgrades.
+                Help each neighborhood make a place to meet. In Riverbend, bring
+                Bea wheat for supper, then choose a community kitchen or lantern
+                garden.
               </p>
               <p>
                 <Flag size={16} />
-                Fill resident orders to earn coins and level up. Build or
-                upgrade to increase production.
+                Visit the place you opened and choose a neighbor to spend time
+                with. The town remembers what they did together.
               </p>
               <p>
                 <Hand size={16} />
-                Drag to explore, or focus the map and use WASD to walk. Keys 1–5
-                open the town tools.
+                Tap a path or use WASD to walk Maya. Drag to explore. Town tools
+                holds your inventory, orders and building plans. Keys 1–5 open
+                those tools.
               </p>
             </div>
           </Sheet>

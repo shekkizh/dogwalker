@@ -1,10 +1,11 @@
 import { expect, test } from '@playwright/test';
+import { openTownTools, pinResidentOrder } from './town-tools';
 
 test('direct harvesting and a chosen gathering change the next crop payout', async ({
   page,
 }) => {
   await page.goto('/');
-  const tools = page.getByRole('navigation', { name: 'Town tools' });
+  const tools = await openTownTools(page);
   const dialog = page.getByRole('dialog');
   const events = tools.getByRole('button', { name: /Gatherings/ });
   await expect(events).toHaveAccessibleName(/3 of 5/);
@@ -31,6 +32,7 @@ test('direct harvesting and a chosen gathering change the next crop payout', asy
     name: /Apple orchard, plot 2, Ready to collect/,
   });
   await expect(orchard).toBeVisible({ timeout: 13000 });
+  await page.getByRole('button', { name: 'Hide story', exact: true }).click();
   await orchard.click();
   await expect(events).toHaveAccessibleName(/3 collections left/);
   await tools.getByRole('button', { name: 'Storage' }).click();
@@ -43,6 +45,7 @@ test('direct harvesting and a chosen gathering change the next crop payout', asy
   ).toBeEnabled();
   await page.keyboard.press('Escape');
   await page.reload();
+  await openTownTools(page);
   await events.click();
   await expect(
     dialog.getByRole('heading', { name: 'Growers’ picnic' }),
@@ -50,20 +53,20 @@ test('direct harvesting and a chosen gathering change the next crop payout', asy
   await expect(dialog.getByText('3 local collections left')).toBeVisible();
 });
 
-test('a new phone player can finish the pinned order without opening a panel', async ({
+test('a phone player can finish a pinned resident order from the map', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 600 });
   await page.goto('/');
-  const ticket = page.getByRole('complementary', {
-    name: 'Pinned resident order',
-  });
+  const ticket = await pinResidentOrder(page, 'The morning market');
+  await ticket.getByRole('button', { name: 'Resident order' }).click();
   await expect(ticket.getByText(/needs 1 more wheat/)).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await ticket.getByRole('button', { name: 'Harvest 3 wheat' }).click();
   await ticket.getByRole('button', { name: 'Deliver order' }).click();
   await expect(page.getByText(/Delivered to Bea!/)).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  const dock = page.getByRole('navigation', { name: 'Town tools' });
+  const dock = await openTownTools(page);
   const event = dock.getByRole('button', { name: /Gatherings/ });
   const bounds = await event.boundingBox();
   expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(320);
@@ -81,7 +84,7 @@ test('a regional charter reserves local harvests and trains the chosen destinati
 }) => {
   await page.goto('/');
   const dialog = page.getByRole('dialog');
-  const dock = page.getByRole('navigation', { name: 'Town tools' });
+  const dock = await openTownTools(page);
   async function openCharter() {
     await dock.getByRole('button', { name: /Orders/ }).click();
     await dialog
@@ -126,9 +129,7 @@ test('a regional charter reserves local harvests and trains the chosen destinati
     dialog.getByText('2 from this batch will load your trade charter.'),
   ).toBeVisible();
   await page.keyboard.press('Escape');
-  const ticket = page.getByRole('complementary', {
-    name: 'Pinned resident order',
-  });
+  const ticket = await pinResidentOrder(page, 'The morning market');
   await expect(ticket.getByText('2 of 3 for charter cargo')).toBeVisible();
   await ticket.getByRole('button', { name: 'Harvest 3 wheat' }).click();
   await expect(dialog).toHaveCount(0);
@@ -138,6 +139,7 @@ test('a regional charter reserves local harvests and trains the chosen destinati
     page.getByRole('button', { name: 'Dispatch charter' }),
   ).toHaveCount(0);
   await page.reload();
+  await openTownTools(page);
   await dock.getByRole('button', { name: 'Explore' }).click();
   await expect(
     dialog.getByRole('button', { name: /Clover Meadow.*Apples training \+1/ }),
@@ -178,15 +180,8 @@ for (const alternate of [false, true]) {
       JSON.stringify(town),
     );
     await page.goto('/');
-    const tools = page.getByRole('navigation', { name: 'Town tools' });
     const dialog = page.getByRole('dialog');
-    await tools.getByRole('button', { name: /Orders/ }).click();
-    await dialog
-      .getByRole('button', { name: 'Pin Bread for the ferry' })
-      .click();
-    const pinned = page.getByRole('complementary', {
-      name: 'Pinned resident order',
-    });
+    const pinned = await pinResidentOrder(page, 'Bread for the ferry');
     if (alternate) {
       await pinned
         .getByRole('button', { name: 'Visit Clover Meadow for bread' })
@@ -232,10 +227,8 @@ test('a hungry workshop at a Makers’ fair sends the player to the missing ingr
     JSON.stringify(town),
   );
   await page.goto('/');
-  await page
-    .getByRole('navigation', { name: 'Town tools' })
-    .getByRole('button', { name: /Gatherings/ })
-    .click();
+  const tools = await openTownTools(page);
+  await tools.getByRole('button', { name: /Gatherings/ }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByText('Bakery needs 2 more wheat.')).toBeVisible();
   await expect(dialog.getByText('Ready to start production')).toHaveCount(0);
@@ -317,6 +310,7 @@ test('a mastered charter offers a payout or an investment that opens a freight d
   });
   await expect(depot).toBeVisible();
   await page.reload();
+  await page.getByRole('button', { name: 'Hide story', exact: true }).click();
   await depot.click();
   await expect(
     dialog.getByRole('heading', { name: 'Regional trade charters' }),
@@ -330,7 +324,7 @@ test('a returning player gets a seven-day atlas recap with a route to a real har
   const firstVisit = new Date('2026-11-01T12:00:00Z');
   await page.clock.install({ time: firstVisit });
   await page.goto('/');
-  const tools = page.getByRole('navigation', { name: 'Town tools' });
+  const tools = await openTownTools(page);
   await tools.getByRole('button', { name: 'Explore' }).click();
   await expect(page.getByRole('heading', { name: /Back after/ })).toHaveCount(
     0,
@@ -346,10 +340,8 @@ test('a returning player gets a seven-day atlas recap with a route to a real har
   const returning = await context.newPage();
   await returning.clock.install({ time: new Date('2026-11-08T13:00:00Z') });
   await returning.goto('/');
-  await returning
-    .getByRole('navigation', { name: 'Town tools' })
-    .getByRole('button', { name: 'Explore' })
-    .click();
+  const returningTools = await openTownTools(returning);
+  await returningTools.getByRole('button', { name: 'Explore' }).click();
   const recap = returning.getByRole('region', { name: 'Back after 7 days' });
   await expect(
     recap.getByText('3 batches are ready across 1 district.'),
@@ -364,10 +356,8 @@ test('a returning player gets a seven-day atlas recap with a route to a real har
     }),
   ).toBeVisible();
   await returning.reload();
-  await returning
-    .getByRole('navigation', { name: 'Town tools' })
-    .getByRole('button', { name: 'Explore' })
-    .click();
+  await openTownTools(returning);
+  await returningTools.getByRole('button', { name: 'Explore' }).click();
   await expect(
     returning.getByRole('heading', { name: /Back after/ }),
   ).toHaveCount(0);
@@ -411,7 +401,7 @@ test('two local chapter goals open a guild, advance the atlas and supply a works
   }, JSON.stringify(town));
   await page.setViewportSize({ width: 375, height: 667 });
   await page.goto('/');
-  const tools = page.getByRole('navigation', { name: 'Town tools' });
+  const tools = await openTownTools(page);
   const dialog = page.getByRole('dialog');
   async function openAtlas() {
     await tools.getByRole('button', { name: 'Explore' }).click();
@@ -443,6 +433,7 @@ test('two local chapter goals open a guild, advance the atlas and supply a works
   ).toBeVisible();
   await page.keyboard.press('Escape');
   await page.reload();
+  await openTownTools(page);
   await openAtlas();
   await dialog
     .getByRole('button', { name: 'View public work in Clover Meadow' })
@@ -497,7 +488,7 @@ test('a full farming district can choose a market ferry and use its parcel for a
   }, JSON.stringify(town));
   await page.setViewportSize({ width: 320, height: 600 });
   await page.goto('/');
-  const dock = page.getByRole('navigation', { name: 'Town tools' });
+  const dock = await openTownTools(page);
   const dialog = page.getByRole('dialog');
   await dock.getByRole('button', { name: 'Explore' }).click();
   await dialog.getByRole('button', { name: /Regional atlas/ }).click();
@@ -515,9 +506,7 @@ test('a full farming district can choose a market ferry and use its parcel for a
     .click();
   await expect(dialog.getByText(/Market parcels 1\/1/)).toBeVisible();
   await dialog.getByRole('button', { name: 'Close panel' }).click();
-  const pinned = page.getByRole('complementary', {
-    name: 'Pinned resident order',
-  });
+  const pinned = await pinResidentOrder(page, town.orders[0].title);
   await expect(
     pinned.getByText('A market parcel covers 1 wheat.'),
   ).toBeVisible();
@@ -540,7 +529,7 @@ test('a watered orchard keeps its extra apple for a player returning a week late
       localStorage.setItem('willowbrook-town-v1', save);
   }, JSON.stringify(town));
   await page.goto('/');
-  const tools = page.getByRole('navigation', { name: 'Town tools' });
+  const tools = await openTownTools(page);
   const dialog = page.getByRole('dialog');
   await tools.getByRole('button', { name: 'Explore' }).click();
   await dialog.getByRole('button', { name: /Regional atlas/ }).click();
@@ -568,7 +557,7 @@ test('a watered orchard keeps its extra apple for a player returning a week late
   const returning = await context.newPage();
   await returning.clock.install({ time: new Date('2026-11-08T13:00:00Z') });
   await returning.goto('/');
-  const nav = returning.getByRole('navigation', { name: 'Town tools' });
+  const nav = await openTownTools(returning);
   await nav.getByRole('button', { name: 'Explore' }).click();
   const report = returning.getByRole('region', { name: 'Back after 7 days' });
   await expect(
