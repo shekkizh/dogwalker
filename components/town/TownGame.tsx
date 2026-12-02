@@ -1,22 +1,19 @@
 'use client';
 
 import {
-  createContext,
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useRef,
   useState,
   useSyncExternalStore,
-  type ReactNode,
 } from 'react';
 import Image from 'next/image';
-import { GameRouteLink } from '@/components/game-route-link';
 import {
   ArrowDownToLine,
   ArrowRight,
   ArrowUp,
+  BookOpen,
   Check,
   ChevronDown,
   ChevronRight,
@@ -79,6 +76,8 @@ import { useTown } from '@/lib/town/use-town';
 import { terrainArt } from '@/lib/town/landscape';
 import { createTownSound, type TownSoundCue } from '@/lib/town/sound';
 import TownMap from './TownMap';
+import { Feedback, TownSheet as Sheet } from './TownSheet';
+import { ResidentPortrait, TownArt as Art } from './TownArt';
 import { SaveTransfer } from './SaveTransfer';
 import { CharterSummary, TradeCharters } from './TradeCharters';
 import { CivicProject } from './CivicProject';
@@ -91,7 +90,17 @@ import {
   type RegionalGoal,
 } from './RegionalAtlas';
 import { GatheringArt, GatheringView } from './GatheringView';
+import { MayaJournal } from './MayaJournal';
+import { getMayaJournal, type MayaJournalStep } from '@/lib/town/maya-journal';
+import { heroJob } from '@/lib/town/hero-jobs';
+import { heroSitePoint } from '@/lib/town/hero-spots';
+import { mochiTrail, type TrailSpot } from '@/lib/town/mochi-trail';
+import type { Point as GroundPoint } from '@/lib/town/paths';
+import type { HeroCommand } from '@/lib/town/hero-route';
 import './town.css';
+import './player-hud.css';
+
+type PlayerCommand = HeroCommand & { destination?: string; customer?: string };
 
 type Section =
   | 'build'
@@ -103,7 +112,8 @@ type Section =
   | 'civic'
   | 'gathering'
   | 'charter'
-  | 'region';
+  | 'region'
+  | 'journal';
 const tools = [
   { section: 'build', label: 'Build' },
   { section: 'stock', label: 'Storage' },
@@ -114,6 +124,7 @@ const tools = [
 const actionCues: Partial<Record<TownAction['type'], TownSoundCue>> = {
   collect: 'collect',
   deliver: 'deliver',
+  deliverOuting: 'deliver',
   sell: 'deliver',
   build: 'build',
   upgrade: 'build',
@@ -140,7 +151,6 @@ const format = new Intl.NumberFormat('en-US');
 const producerFor = (good: Good) =>
   buildings.find((kind) => BUILDINGS[kind].good === good)!;
 
-const Feedback = createContext('');
 const compactQuery = '(max-width: 640px), (max-height: 560px)';
 function subscribeDisplay(callback: () => void) {
   const compact = window.matchMedia(compactQuery);
@@ -173,37 +183,6 @@ const defaultCompact = () => false;
 const defaultPreference = () => true;
 const savedSound = () => readPreference('sound');
 const savedMotion = () => readPreference('motion');
-
-function Art({ name, className = '' }: { name: string; className?: string }) {
-  return (
-    <Image
-      unoptimized
-      width={80}
-      height={80}
-      aria-hidden="true"
-      alt=""
-      draggable={false}
-      className={`wb-art ${className}`}
-      src={`/town/ui/${name}.webp`}
-    />
-  );
-}
-
-const portraitNames = new Set([
-  'Maya',
-  'Otis',
-  'Alma',
-  'June',
-  'Hazel',
-  'Theo',
-  'Bea',
-]);
-function ResidentPortrait({ resident }: { resident: string }) {
-  if (portraitNames.has(resident)) {
-    return <Art name={resident.toLowerCase()} className="wb-portrait" />;
-  }
-  return <span className="wb-monogram">{resident[0]}</span>;
-}
 
 function ParcelCredit({ offer, request }: { offer: Order; request: Order }) {
   const good = (Object.keys(request.needs) as Good[]).find(
@@ -261,62 +240,6 @@ function Ingredients({
         );
       })}
     </div>
-  );
-}
-
-function Sheet({
-  title,
-  context,
-  icon,
-  close,
-  children,
-}: {
-  title: string;
-  context?: string;
-  icon?: ReactNode;
-  close: () => void;
-  children: ReactNode;
-}) {
-  const feedback = useContext(Feedback);
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const node = ref.current;
-    const trigger = document.activeElement;
-    if (node && !node.open) node.showModal();
-    return () => {
-      node?.close();
-      if (trigger instanceof HTMLElement && trigger.isConnected)
-        trigger.focus({ preventScroll: true });
-    };
-  }, []);
-  return (
-    <dialog
-      className="wb-sheet"
-      ref={ref}
-      aria-labelledby="wb-dialog-title"
-      closedby="any"
-      onCancel={(event) => {
-        event.preventDefault();
-        close();
-      }}
-    >
-      <div className="wb-sheet-head">
-        {icon && <span className="wb-sheet-icon">{icon}</span>}
-        <div>
-          {context && <div className="wb-small-label">{context}</div>}
-          <h2 id="wb-dialog-title">{title}</h2>
-        </div>
-        <button className="wb-close" aria-label="Close panel" onClick={close}>
-          <X size={19} />
-        </button>
-      </div>
-      <div className="wb-sheet-body">
-        {children}
-        <output className="wb-panel-feedback" aria-live="polite">
-          {feedback}
-        </output>
-      </div>
-    </dialog>
   );
 }
 
@@ -394,8 +317,33 @@ function TownGame() {
     platformCargo?: number;
   } | null>(null);
   const working = useRef(false);
+  const sequence = useRef(0);
+  const trip = useRef<{
+    command: PlayerCommand;
+    generation: number;
+    finish: () => void;
+  } | null>(null);
+  const [heroCommand, setHeroCommand] = useState<PlayerCommand | null>(null);
+  const [atDestination, setAtDestination] = useState(false);
+  const [trailHunt, setTrailHunt] = useState<{
+    district: number;
+    serial: number;
+    missed: number | null;
+  } | null>(null);
+  const [handoff, setHandoff] = useState<{
+    district: number;
+    resident: string;
+    line: string;
+  } | null>(null);
+
   const audio = useRef<ReturnType<typeof createTownSound> | null>(null);
   const district = town.districts[town.activeDistrict];
+  const journal = useMemo(() => getMayaJournal(town), [town]);
+  const trail = useMemo(() => mochiTrail(town), [town]);
+  const hunting =
+    trailHunt?.district === district.id &&
+    trailHunt.serial === trail.serial &&
+    !trail.remaining;
   const freePlots = district.plots.flatMap((plot, index) =>
     plot ? [] : [index],
   );
@@ -475,6 +423,7 @@ function TownGame() {
   }
 
   function show(next: Section) {
+    if (working.current) return;
     playCue('open');
     if (next === 'build') setSelected(freePlots[0] ?? 0);
     setSection(next);
@@ -488,7 +437,8 @@ function TownGame() {
         event.metaKey ||
         event.ctrlKey ||
         section ||
-        !ready
+        !ready ||
+        working.current
       )
         return;
       if (
@@ -509,16 +459,88 @@ function TownGame() {
     return () => window.removeEventListener('keydown', onKey);
   }, [section, district, ready]);
 
-  async function act(
+  function clearTrip() {
+    trip.current = null;
+    setHeroCommand(null);
+    setAtDestination(false);
+    working.current = false;
+    setBusy(false);
+  }
+
+  useEffect(() => {
+    const current = trip.current;
+    if (
+      current &&
+      (current.generation !== town.generation ||
+        current.command.district !== town.activeDistrict)
+    )
+      clearTrip();
+  }, [town.generation, town.activeDistrict]);
+
+  useEffect(() => {
+    if (!handoff) return;
+    const timer = window.setTimeout(() => setHandoff(null), 3600);
+    return () => window.clearTimeout(timer);
+  }, [handoff]);
+
+  function beginTrip(
+    command: Omit<PlayerCommand, 'id' | 'district'>,
+    finish: () => void,
+    locked = true,
+  ) {
+    if (!ready || working.current) return;
+    playCue();
+    const next = { ...command, id: ++sequence.current, district: district.id };
+    trip.current = {
+      command: next,
+      generation: town.generation,
+      finish,
+    };
+    working.current = locked;
+    setBusy(locked);
+    setAtDestination(false);
+    setHeroCommand(next);
+    setHandoff(null);
+    setToast(null);
+    setFocusPlot(null);
+    close();
+  }
+
+  function heroArrived(id: number) {
+    const current = trip.current;
+    if (!current || current.command.id !== id) return;
+    setAtDestination(true);
+  }
+
+  function heroFinished(id: number) {
+    const current = trip.current;
+    if (!current || current.command.id !== id) return;
+    clearTrip();
+    if (
+      current.generation === town.generation &&
+      current.command.district === town.activeDistrict
+    )
+      current.finish();
+  }
+
+  function walkTo(point: GroundPoint) {
+    beginTrip(
+      { point, activity: 'walk', label: 'Walking with Mochi' },
+      () => {},
+      false,
+    );
+  }
+
+  async function execute(
     action: TownAction,
     after?: (result: ActionResult) => void,
+    orderedFrom?: Town,
   ) {
-    if (working.current || !ready) return;
     working.current = true;
-    playCue();
     setBusy(true);
+    let committed: ActionResult | undefined;
     try {
-      const result = await perform(action);
+      const result = await perform(action, orderedFrom);
       setToast((previous) => ({
         id: (previous?.id ?? 0) + 1,
         origin: section,
@@ -527,7 +549,29 @@ function TownGame() {
       if (result.ok) {
         const cue = actionCues[action.type];
         if (cue) audio.current?.play(cue);
-        after?.(result);
+        if (action.type === 'deliver' && orderedFrom) {
+          const customer = orderedFrom.orders[action.slot];
+          const line = customer.needs.bread
+            ? 'Still warm. You made my morning!'
+            : customer.needs.apples
+              ? 'Just in time for our picnic!'
+              : customer.needs.wheat
+                ? 'The mill can open. Thank you, Maya!'
+                : 'Just what I needed. Thanks, Maya!';
+          setHandoff({
+            district: orderedFrom.activeDistrict,
+            resident: customer.resident,
+            line,
+          });
+        }
+        if (action.type === 'deliverOuting' && orderedFrom) {
+          setHandoff({
+            district: orderedFrom.activeDistrict,
+            resident: 'Bea',
+            line: 'Keep the crooked heel, Maya. That piece is yours.',
+          });
+        }
+        committed = result;
       }
     } catch {
       setToast((previous) => ({
@@ -540,6 +584,138 @@ function TownGame() {
       working.current = false;
       setBusy(false);
     }
+    if (committed) after?.(committed);
+  }
+
+  function act(action: TownAction, after?: (result: ActionResult) => void) {
+    if (working.current || !ready) return;
+    const job = heroJob(town, action);
+    if (!job) {
+      if (trip.current) clearTrip();
+      playCue();
+      return execute(action, after);
+    }
+    const point = heroSitePoint(district.terrain, district.id, job.target);
+    beginTrip(
+      {
+        point,
+        activity: job.activity,
+        label: job.label,
+        atSite: true,
+        destination: job.destination,
+        customer:
+          action.type === 'deliver'
+            ? town.orders[action.slot]?.resident
+            : action.type === 'deliverOuting'
+              ? 'Bea'
+              : undefined,
+      },
+      () => {
+        if (section && !after) setSection(section);
+        void execute(action, after, town);
+      },
+    );
+  }
+
+  function investigate(spot: TrailSpot) {
+    if (!hunting || working.current) return;
+    const goodLead = spot.node === trail.correct.node;
+    beginTrip(
+      {
+        point: spot.point,
+        activity: 'sniff',
+        label: 'Following the scent',
+        destination: spot.name,
+        atSite: true,
+      },
+      () => {
+        if (goodLead) {
+          setTrailHunt(null);
+          void execute(
+            {
+              type: 'sniffTrail',
+              serial: trail.serial,
+              district: district.id,
+              spot: spot.node,
+            },
+            undefined,
+            town,
+          );
+        } else {
+          setTrailHunt({
+            district: district.id,
+            serial: trail.serial,
+            missed: spot.node,
+          });
+          setToast({
+            id: sequence.current,
+            ok: true,
+            origin: null,
+            message:
+              'Mochi sniffs, then swivels his ears toward the other trail.',
+          });
+        }
+      },
+    );
+  }
+
+  function openTrail(districtId: number) {
+    setTrailHunt({
+      district: districtId,
+      serial: town.trail.finds,
+      missed: null,
+    });
+    setToast(null);
+    close();
+  }
+
+  function startHunt() {
+    if (!working.current && !trail.remaining) openTrail(district.id);
+  }
+
+  function journalStep(step: MayaJournalStep) {
+    if (step.kind === 'handoff' && journal.active) {
+      if (!town.inventory.bread) {
+        inspectSource(supplier('bread', step.district) ?? supplier('bread'));
+      } else if (district.id !== step.district) {
+        void act({ type: 'visit', district: step.district }, () =>
+          show('journal'),
+        );
+      } else {
+        void act(
+          {
+            type: 'deliverOuting',
+            id: journal.active.outing.id,
+            district: step.district,
+          },
+          close,
+        );
+      }
+      return;
+    }
+    if (step.kind === 'scent') {
+      if (district.id === step.district) openTrail(district.id);
+      else
+        void act({ type: 'visit', district: step.district }, () =>
+          openTrail(step.district),
+        );
+      return;
+    }
+    if (step.kind === 'collect' && step.good) {
+      const source = supplier(step.good, step.district);
+      if (
+        source &&
+        source.district.id === district.id &&
+        source.plot.readyAt != null &&
+        source.plot.readyAt <= now
+      )
+        collectPlot(source.index, true);
+      else inspectSource(source);
+      return;
+    }
+    const next = step.kind === 'gather' ? 'gathering' : 'orders';
+    if (step.district === district.id) show(next);
+    else void act({ type: 'visit', district: step.district }, () => show(next));
   }
 
   function collectPlot(index: number, center = false) {
@@ -565,6 +741,7 @@ function TownGame() {
   }
 
   function selectPlot(index: number) {
+    if (working.current) return;
     const plot = district.plots[index];
     if (plot?.readyAt != null && plot.readyAt <= now) {
       collectPlot(index);
@@ -647,6 +824,21 @@ function TownGame() {
       void act({ type: 'visit', district: source.district.id }, inspect);
     else inspect();
   }
+
+  const outingStep = journal.active?.outing.steps[journal.active.stepIndex];
+  const outingProducer =
+    outingStep?.kind === 'collect' && outingStep.good
+      ? supplier(outingStep.good, outingStep.district)
+      : undefined;
+  const collectsNow =
+    outingProducer?.district.id === district.id &&
+    outingProducer.plot.readyAt != null &&
+    outingProducer.plot.readyAt <= now;
+  const needsLoaf = outingStep?.kind === 'handoff' && !town.inventory.bread;
+  const outingWait = Math.max(
+    0,
+    Math.ceil(((outingProducer?.plot.readyAt ?? now) - now) / 1000),
+  );
 
   function findGoods(good: Good, restrictedDistrict?: number) {
     inspectSource(supplier(good, restrictedDistrict));
@@ -981,13 +1173,26 @@ function TownGame() {
       >
         <TownMap
           town={town}
+          heroCommand={heroCommand}
+          atDestination={atDestination}
+          onHeroArrive={heroArrived}
+          onHeroComplete={heroFinished}
+          onWalk={walkTo}
+          customer={handoff?.resident ?? heroCommand?.customer}
+          handoff={handoff}
+          scentSpots={
+            hunting && !heroCommand
+              ? trail.choices.filter((s) => s.node !== trailHunt?.missed)
+              : []
+          }
+          onSniff={investigate}
           districtIndex={district.id}
           now={now}
           onSelectPlot={selectPlot}
-          onSelectCivic={() => setSection('civic')}
-          onSelectTrade={() => setSection('charter')}
-          onSelectRegion={() => setSection('region')}
-          onSelectGathering={() => setSection('gathering')}
+          onSelectCivic={() => show('civic')}
+          onSelectTrade={() => show('charter')}
+          onSelectRegion={() => show('region')}
+          onSelectGathering={() => show('gathering')}
           harvestReward={harvestReward}
           zoom={zoom}
           resetViewKey={viewKey}
@@ -997,10 +1202,27 @@ function TownGame() {
         />
         <div className="wb-edge" aria-hidden="true" />
         <header className="wb-top">
-          <div className="wb-brand">
-            <Art name="crest" />
+          <div className="wb-brand wb-player-brand">
+            <button
+              className="maya-portrait"
+              aria-label="Open Maya’s field journal"
+              disabled={unavailable}
+              onClick={() => show('journal')}
+            >
+              <Art name="maya" />
+              <span aria-hidden="true">
+                <BookOpen size={11} />
+              </span>
+            </button>
             <div>
               <h1>Willowbrook</h1>
+              <button
+                className="maya-journal-link"
+                onClick={() => show('journal')}
+                disabled={unavailable}
+              >
+                Maya’s journal <ChevronRight size={11} />
+              </button>
               <div className="wb-level">
                 <span>Level {level.level}</span>
                 <progress
@@ -1035,6 +1257,7 @@ function TownGame() {
             <button
               className="wb-setting-btn"
               aria-label="Town settings"
+              disabled={unavailable}
               onClick={() => show('settings')}
             >
               <Settings size={20} />
@@ -1042,54 +1265,167 @@ function TownGame() {
           </div>
         </header>
 
-        <aside
-          className={`wb-ticket${folded ? ' wb-folded' : ''}`}
-          aria-label="Pinned resident order"
-        >
-          <button
-            className="wb-ticket-cap"
-            aria-expanded={!folded}
-            aria-controls="wb-ticket-body"
-            onClick={() => setFolded(!folded)}
+        {heroCommand && heroCommand.activity !== 'walk' ? (
+          <aside
+            className="wb-ticket maya-activity-card"
+            data-north={heroCommand.point[1] < 53 || undefined}
+            aria-label="Maya’s current action"
           >
-            <Feather size={15} />
-            <span>Resident order</span>
-            <ChevronDown size={16} className="wb-fold-arrow" />
-          </button>
-          {folded && compact && (
-            <div className="wb-pocket-order" id="wb-ticket-body">
-              <div>
-                <ResidentPortrait resident={ticket.resident} />
-                <span>
-                  <strong>{ticket.resident}</strong>
-                  {outstanding.length
-                    ? ` needs ${outstanding.join(' and ')}`
-                    : '’s order is ready'}
-                </span>
-              </div>
-              <ParcelCredit offer={ticket} request={town.orders[ticket.slot]} />
-              {orderAction(ticket)}
+            <div className="maya-card-title">
+              <PawPrint size={14} /> Maya &amp; Mochi
             </div>
-          )}
-          {!folded && (
-            <div className="wb-ticket-body" id="wb-ticket-body">
-              <div className="wb-resident">
-                <ResidentPortrait resident={ticket.resident} />
+            <output className="maya-command-text">
+              <strong>
+                {atDestination ? heroCommand.label : 'On the way'}
+              </strong>
+              <small>{heroCommand.destination ?? heroCommand.label}</small>
+            </output>
+            {!atDestination && (
+              <button className="maya-quiet" onClick={clearTrip}>
+                Cancel trip
+              </button>
+            )}
+          </aside>
+        ) : hunting ? (
+          <aside
+            className="wb-ticket maya-scent-card"
+            aria-label="Mochi’s trail"
+          >
+            <div className="maya-card-title">
+              <PawPrint size={15} /> Mochi’s trail{' '}
+              <button
+                aria-label="Leave the scent trail"
+                onClick={() => setTrailHunt(null)}
+              >
+                <X size={14} />
+              </button>
+            </div>
+            <p>{trail.clue}</p>
+            <div className="maya-scent-choices">
+              {trail.choices.map((spot) => (
+                <button
+                  key={spot.node}
+                  disabled={trailHunt?.missed === spot.node || unavailable}
+                  onClick={() => investigate(spot)}
+                >
+                  {spot.name}
+                  <ChevronRight size={12} />
+                </button>
+              ))}
+            </div>
+          </aside>
+        ) : journal.active ? (
+          <aside
+            className="wb-ticket maya-outing-card"
+            aria-label="Pinned Maya outing"
+          >
+            <div className="maya-card-title">
+              <BookOpen size={14} /> Maya’s outing
+            </div>
+            <strong>{journal.active.outing.title}</strong>
+            <small>
+              {journal.active.ready
+                ? 'Ready to write in your journal'
+                : `Step ${journal.active.stepIndex + 1} of ${journal.active.outing.steps.length}`}
+              {outingWait > 0 &&
+                outingProducer &&
+                ` · ${BUILDINGS[outingProducer.plot.kind].name} ready in ${outingWait}s`}
+            </small>
+            <button
+              className="wb-primary"
+              disabled={unavailable}
+              onClick={() =>
+                journal.active?.ready
+                  ? show('journal')
+                  : journal.active &&
+                    journalStep(
+                      journal.active.outing.steps[journal.active.stepIndex],
+                    )
+              }
+            >
+              {journal.active.ready
+                ? 'Collect keepsake'
+                : needsLoaf
+                  ? 'Visit the bakery'
+                  : journal.active.outing.steps[journal.active.stepIndex].label}
+              <ArrowRight size={15} />
+            </button>
+            {outingWait > 0 && !trail.remaining && (
+              <div className="maya-field-note">
+                <button onClick={startHunt} disabled={unavailable}>
+                  <PawPrint size={13} /> Follow a scent
+                </button>
+              </div>
+            )}
+          </aside>
+        ) : (
+          <aside
+            className={`wb-ticket${folded ? ' wb-folded' : ''}`}
+            aria-label="Pinned resident order"
+          >
+            <button
+              className="wb-ticket-cap"
+              aria-expanded={!folded}
+              aria-controls="wb-ticket-body"
+              onClick={() => setFolded(!folded)}
+            >
+              <Feather size={15} />
+              <span>Resident order</span>
+              <ChevronDown size={16} className="wb-fold-arrow" />
+            </button>
+            {folded && compact && (
+              <div className="wb-pocket-order" id="wb-ticket-body">
                 <div>
-                  <small>From {ticket.resident}</small>
-                  <h2>{ticket.title}</h2>
+                  <ResidentPortrait resident={ticket.resident} />
+                  <span>
+                    <strong>{ticket.resident}</strong>
+                    {outstanding.length
+                      ? ` needs ${outstanding.join(' and ')}`
+                      : '’s order is ready'}
+                  </span>
                 </div>
+                <ParcelCredit
+                  offer={ticket}
+                  request={town.orders[ticket.slot]}
+                />
+                {orderAction(ticket)}
               </div>
-              <Ingredients needs={ticket.needs} inventory={town.inventory} />
-              <div className="wb-ticket-reward">
-                <small>Reward</small>
-                <Rewards order={ticket} />
+            )}
+            {!folded && (
+              <div className="wb-ticket-body" id="wb-ticket-body">
+                <div className="wb-resident">
+                  <ResidentPortrait resident={ticket.resident} />
+                  <div>
+                    <small>From {ticket.resident}</small>
+                    <h2>{ticket.title}</h2>
+                  </div>
+                </div>
+                <Ingredients needs={ticket.needs} inventory={town.inventory} />
+                <div className="wb-ticket-reward">
+                  <small>Reward</small>
+                  <Rewards order={ticket} />
+                </div>
+                <ParcelCredit
+                  offer={ticket}
+                  request={town.orders[ticket.slot]}
+                />
+                {orderAction(ticket)}
               </div>
-              <ParcelCredit offer={ticket} request={town.orders[ticket.slot]} />
-              {orderAction(ticket)}
-            </div>
-          )}
-        </aside>
+            )}
+            {(town.harvests < 2 || (!trail.remaining && !folded)) && (
+              <div className="maya-field-note">
+                {town.harvests < 2 && (
+                  <span>Tap a path to walk with Mochi.</span>
+                )}
+                {!trail.remaining && (
+                  <button onClick={startHunt} disabled={unavailable}>
+                    <PawPrint size={13} /> Follow a scent
+                  </button>
+                )}
+              </div>
+            )}
+          </aside>
+        )}
         {saveWarning && (
           <output className="wb-storage-alert">{saveWarning}</output>
         )}
@@ -1119,7 +1455,11 @@ function TownGame() {
               </button>
             </div>
           )}
-          <button onClick={() => show('districts')} title="Explore districts">
+          <button
+            disabled={unavailable}
+            onClick={() => show('districts')}
+            title="Explore districts"
+          >
             <span className="wb-compass">
               <Compass size={27} strokeWidth={1.5} />
             </span>
@@ -1134,6 +1474,7 @@ function TownGame() {
           {tools.map((tool, i) => (
             <button
               key={tool.section}
+              disabled={unavailable}
               onClick={() => show(tool.section)}
               aria-keyshortcuts={String(i + 1)}
               title={
@@ -1577,10 +1918,7 @@ function TownGame() {
                 </small>
               )}
             </div>
-            <button
-              className="wb-civic-link"
-              onClick={() => setSection('civic')}
-            >
+            <button className="wb-civic-link" onClick={() => show('civic')}>
               <Flag size={17} />
               <span>
                 <b>{location} town works</b>
@@ -1588,14 +1926,6 @@ function TownGame() {
               </span>
               <ChevronRight size={16} />
             </button>
-            <GameRouteLink className="wb-walk" href="/walk">
-              <Art name="maya" />
-              <span>
-                <b>Walk with Maya &amp; Mochi</b>
-                <small>Finish a city walk for 35 coins and 14 XP.</small>
-              </span>
-              <ArrowRight size={17} />
-            </GameRouteLink>
           </Sheet>
         )}
 
@@ -1663,6 +1993,46 @@ function TownGame() {
           </Sheet>
         )}
 
+        {section === 'journal' && (
+          <Sheet
+            title="Maya’s journal"
+            context={location}
+            icon={<BookOpen />}
+            close={close}
+          >
+            <MayaJournal
+              journal={journal}
+              collectsNow={collectsNow}
+              needsLoaf={needsLoaf}
+              busy={unavailable}
+              onAction={(action) => void act(action)}
+              onStep={journalStep}
+            />
+            <section className="maya-journal-trail">
+              <div>
+                <PawPrint size={23} />
+                <h3>Mochi’s trail</h3>
+              </div>
+              <p>
+                {trail.remaining
+                  ? `Finish ${trail.remaining} more town ${trail.remaining === 1 ? 'job' : 'jobs'} to pick up another scent.`
+                  : 'Mochi’s nose is twitching. Read the clue and choose where to look.'}
+              </p>
+              {trail.lastName && (
+                <small>
+                  Last find · {trail.lastName} · {town.trail.finds}{' '}
+                  {town.trail.finds === 1 ? 'discovery' : 'discoveries'}
+                </small>
+              )}
+              {!trail.remaining && (
+                <button className="wb-primary" onClick={startHunt}>
+                  Follow a scent <PawPrint size={15} />
+                </button>
+              )}
+            </section>
+          </Sheet>
+        )}
+
         {section === 'settings' && (
           <Sheet
             title="Town settings"
@@ -1707,8 +2077,10 @@ function TownGame() {
               <h3>Playing Willowbrook</h3>
               <p>
                 <Sprout size={16} />
-                Tap a ready building to collect its batch. Select a growing
-                building or visit its producer from Storage to manage upgrades.
+                Tap a path to walk Maya and Mochi there. Tap a ready building
+                and Maya will travel there to collect its batch. Select a
+                growing building or visit its producer from Storage to manage
+                upgrades.
               </p>
               <p>
                 <Flag size={16} />
@@ -1717,15 +2089,10 @@ function TownGame() {
               </p>
               <p>
                 <Hand size={16} />
-                Drag to explore. Use the zoom controls for a closer look. Keys
-                1–5 open the town tools.
+                Drag to explore, or focus the map and use WASD to walk. Keys 1–5
+                open the town tools.
               </p>
             </div>
-            <GameRouteLink className="wb-subtle-link" href="/walk">
-              <PawPrint size={15} />
-              City walks with Maya &amp; Mochi
-              <ArrowRight size={14} />
-            </GameRouteLink>
           </Sheet>
         )}
 

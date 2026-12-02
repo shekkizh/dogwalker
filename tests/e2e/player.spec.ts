@@ -61,7 +61,7 @@ test('a new phone player can finish the pinned order without opening a panel', a
   await expect(ticket.getByText(/needs 1 more wheat/)).toBeVisible();
   await ticket.getByRole('button', { name: 'Harvest 3 wheat' }).click();
   await ticket.getByRole('button', { name: 'Deliver order' }).click();
-  await expect(page.getByText(/Delivered to Maya!/)).toBeVisible();
+  await expect(page.getByText(/Delivered to Bea!/)).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   const dock = page.getByRole('navigation', { name: 'Town tools' });
   const event = dock.getByRole('button', { name: /Gatherings/ });
@@ -338,7 +338,9 @@ test('a returning player gets a seven-day atlas recap with a route to a real har
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: /Bakery, plot 3/ }).click();
   await page.getByRole('button', { name: 'Make bread' }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: /Bakery, plot 3, In production/ }),
+  ).toBeVisible();
   await page.close();
 
   const returning = await context.newPage();
@@ -356,7 +358,11 @@ test('a returning player gets a seven-day atlas recap with a route to a real har
     .getByRole('button', { name: 'Visit the wheat field in Riverbend' })
     .click();
   await returning.getByRole('button', { name: 'Collect 3 wheat' }).click();
-  await expect(returning.getByRole('dialog')).toHaveCount(0);
+  await expect(
+    returning.getByRole('button', {
+      name: /Wheat field, plot 1, In production/,
+    }),
+  ).toBeVisible();
   await returning.reload();
   await returning
     .getByRole('navigation', { name: 'Town tools' })

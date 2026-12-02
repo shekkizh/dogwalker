@@ -1,4 +1,19 @@
 import {
+  emptyTrail,
+  validTrail,
+  finishTrail,
+  type TrailRecord,
+} from './mochi-trail.ts';
+import {
+  emptyJournal,
+  journalAction,
+  progressOuting,
+  validJournal,
+  type JournalAction,
+  type MayaJournalState,
+} from './maya-journal.ts';
+export { getMayaJournal } from './maya-journal.ts';
+import {
   canUseRegionalWork,
   emptyNetwork,
   getRegion,
@@ -116,6 +131,7 @@ export interface Plot {
   level: number;
   readyAt: number | null;
   cycleMs?: number;
+  revision?: number;
   irrigated?: true;
 }
 
@@ -205,10 +221,10 @@ export interface Town {
   delivered: number;
   harvests: number;
   built: number;
-  walks: number;
-  pendingWalks: string[];
   trade: TradeBoard | null;
   region: RegionState | null;
+  journal: MayaJournalState;
+  trail: TrailRecord;
 }
 
 export interface TradeStop {
@@ -233,6 +249,8 @@ export interface TradeBoard {
 }
 
 export type TownAction =
+  | JournalAction
+  | { type: 'sniffTrail'; district: number; serial: number; spot: number }
   | { type: 'build'; plot: number; kind: BuildingKind; district?: number }
   | { type: 'collect' | 'produce' | 'upgrade'; plot: number; district?: number }
   | {
@@ -254,8 +272,6 @@ export type TownAction =
       round: number;
       kind: GatheringKind;
     }
-  | { type: 'beginWalk'; token: string }
-  | { type: 'walkReward'; token: string }
   | { type: 'expand' }
   | { type: 'visit'; district: number };
 
@@ -285,13 +301,13 @@ export function salePrice(good: Good) {
 }
 const REQUESTS: Record<Good, [string, string][]> = {
   wheat: [
-    ['Maya', 'The morning market'],
+    ['Bea', 'The morning market'],
     ['Otis', 'Flour for the mill'],
     ['Alma', 'A basket for the inn'],
   ],
   apples: [
     ['June', 'Orchard picnic'],
-    ['Maya', 'A treat for Mochi'],
+    ['Hazel', 'A treat for Mochi'],
     ['Hazel', 'Sunday apple pie'],
   ],
   bread: [
@@ -690,10 +706,10 @@ export function createTown(now: number): Town {
     delivered: 0,
     harvests: 0,
     built: 0,
-    walks: 0,
-    pendingWalks: [],
     trade: null,
     region: null,
+    journal: emptyJournal(),
+    trail: emptyTrail(),
   };
 }
 
@@ -978,6 +994,18 @@ function advanceGathering(
   return { ...gathering, progress };
 }
 
+export function plotChangedDuringJob(
+  before: Plot | null | undefined,
+  after: Plot | null | undefined,
+) {
+  return (
+    before?.kind !== after?.kind ||
+    before?.level !== after?.level ||
+    before?.readyAt !== after?.readyAt ||
+    (before?.revision ?? 0) !== (after?.revision ?? 0)
+  );
+}
+
 function replacePlot(
   town: Town,
   districtId: number,
@@ -987,7 +1015,10 @@ function replacePlot(
 ) {
   const districts = town.districts.slice();
   const plots = districts[districtId].plots.slice();
-  plots[index] = plot;
+  // An idle workshop can start and finish an entire batch while another tab
+  // is asleep, returning to exactly the same kind, level and null deadline.
+  const revision = (plots[index]?.revision ?? 0) + 1;
+  plots[index] = { ...plot, revision };
   const district = { ...districts[districtId], plots };
   districts[districtId] = {
     ...district,
@@ -1002,6 +1033,7 @@ export function applyAction(
   now: number,
 ): Transition {
   const result = transitionTown(town, action, now);
+  progressOuting(town, result, action);
   if (!result.ok || result.town === town || !town.region) return result;
   const next = regionalProgress(town, action);
   if (next !== town.region && next) {
@@ -1017,6 +1049,27 @@ function transitionTown(
   action: TownAction,
   now: number,
 ): Transition {
+  if (
+    action.type === 'startOuting' ||
+    action.type === 'deliverOuting' ||
+    action.type === 'abandonOuting' ||
+    action.type === 'claimOuting' ||
+    action.type === 'wearKeepsake'
+  )
+    return journalAction(town, action);
+  if (action.type === 'sniffTrail') {
+    const find = finishTrail(town, action);
+    if (!find) return reject(town, 'That scent has faded.');
+    return commit(
+      town,
+      {
+        trail: find.trail,
+        coins: town.coins + find.coins,
+        xp: town.xp + find.xp,
+      },
+      find.message,
+    );
+  }
   if (action.type === 'commissionWork') {
     const region = getRegion(town);
     if (
@@ -1233,34 +1286,6 @@ function transitionTown(
         districts,
       },
       `${project.title} complete! Harvests here now pay ${3 + project.harvestBonus} coins.`,
-    );
-  }
-  if (action.type === 'beginWalk') {
-    if (!action.token || action.token.length > 80)
-      return reject(town, 'Start a new walk.');
-    if (town.pendingWalks.includes(action.token))
-      return { ok: true, town, message: 'Walk started.' };
-    // Keep abandoned walks from accumulating in a long-running town.
-    return commit(
-      town,
-      { pendingWalks: [...town.pendingWalks.slice(-15), action.token] },
-      'Walk started.',
-    );
-  }
-  if (action.type === 'walkReward') {
-    if (!town.pendingWalks.includes(action.token))
-      return reject(town, 'This walk has no pending town reward.');
-    return commit(
-      town,
-      {
-        pendingWalks: town.pendingWalks.filter(
-          (token) => token !== action.token,
-        ),
-        walks: town.walks + 1,
-        xp: town.xp + 14,
-        coins: town.coins + 35,
-      },
-      'Good walk! +35 town coins · +14 XP',
     );
   }
   if (action.type === 'visit') {
@@ -1519,6 +1544,7 @@ function validPlot(value: unknown) {
     Object.hasOwn(BUILDINGS, value.kind) &&
     whole(value.level) &&
     value.level > 0 &&
+    (value.revision === undefined || whole(value.revision)) &&
     (whole(value.readyAt) || value.readyAt === null) &&
     (value.irrigated === undefined ||
       (value.irrigated === true &&
@@ -1653,8 +1679,9 @@ export function decodeTown(raw: string | null): Town | null {
     const value: unknown = JSON.parse(raw);
     if (!record(value) || value.version !== 1 || !record(value.inventory))
       return null;
-    if (typeof value.walks === 'undefined') value.walks = 0;
-    if (typeof value.pendingWalks === 'undefined') value.pendingWalks = [];
+    // Old city walks already credited the town balances when completed.
+    delete value.walks;
+    delete value.pendingWalks;
     if (typeof value.generation === 'undefined') value.generation = 0;
     const counts = [
       'revision',
@@ -1665,7 +1692,6 @@ export function decodeTown(raw: string | null): Town | null {
       'delivered',
       'harvests',
       'built',
-      'walks',
     ];
     const inventory = value.inventory;
     if (
@@ -1732,12 +1758,19 @@ export function decodeTown(raw: string | null): Town | null {
       !value.orders.every(validOrder)
     )
       return null;
+    const town = value as unknown as Town;
+    if (value.trail === undefined) town.trail = emptyTrail();
     if (
-      !Array.isArray(value.pendingWalks) ||
-      !value.pendingWalks.every((t) => typeof t === 'string' && t.length <= 80)
+      !validTrail(town.trail) ||
+      (town.trail.last && !town.districts[town.trail.last.district])
     )
       return null;
-    const town = value as unknown as Town;
+    if (value.journal === undefined) town.journal = emptyJournal();
+    if (!validJournal(town.journal, town.districts)) return null;
+    for (const order of town.orders) {
+      if (order.resident === 'Maya')
+        order.resident = order.title === 'A treat for Mochi' ? 'Hazel' : 'Bea';
+    }
     if (!validNetworks(town.districts)) return null;
     if (
       value.region === undefined ||

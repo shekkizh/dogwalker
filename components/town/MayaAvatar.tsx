@@ -1,0 +1,448 @@
+'use client';
+
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import Image from 'next/image';
+import { Bell, Compass, Flower2, Lamp, Leaf, Wheat } from 'lucide-react';
+import type { Point } from '@/lib/town/paths';
+import { heroFootpaths } from '@/lib/town/hero-spots';
+import { KEEPSAKES, type KeepsakeId } from '@/lib/town/maya-journal';
+import {
+  heroTravelMs,
+  planHeroRoute,
+  sampleHeroRoute,
+  type HeroActivity,
+  type HeroCommand,
+  type HeroRoute,
+} from '@/lib/town/hero-route';
+import './hero.css';
+
+type Phase = 'idle' | 'walking' | 'working';
+interface Pose {
+  phase: Phase;
+  activity: HeroActivity | 'rest';
+  label: string;
+}
+const resting: Pose = {
+  phase: 'idle',
+  activity: 'rest',
+  label: 'Maya & Mochi',
+};
+const actions: Record<
+  Exclude<HeroActivity, 'walk'>,
+  { duration: number; title: string }
+> = {
+  harvest: {
+    duration: 740,
+    title: 'Harvesting',
+  },
+  pick: {
+    duration: 740,
+    title: 'Picking apples',
+  },
+  bake: {
+    duration: 820,
+    title: 'Baking',
+  },
+  deliver: {
+    duration: 720,
+    title: 'Delivering',
+  },
+  build: {
+    duration: 860,
+    title: 'Building',
+  },
+  celebrate: {
+    duration: 840,
+    title: 'Celebrating',
+  },
+  sniff: {
+    duration: 880,
+    title: 'Mochi is sniffing',
+  },
+  milk: {
+    duration: 780,
+    title: 'Milking',
+  },
+  churn: {
+    duration: 810,
+    title: 'Making cheese',
+  },
+};
+const keepsakes = {
+  wheat: { color: '#e6bd52', Icon: Wheat },
+  leaf: { color: '#82bd60', Icon: Leaf },
+  bell: { color: '#cc8060', Icon: Bell },
+  wheel: { color: '#7fadd7', Icon: Flower2 },
+  lantern: { color: '#ec8467', Icon: Lamp },
+  compass: { color: '#c4aa67', Icon: Compass },
+} satisfies Record<KeepsakeId, { color: string; Icon: typeof Wheat }>;
+const imageUrl = (name: string) => '/town/life/' + name + '.webp';
+const memoryKey = (district: number, generation: number, terrain: number) =>
+  `willowbrook-maya:${generation}:${district}:${terrain}`;
+
+/** Vary Mochi's glances and Maya's pats while keeping their feet at rest. */
+function animateRest(sprite: HTMLImageElement) {
+  let animation: Animation;
+  let disposed = false;
+  function play() {
+    if (disposed) return;
+    const pause = 0.13 + Math.random() * 0.26;
+    const glance = Math.random() < 0.42;
+    const frames = glance ? [0, 3, 2, 3, 0] : [0, 1, 2, 1, 0];
+    const offsets = [0, pause, pause + 0.13, pause + 0.36, pause + 0.52];
+    animation = sprite.animate(
+      frames.map((frame, i) => ({
+        transform: `translateX(-${frame * 25}%)`,
+        easing: 'steps(1, end)',
+        offset: offsets[i],
+      })),
+      { duration: 2700 + Math.random() * 2500 },
+    );
+    animation.onfinish = play;
+    if (document.hidden) animation.pause();
+  }
+  function visibility() {
+    if (document.hidden) animation.pause();
+    else animation.play();
+  }
+  play();
+  document.addEventListener('visibilitychange', visibility);
+  return () => {
+    disposed = true;
+    document.removeEventListener('visibilitychange', visibility);
+    animation.cancel();
+  };
+}
+
+interface Journey {
+  id: number;
+  route: HeroRoute;
+  travel: number;
+  elapsed: number;
+  workElapsed: number;
+  arrived: boolean;
+  finished: boolean;
+}
+
+export interface MayaAvatarProps {
+  districtId: number;
+  terrain: number;
+  aspect: number;
+  mirrored: boolean;
+  reducedMotion: boolean;
+  command: HeroCommand | null;
+  onArrive: (id: number) => void;
+  onComplete: (id: number) => void;
+  onPosition?: (point: Point) => void;
+  keepsake?: string | null;
+  generation?: number;
+}
+
+function Character({
+  districtId,
+  generation = 0,
+  terrain,
+  aspect,
+  mirrored,
+  reducedMotion,
+  command,
+  onArrive,
+  onComplete,
+  onPosition,
+  keepsake,
+}: MayaAvatarProps) {
+  const network = heroFootpaths[terrain];
+  const home = network.points[0];
+  const element = useRef<HTMLElement>(null);
+  const sprite = useRef<HTMLImageElement>(null);
+  const ground = useRef<Point>(home);
+  const direction = useRef(1);
+  const journey = useRef<Journey | null>(null);
+  const [pose, setPose] = useState<Pose>(resting);
+  const [failedFilm, setFailedFilm] = useState<{
+    id: number | null;
+    name: string;
+  } | null>(null);
+  const latest = useRef({
+    command,
+    onArrive,
+    onComplete,
+    onPosition,
+    reducedMotion,
+  });
+  const commandId = command?.district === districtId ? command.id : null;
+  const key = memoryKey(districtId, generation, terrain);
+
+  useLayoutEffect(() => {
+    const walking = new window.Image();
+    walking.src = imageUrl('maya-walk');
+  }, []);
+
+  useLayoutEffect(() => {
+    if (pose.phase === 'idle' && !reducedMotion && sprite.current)
+      return animateRest(sprite.current);
+  }, [pose.phase, reducedMotion]);
+
+  useLayoutEffect(() => {
+    latest.current = {
+      command,
+      onArrive,
+      onComplete,
+      onPosition,
+      reducedMotion,
+    };
+  }, [command, onArrive, onComplete, onPosition, reducedMotion]);
+
+  useLayoutEffect(() => {
+    let point = home;
+    try {
+      const saved: unknown = JSON.parse(localStorage.getItem(key) ?? 'null');
+      if (
+        Array.isArray(saved) &&
+        saved.length === 2 &&
+        saved.every(
+          (n) =>
+            typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= 100,
+        )
+      )
+        point = [saved[0], saved[1]];
+    } catch {
+      /* Storage may be unavailable. Commands still operate from the live position. */
+    }
+    ground.current = point;
+    const actor = element.current;
+    if (actor) place(actor, point, direction.current, mirrored);
+    latest.current.onPosition?.(point);
+    const save = () => {
+      try {
+        localStorage.setItem(key, JSON.stringify(ground.current));
+      } catch {
+        /* Keep the in-memory position. */
+      }
+    };
+    window.addEventListener('pagehide', save);
+    return () => {
+      window.removeEventListener('pagehide', save);
+      save();
+    };
+  }, [key, home, mirrored]);
+
+  useLayoutEffect(() => {
+    const actor = element.current;
+    const request = latest.current.command;
+    if (!actor || commandId === null || !request) {
+      journey.current = null;
+      setPose(resting);
+      return;
+    }
+    let job = journey.current;
+    if (!job || job.id !== commandId) {
+      const route = planHeroRoute(
+        network,
+        ground.current,
+        request.point,
+        aspect,
+        request.activity !== 'walk' || request.atSite,
+      );
+      job = {
+        id: commandId,
+        route,
+        travel: heroTravelMs(route),
+        elapsed: 0,
+        workElapsed: 0,
+        arrived: false,
+        finished: false,
+      };
+      journey.current = job;
+    }
+    const run = job;
+    if (run.finished) return;
+    const task = request.activity === 'walk' ? null : actions[request.activity];
+    const destination = run.route.points[run.route.points.length - 1];
+    if (task) {
+      const preload = new window.Image();
+      preload.src = imageUrl('maya-' + request.activity);
+    }
+    const walking: Pose = {
+      phase: 'walking',
+      activity: 'walk',
+      label: 'walking',
+    };
+    const working: Pose = {
+      phase: 'working',
+      activity: request.activity,
+      label: task?.title ?? request.label,
+    };
+    setPose(run.arrived ? working : walking);
+    let last = performance.now(),
+      nextNotify = 0;
+    let frame: number | null = null;
+    let disposed = false;
+    function position(p: Point, facing: number, force = false) {
+      ground.current = p;
+      if (facing) direction.current = facing;
+      place(actor!, p, direction.current, mirrored);
+      const stamp = performance.now();
+      if (force || stamp >= nextNotify) {
+        latest.current.onPosition?.(p);
+        nextNotify = stamp + 66;
+      }
+    }
+    const finish = () => {
+      if (disposed || run.finished) return;
+      run.finished = true;
+      try {
+        localStorage.setItem(key, JSON.stringify(ground.current));
+      } catch {
+        /* May be private browsing. */
+      }
+      setPose(resting);
+      latest.current.onComplete(run.id);
+    };
+    function update(stamp: number) {
+      frame = null;
+      if (disposed || document.hidden || run.finished) return;
+      const dt = Math.max(0, stamp - last);
+      last = stamp;
+      if (!run.arrived) {
+        run.elapsed += dt;
+        const part =
+          latest.current.reducedMotion || run.travel === 0
+            ? 1
+            : Math.min(1, run.elapsed / run.travel);
+        const sample = sampleHeroRoute(run.route, part);
+        position(
+          part === 1 ? destination : sample.point,
+          sample.facing,
+          part === 1,
+        );
+        if (part === 1) {
+          run.arrived = true;
+          if (task) setPose(working);
+          latest.current.onArrive(run.id);
+          if (!task) {
+            finish();
+            return;
+          }
+        }
+      } else {
+        run.workElapsed += dt;
+        const duration = latest.current.reducedMotion ? 140 : task!.duration;
+        if (run.workElapsed >= duration) {
+          finish();
+          return;
+        }
+      }
+      if (!disposed && !run.finished) frame = requestAnimationFrame(update);
+    }
+    function sync() {
+      if (frame != null) cancelAnimationFrame(frame);
+      frame = null;
+      last = performance.now();
+      if (!document.hidden && !run.finished && !disposed)
+        frame = requestAnimationFrame(update);
+    }
+    document.addEventListener('visibilitychange', sync);
+    sync();
+    return () => {
+      disposed = true;
+      if (frame != null) cancelAnimationFrame(frame);
+      document.removeEventListener('visibilitychange', sync);
+    };
+  }, [commandId, aspect, mirrored, network, key]);
+
+  const task =
+    pose.activity !== 'rest' && pose.activity !== 'walk'
+      ? actions[pose.activity]
+      : null;
+  const preferred =
+    'maya-' + (pose.activity === 'rest' ? 'pause' : pose.activity);
+  const missing = failedFilm?.name === preferred && failedFilm.id === commandId;
+  const film = missing ? 'maya-pause' : preferred;
+  const frames = film === 'maya-walk' ? 6 : 4;
+  const charmId =
+    keepsake && Object.hasOwn(keepsakes, keepsake)
+      ? (keepsake as KeepsakeId)
+      : null;
+  const charm = charmId ? keepsakes[charmId] : null;
+  const charmName = charmId ? KEEPSAKES[charmId].name : null;
+  const style = {
+    '--hero-frames': frames,
+    '--hero-cadence': task ? `${task.duration}ms` : '0.62s',
+    '--hero-accent': charm?.color ?? '#e5c783',
+  } as CSSProperties;
+  return (
+    <figure
+      ref={element}
+      className="wb-hero"
+      data-actor="maya"
+      data-phase={pose.phase}
+      data-activity={pose.activity}
+      data-still={reducedMotion || undefined}
+      data-keepsake={keepsake ?? undefined}
+      style={style}
+      aria-label={`Maya and Mochi, ${pose.phase === 'idle' ? 'resting' : pose.label}${charmName ? ', wearing ' + charmName : ''}`}
+    >
+      <div className="wb-hero-figure">
+        <span className="wb-hero-shadow" />
+        <div className="wb-hero-face">
+          <div className="wb-hero-frame">
+            <Image
+              data-missing-pose={missing || undefined}
+              ref={sprite}
+              unoptimized
+              loading="eager"
+              draggable={false}
+              alt=""
+              width={frames * 100}
+              height={100}
+              src={imageUrl(film)}
+              key={film}
+              onError={() => {
+                if (film !== 'maya-pause')
+                  setFailedFilm({ id: commandId, name: preferred });
+              }}
+            />
+          </div>
+          {charm && (
+            <span className="wb-hero-charm" title={charmName ?? undefined}>
+              <charm.Icon size={9} />
+            </span>
+          )}
+        </div>
+        <span className="wb-hero-name">
+          {charm && <charm.Icon size={11} />}Maya &amp; Mochi
+        </span>
+        {pose.phase === 'working' && (
+          <span className="wb-hero-task">{pose.label}</span>
+        )}
+      </div>
+    </figure>
+  );
+}
+
+function place(
+  actor: HTMLElement,
+  point: Point,
+  facing: number,
+  mirrored: boolean,
+) {
+  const x = mirrored ? 100 - point[0] : point[0];
+  actor.style.transform = `translate3d(${x}cqw, ${point[1]}cqh, 0)`;
+  actor.style.setProperty(
+    '--hero-facing',
+    String(facing * (mirrored ? -1 : 1)),
+  );
+  actor.style.setProperty('--hero-depth', String(Math.round(point[1]) + 3));
+  actor.dataset.x = point[0].toFixed(3);
+  actor.dataset.y = point[1].toFixed(3);
+}
+
+export function MayaAvatar(props: MayaAvatarProps) {
+  return (
+    <Character
+      key={`${props.generation ?? 0}:${props.districtId}:${props.terrain}`}
+      {...props}
+    />
+  );
+}

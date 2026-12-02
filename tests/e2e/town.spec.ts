@@ -16,7 +16,7 @@ test('a resident delivery funds a new district and its buildings survive reload'
   await pinned.getByRole('button', { name: 'Harvest 3 wheat' }).click();
   await pinned.getByRole('button', { name: 'Deliver order' }).click();
   await expect(
-    page.getByText('Delivered to Maya!', { exact: false }),
+    page.getByText('Delivered to Bea!', { exact: false }),
   ).toBeVisible();
 
   await page.getByRole('button', { name: /Bakery, plot 3/ }).click();
@@ -29,6 +29,7 @@ test('a resident delivery funds a new district and its buildings survive reload'
     .getByRole('article')
     .filter({ has: page.getByRole('heading', { name: 'Orchard picnic' }) });
   await picnic.getByRole('button', { name: 'Deliver order' }).click();
+  await expect(dialog(page).getByText(/Delivered to June!/)).toBeVisible();
   await page.keyboard.press('Escape');
   await tools(page).getByRole('button', { name: 'Explore' }).click();
   await dialog(page)
@@ -92,9 +93,7 @@ test('a compact screen keeps the toolbar, settings and harvest reachable', async
   await expect(sounds).not.toBeChecked();
   const motion = dialog(page).getByRole('switch', { name: 'World animations' });
   await expect(motion).not.toBeChecked();
-  const walkingSprite = page
-    .locator('.wb-traveller[data-actor="maya-walk"] img')
-    .first();
+  const walkingSprite = page.locator('.wb-hero[data-actor="maya"] img').first();
   const playingAnimations = () =>
     walkingSprite.evaluate((sprite) => sprite.getAnimations().length);
   await expect.poll(playingAnimations).toBe(0);
@@ -112,25 +111,4 @@ test('a compact screen keeps the toolbar, settings and harvest reachable', async
   await expect(
     tools(page).getByRole('button', { name: 'Storage' }),
   ).toBeFocused();
-});
-
-test('a player can leave the town for a 3D walk and return with town progress', async ({
-  page,
-}) => {
-  const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.message));
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Harvest 3 wheat' }).click();
-  await tools(page).getByRole('button', { name: 'Explore' }).click();
-  await dialog(page)
-    .getByRole('link', { name: /Walk with Maya/ })
-    .click();
-  await expect(page).toHaveURL(/\/walk$/);
-  await page.getByRole('link', { name: /← Willowbrook/ }).click();
-  await expect(page).toHaveURL(/\/$/);
-  await tools(page).getByRole('button', { name: 'Storage' }).click();
-  await expect(
-    dialog(page).getByRole('button', { name: /5 Wheat Wheat field/ }),
-  ).toBeVisible();
-  expect(errors).toEqual([]);
 });

@@ -4,7 +4,8 @@ Willowbrook is a single-player browser game about growing a riverside town with 
 
 ## Playing
 
-- Select a building to collect its batch, start a recipe, or upgrade its output. Fields, orchards and dairies restart after collection. The bakery uses wheat and the creamery uses milk.
+- Tap a path to walk Maya and Mochi there. Select a ripe crop or choose a job and Maya walks to the site, works, then collects or spends the goods. You can cancel a job while she’s on the way. Fields, orchards and dairies restart after collection. The bakery uses wheat and the creamery uses milk.
+- Open **Maya’s journal** to choose a personal outing. Its next step stays pinned on the map, and finishing the story earns a keepsake Maya can wear. **Follow a scent** lets you read Mochi’s clue and choose where to investigate while a batch is baking. Two more harvests, deliveries or builds open his next optional trail. When an outing calls for a scent, Mochi can follow it immediately in that district.
 - Deliver resident orders or sell surplus goods from Storage. New orders draw on the production chains available in your town.
 - Use Build to develop an open plot. Explore opens the district atlas. New districts add six sites and a local production specialty. Town works builds landmarks and permanently increases the local harvest payout.
 - Prepare a gathering by collecting or starting production locally. Host a picnic, makers’ fair or lantern walk to change the next four local collections. Each gathering earns its own illustrated scene on the map.
@@ -12,8 +13,7 @@ Willowbrook is a single-player browser game about growing a riverside town with 
 - At freight mastery, keep the full payout or invest in a freight platform. Express platforms speed up new production cycles. Cooperative platforms help supply charter cargo.
 - Open the Regional Atlas in Explore to develop links between your districts. Fulfill both local goals and choose what the partners will build together. Canals move irrigation water, guilds supply workshop ingredients, and market ferries bring parcels for resident orders. Each commission opens a new chapter. The ledger preserves your place during time away.
 - Each commission adds permanent storage for its service. An irrigated crop left for another growing cycle holds one extra good until collection. After time away, the atlas can take you straight to a waiting harvest. Towns with more than eight districts can search their atlas by name.
-- Select **Walk with Maya & Mochi** in Explore for the original 3D walks. A completed walk earns town coins and XP.
-- Drag the map, use the zoom controls, or use the arrow keys while a map control has focus. Keys **1–5** open the town tools. **Escape** closes a panel.
+- Drag the map or use the zoom controls. With a map control focused, **WASD** walks Maya and the arrow keys pan. Keys **1–5** open the town tools. **Escape** closes a panel.
 
 The town saves to this browser after each action. Settings can export the town as a JSON file or restore it on another browser. Restoring shows the incoming town for confirmation and keeps a recoverable copy of the previous town. Production uses real-world time, including time spent away. A completed batch waits for collection. Districts, building upgrades and civic projects can keep growing after the introductory unlocks.
 
@@ -26,9 +26,9 @@ npm ci
 npm run dev
 ```
 
-Open the local address printed by the dev server. The town lives at `/` and the 3D city walks live at `/walk`. For a production build, run `npm run build` followed by `npm start`.
+Open the local address printed by the dev server. The town and its outings share the root page. For a production build, run `npm run build` followed by `npm start`.
 
-Vercel builds both routes as static pages using the checked-in `vercel.json`. To reproduce that export locally, run `WILLOWBROOK_STATIC=1 npm run build`. The pages and game assets are in `dist/client`.
+Vercel serves the static town from `dist/client`. To reproduce the export, run `WILLOWBROOK_STATIC=1 npm run build`. Bookmarks for the retired city game redirect to town.
 
 ## Checking a change
 
@@ -41,6 +41,6 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-The unit tests cover the economy, regional campaigns, route variety and save recovery. Playwright plays through production, expansion and trade, checks narrow-screen controls, and travels into a city walk and back. Set `WILLOWBROOK_E2E_PRODUCTION=1` after building to exercise the production bundle locally. Set `WILLOWBROOK_LIFE_SOAK=1` for the longer movement check and `WILLOWBROOK_PERF=1` for constrained-phone and paused-rendering measurements in Chromium. The CI workflow installs Chromium with its system dependencies on Linux.
+The unit tests cover the economy, regional campaigns, route variety and save recovery. Playwright plays through production, expansion, trade and journal outings. It checks narrow-screen controls, animation timing and conflicts between browser tabs. Set `WILLOWBROOK_E2E_PRODUCTION=1` after building to exercise the production bundle locally. Set `WILLOWBROOK_LIFE_SOAK=1` for the longer movement check and `WILLOWBROOK_PERF=1` for constrained-phone load and touch-pan measurements in Chromium. The CI workflow installs Chromium with its system dependencies on Linux.
 
 The town artwork ships as local WebP assets and the town synthesizes its sound cues in the browser. Source prompts and interface atlas specifications are in [the art notes](docs/art-direction.md).

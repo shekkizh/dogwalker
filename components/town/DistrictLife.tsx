@@ -13,7 +13,6 @@ import { districtPaths, type Network, type Point } from '@/lib/town/paths';
 
 type Ground = keyof (typeof districtPaths)[number];
 type Actor =
-  | 'maya-walk'
   | 'gardener'
   | 'baker'
   | 'sheep'
@@ -45,16 +44,6 @@ type ActorProfile = {
 };
 
 const profiles: Record<Actor, ActorProfile> = {
-  'maya-walk': {
-    walk: 'maya-walk',
-    frames: 6,
-    cadence: 0.78,
-    speed: 1.7,
-    idle: 'maya-pause',
-    idlePeriod: 2.4,
-    interest: 'green',
-    pause: [2.1, 7],
-  },
   gardener: {
     walk: 'gardener',
     frames: 4,
@@ -139,13 +128,6 @@ const profiles: Record<Actor, ActorProfile> = {
 
 const casts: readonly CastMember[][] = [
   [
-    {
-      actor: 'maya-walk',
-      ground: 'people',
-      start: 0,
-      home: [39, 58],
-      width: 4.2,
-    },
     { actor: 'ferry', ground: 'water', start: 0, home: [68, 26], width: 5.3 },
     { actor: 'ducks', ground: 'water', start: 12, home: [14, 24], width: 3.3 },
     { actor: 'swallow', ground: 'sky', start: 0, home: [51, 32], width: 2.1 },
@@ -169,13 +151,6 @@ const casts: readonly CastMember[][] = [
   ],
   [
     { actor: 'train', ground: 'rail', start: 0, home: [40, 27], width: 14 },
-    {
-      actor: 'maya-walk',
-      ground: 'people',
-      start: 0,
-      home: [45, 58],
-      width: 3.6,
-    },
     { actor: 'gardener', ground: 'people', home: [24, 39], width: 3.1 },
   ],
 ];
@@ -704,11 +679,7 @@ export function DistrictLife({
       actor:
         networkWork === 'guild' || networkWork === 'ferry'
           ? 'baker'
-          : networkWork === 'canal'
-            ? 'gardener'
-            : terrain === 1
-              ? 'maya-walk'
-              : 'gardener',
+          : 'gardener',
       ground: 'people',
       role: 'public-work',
       home: [55, 61],

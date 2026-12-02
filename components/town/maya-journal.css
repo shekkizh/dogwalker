@@ -1,0 +1,228 @@
+.mj-journal {
+  display: grid;
+  gap: 14px;
+  color: #34463b;
+}
+.mj-heading,
+.mj-card-heading,
+.mj-offer-foot,
+.mj-offer-foot > span,
+.mj-reward {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.mj-heading img {
+  border-radius: 50%;
+  background: #e4e9dc;
+}
+.mj-heading h3,
+.mj-card h4,
+.mj-keepsakes h4 {
+  margin: 0;
+  color: #2e4437;
+  font-family: Georgia, serif;
+}
+.mj-heading h3 {
+  font-size: 1.45rem;
+}
+.mj-heading p,
+.mj-heading small,
+.mj-card-heading small,
+.mj-preview small,
+.mj-reward small,
+.mj-tasks small,
+.mj-keepsake small {
+  display: block;
+  margin: 0;
+  color: #5b6d5f;
+  font-size: 0.76rem;
+}
+.mj-heading p {
+  font-weight: 650;
+}
+.mj-offers,
+.mj-current {
+  display: grid;
+  gap: 12px;
+}
+.mj-card,
+.mj-finish,
+.mj-keepsakes {
+  border: 1px solid #d2d5bf;
+  border-radius: 14px;
+  padding: 15px;
+  background: #fffbee;
+}
+.mj-card:nth-child(2) {
+  background: #f1f6eb;
+}
+.mj-card-heading img {
+  object-fit: contain;
+}
+.mj-card h4,
+.mj-keepsakes h4 {
+  font-size: 1.15rem;
+}
+.mj-card p,
+.mj-summary,
+.mj-tasks p,
+.mj-leave-confirm p,
+.mj-keepsake p {
+  font-size: 0.86rem;
+  line-height: 1.43;
+  margin: 0.45rem 0;
+}
+.mj-preview {
+  padding-left: 1.25rem;
+  margin: 0.65rem 0;
+  font-size: 0.79rem;
+  line-height: 1.45;
+}
+.mj-preview small {
+  display: inline;
+}
+.mj-offer-foot {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  border-top: 1px solid #d9ddcc;
+  padding-top: 9px;
+}
+.mj-offer-foot > span {
+  font-size: 0.76rem;
+  font-weight: 650;
+  gap: 5px;
+}
+.mj-pin {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #f1dfad;
+  color: #71562d;
+}
+.mj-pin-leaf,
+.mj-pin-compass {
+  background: #dbe8ce;
+  color: #345838;
+}
+.mj-pin-lantern,
+.mj-pin-bell {
+  background: #f6d7bf;
+  color: #7a3d24;
+}
+.mj-journal .mj-start,
+.mj-journal .mj-secondary,
+.mj-keepsake button,
+.mj-leave-confirm button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 40px;
+  padding: 4px 10px;
+  border-radius: 9px;
+  border: 1px solid #bfcdb6;
+  font-size: 0.8rem;
+  font-weight: 650;
+  background: #fffdf4;
+  color: #34493c;
+}
+.mj-journal .mj-start {
+  color: white;
+  background: #405f45;
+  border-color: #405f45;
+}
+.mj-secondary {
+  justify-self: start;
+}
+.mj-tasks {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.mj-tasks li {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 9px;
+  border: 1px solid #d6dbcd;
+  border-radius: 10px;
+  font-size: 0.86rem;
+}
+.mj-step-mark {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #e3e8db;
+  font-size: 0.72rem;
+  font-weight: 700;
+  flex: 0 0 auto;
+}
+.mj-tasks li.mj-step-now {
+  background: #edf4e7;
+  border-color: #a6b79e;
+}
+.mj-follow {
+  margin-top: 5px;
+}
+.mj-finish {
+  display: grid;
+  gap: 7px;
+}
+.mj-finish blockquote {
+  margin: 0;
+  font:
+    italic 1rem/1.5 Georgia,
+    serif;
+}
+.mj-reward {
+  margin: 3px 0;
+  font-weight: 650;
+  font-size: 0.88rem;
+}
+.mj-leave-confirm button + button {
+  margin-left: 6px;
+}
+.mj-keepsake {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding-top: 11px;
+  font-size: 0.84rem;
+}
+.mj-keepsake p {
+  font-size: 0.78rem;
+}
+.mj-keepsake button[aria-pressed='true'] {
+  color: #325237;
+  background: #e7efdd;
+}
+@media (max-width: 390px) {
+  .mj-card,
+  .mj-keepsakes {
+    padding: 10px;
+  }
+  .mj-keepsake {
+    gap: 5px;
+  }
+}
+
+.mj-archive {
+  margin-top: 5px;
+  font-size: 0.78rem;
+}
+.mj-archive summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.mj-archive div {
+  margin-top: 7px;
+}

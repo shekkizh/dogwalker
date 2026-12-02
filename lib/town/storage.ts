@@ -51,7 +51,6 @@ export function replaceTownSave(
     ...incoming,
     revision: previous.revision + 1,
     generation: previous.generation + 1,
-    pendingWalks: [],
   };
   try {
     const oldBackup = storage.getItem(RESTORE_BACKUP_KEY);

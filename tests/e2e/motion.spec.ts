@@ -1,33 +1,41 @@
 import { expect, test } from '@playwright/test';
 
-test('Maya uses six registered steps while traveling, stops at a destination and honors reduced motion', async ({
+test('Maya waits for direction, walks with six registered steps, then works at the actual plot', async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/');
-  const maya = page.locator('[data-actor="maya-walk"]').first();
-  await expect(maya).toHaveAttribute('data-activity', 'traveling');
-  // Seek through this journey's real gait, independently of its randomly
-  // chosen destination, speed and the display's refresh rate.
-  const sample = await maya.evaluate((actor) => {
+  const maya = page.locator('.wb-hero[data-actor="maya"]');
+  await expect(maya).toHaveCount(1);
+  await expect(maya).toHaveAttribute('data-phase', 'idle');
+  const position = () =>
+    maya.evaluate((actor) => [
+      actor.getAttribute('data-x'),
+      actor.getAttribute('data-y'),
+    ]);
+  const before = await position();
+  await page.waitForTimeout(160);
+  expect(await position()).toEqual(before);
+  const restingFrames = await maya.locator('img').evaluate((sprite) => {
+    const idle = sprite.getAnimations()[0];
+    const effect = idle.effect as KeyframeEffect;
+    return effect.getKeyframes().map((frame) => frame.transform);
+  });
+  expect(new Set(restingFrames).size).toBeGreaterThan(2);
+  await page
+    .getByRole('button', { name: /Wheat field, plot 1, Ready to collect/ })
+    .click();
+  await expect(maya).toHaveAttribute('data-phase', 'walking');
+  const seen = await maya.evaluate((actor) => {
     const sprite = actor.querySelector('img')!;
-    const animations = actor.getAnimations({ subtree: true });
-    const route = actor
-      .getAnimations()
-      .find((a) =>
-        (a.effect as KeyframeEffect).getKeyframes().some((k) => k.transform),
-      )!;
+    const stride = sprite.getAnimations()[0];
     const width = sprite.parentElement!.getBoundingClientRect().width;
-    const duration = Number(route.effect!.getTiming().duration);
-    const poses = (
-      sprite.getAnimations()[0].effect as KeyframeEffect
-    ).getKeyframes();
-    const seen = new Set<number>();
-    for (const a of animations) a.pause();
-    for (const pose of poses.slice(0, 6)) {
-      sprite.getAnimations()[0].currentTime =
-        duration * pose.computedOffset + 0.01;
-      seen.add(
+    const duration = Number(stride.effect!.getTiming().duration);
+    const frames = [];
+    stride.pause();
+    for (let i = 0; i < 6; i++) {
+      stride.currentTime = (duration * (i + 0.1)) / 6;
+      frames.push(
         Math.round(
           Math.abs(
             new DOMMatrixReadOnly(getComputedStyle(sprite).transform).m41,
@@ -35,31 +43,110 @@ test('Maya uses six registered steps while traveling, stops at a destination and
         ),
       );
     }
-    function at(t: number) {
-      route.currentTime = t * duration;
-      const m = new DOMMatrixReadOnly(getComputedStyle(actor).transform);
-      return [m.m41, m.m42];
-    }
-    const start = at(0),
-      end = at(0.97);
-    route.finish();
-    return {
-      poses: [...seen].sort((a, b) => a - b),
-      distance: Math.hypot(end[0] - start[0], end[1] - start[1]),
-    };
+    stride.play();
+    return frames;
   });
-  expect(sample.poses).toEqual([0, 1, 2, 3, 4, 5]);
-  expect(sample.distance).toBeGreaterThan(1);
-  await expect(maya).toHaveAttribute('data-activity', /working|waiting/);
-  const resting = await maya.evaluate((e) => getComputedStyle(e).transform);
-  await page.waitForTimeout(120);
-  expect(await maya.evaluate((e) => getComputedStyle(e).transform)).toBe(
-    resting,
-  );
+  expect(seen).toEqual([0, 1, 2, 3, 4, 5]);
+  await expect(maya).toHaveAttribute('data-phase', 'working');
+  await expect(maya).toHaveAttribute('data-activity', 'harvest');
+  const harvestFilm = await maya.locator('img').evaluate((sprite) => {
+    const animation = sprite.getAnimations()[0];
+    const timing = animation.effect!.getTiming();
+    const width = sprite.parentElement!.getBoundingClientRect().width;
+    const frames = [];
+    animation.pause();
+    for (let i = 0; i < 4; i++) {
+      animation.currentTime = (Number(timing.duration) * (i + 0.1)) / 4;
+      frames.push(
+        Math.round(
+          Math.abs(
+            new DOMMatrixReadOnly(getComputedStyle(sprite).transform).m41,
+          ) / width,
+        ),
+      );
+    }
+    animation.play();
+    return { frames, loops: timing.iterations };
+  });
+  expect(harvestFilm).toEqual({ frames: [0, 1, 2, 3], loops: 1 });
+  expect(await position()).not.toEqual(before);
+  await expect(maya).toHaveAttribute('data-phase', 'idle');
+  const settled = await position();
+  await page.waitForTimeout(160);
+  expect(await position()).toEqual(settled);
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await expect(maya).toHaveAttribute('data-activity', 'still');
+  await expect(maya).toHaveAttribute('data-still', 'true');
   await expect
-    .poll(() => maya.evaluate((e) => e.getAnimations({ subtree: true }).length))
+    .poll(() =>
+      maya.evaluate((actor) => actor.getAnimations({ subtree: true }).length),
+    )
     .toBe(0);
   await expect(maya.locator('img')).toBeVisible();
+});
+
+test('a hidden town pauses Maya mid-journey and resumes the same harvest exactly once', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/');
+  const maya = page.locator('.wb-hero[data-actor="maya"]');
+  await expect(maya).toHaveAttribute('data-phase', 'idle');
+  const harvests = () =>
+    page.evaluate(() =>
+      Number(JSON.parse(localStorage.getItem('willowbrook-town-v1')!).harvests),
+    );
+  const initial = await harvests();
+  await page
+    .getByRole('button', { name: /Wheat field, plot 1, Ready to collect/ })
+    .click();
+  await expect(maya).toHaveAttribute('data-phase', 'walking');
+  const suspended = await maya.evaluate((actor) => {
+    // Headless browsers can leave background tabs visible. Send the same
+    // platform transition the map and player subscribe to in a real tab.
+    Object.defineProperty(document, 'hidden', {
+      configurable: true,
+      value: true,
+    });
+    document.dispatchEvent(new Event('visibilitychange'));
+    return [actor.getAttribute('data-x'), actor.getAttribute('data-y')];
+  });
+  await page.waitForTimeout(700);
+  await expect(maya).toHaveAttribute('data-phase', 'walking');
+  expect(
+    await maya.evaluate((actor) => [
+      actor.getAttribute('data-x'),
+      actor.getAttribute('data-y'),
+    ]),
+  ).toEqual(suspended);
+  expect(await harvests()).toBe(initial);
+  await page.evaluate(() => {
+    Reflect.deleteProperty(document, 'hidden');
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await expect.poll(harvests).toBe(initial + 1);
+  await expect(maya).toHaveAttribute('data-phase', 'idle');
+  const arrival = await maya.getAttribute('data-x');
+  await page.reload();
+  await expect(maya).toHaveAttribute('data-x', arrival!);
+  expect(await harvests()).toBe(initial + 1);
+});
+
+test('a missing scent sprite keeps Maya visible and retries the correct artwork on the next lead', async ({
+  page,
+}) => {
+  const strip = '**/town/life/maya-sniff.webp';
+  await page.route(strip, (route) => route.abort('failed'));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Follow a scent' }).click();
+  const trail = page.getByRole('complementary', { name: 'Mochi’s trail' });
+  const wrong = trail.getByRole('button', { name: 'Park bench' });
+  const sniff = page.locator('.wb-hero[data-activity="sniff"] img');
+  await wrong.click();
+  await expect(sniff).toHaveAttribute('src', /maya-pause\.webp$/);
+  await expect(wrong).toBeDisabled();
+
+  await page.unroute(strip);
+  await trail.getByRole('button', { name: 'Village green' }).click();
+  await expect(sniff).toHaveAttribute('src', /maya-sniff\.webp$/);
+  await expect(page.getByText(/tiny lost picnic bell/)).toBeVisible();
 });
