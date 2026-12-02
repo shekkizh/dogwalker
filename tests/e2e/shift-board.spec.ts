@@ -1,5 +1,26 @@
 import { expect, test } from '@playwright/test';
 
+test('a small tablet can reach the district and camera controls with Notices in the open toolbar', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 700, height: 650 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Town tools', exact: true }).click();
+  const dock = await page
+    .getByRole('navigation', { name: 'Town tools' })
+    .boundingBox();
+  for (const name of ['District 1 Riverbend', 'Zoom in']) {
+    const control = await page
+      .getByRole('button', { name, exact: true })
+      .boundingBox();
+    expect(control!.y + control!.height).toBeLessThanOrEqual(dock!.y);
+  }
+  await page.getByRole('button', { name: 'Town noticeboard' }).click();
+  await expect(
+    page.getByRole('dialog', { name: 'Town noticeboard' }),
+  ).toBeVisible();
+});
+
 test('Maya can leave a shift to help on the farm, and the withdrawn request stays closed', async ({
   page,
 }) => {
