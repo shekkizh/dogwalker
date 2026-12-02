@@ -16,11 +16,9 @@ import {
   BookOpen,
   ClipboardList,
   Check,
-  ChevronDown,
   ChevronRight,
   Compass,
   Crosshair,
-  Feather,
   Flag,
   Leaf,
   LayoutGrid,
@@ -68,7 +66,6 @@ import { useTown } from '@/lib/town/use-town';
 import { terrainArt } from '@/lib/town/landscape';
 import { createTownSound, type TownSoundCue } from '@/lib/town/sound';
 import TownMap from './TownMap';
-import { Ingredients, unitOfGood } from './Ingredients';
 import { Feedback, TownSheet as Sheet } from './TownSheet';
 import { ResidentSpeech } from './ResidentSpeech';
 import { GatheringArt, ResidentPortrait, TownArt as Art } from './TownArt';
@@ -116,6 +113,16 @@ type Section =
   | 'crew'
   | 'ferry'
   | 'journal';
+const PinnedOrder = lazy(() =>
+  import('./ResidentOrders').then(({ PinnedOrder }) => ({
+    default: PinnedOrder,
+  })),
+);
+const ResidentRequestList = lazy(() =>
+  import('./ResidentOrders').then(({ ResidentRequestList }) => ({
+    default: ResidentRequestList,
+  })),
+);
 const FerryTrip = lazy(() => import('./FerryTrip'));
 const AtlasReturn = lazy(() => import('./AtlasReturn'));
 const StorageView = lazy(() =>
@@ -256,34 +263,6 @@ const defaultPreference = () => true;
 const savedSound = () => readPreference('sound');
 const savedMotion = () => readPreference('motion');
 
-function ParcelCredit({ offer, request }: { offer: Order; request: Order }) {
-  const good = (Object.keys(request.needs) as Good[]).find(
-    (item) => (request.needs[item] ?? 0) > (offer.needs[item] ?? 0),
-  );
-  if (!good) return null;
-  return (
-    <small className="wb-parcel-credit">
-      A market parcel covers 1 {unitOfGood[good]}.
-    </small>
-  );
-}
-
-function Rewards({ order }: { order: Order }) {
-  return (
-    <span className="wb-rewards">
-      <span title="Coins">
-        <Art name="coin" />
-        <b>{order.coins}</b>
-        <span className="wb-sr"> coins</span>
-      </span>
-      <span title="Experience">
-        <Art name="star" />
-        <b>{order.xp} XP</b>
-      </span>
-    </span>
-  );
-}
-
 function useRegionSummary(town: Town) {
   return useMemo(
     () => ({ region: getRegion(town), residents: population(town) }),
@@ -422,15 +401,7 @@ function TownGame() {
     guide && guide !== greenGuide
       ? orders.find((order) => orderGuide(town.generation, order) === guide)
       : undefined;
-  const ticket = pinned ?? orders[0];
-  const ticketStory = getResidentRequest(ticket);
   const commons = getCommons(town);
-  const outstanding = (Object.keys(ticket.needs) as Good[]).flatMap((good) => {
-    const shortage = (ticket.needs[good] ?? 0) - town.inventory[good];
-    return shortage > 0
-      ? [`${shortage} more ${GOODS[good].toLowerCase()}`]
-      : [];
-  });
   const currentPlot = district.plots[selected];
   const gathering = getGathering(town, district.id);
   const tradeBoard = getTradeBoard(town);
@@ -1640,84 +1611,27 @@ function TownGame() {
             onVisit={() => show('commons')}
           />
         ) : (
-          <aside
-            className={`wb-ticket${folded ? ' wb-folded' : ''}`}
-            aria-label="Pinned resident order"
+          <Suspense
+            fallback={
+              <aside className="wb-ticket">
+                <output>Opening resident order…</output>
+              </aside>
+            }
           >
-            <button
-              className="wb-ticket-cap"
-              aria-expanded={!folded}
-              aria-controls="wb-ticket-body"
-              onClick={() => setFolded(!folded)}
-            >
-              <Feather size={15} />
-              <span>Resident order</span>
-              <ChevronDown size={16} className="wb-fold-arrow" />
-            </button>
-            {folded && compact && (
-              <div className="wb-pocket-order" id="wb-ticket-body">
-                <div>
-                  <ResidentPortrait resident={ticket.resident} />
-                  <span>
-                    <strong>{ticket.resident}</strong>
-                    {outstanding.length
-                      ? ` needs ${outstanding.join(' and ')}`
-                      : '’s order is ready'}
-                  </span>
-                </div>
-                <ParcelCredit
-                  offer={ticket}
-                  request={town.orders[ticket.slot]}
-                />
-                {orderAction(ticket)}
-              </div>
-            )}
-            {!folded && (
-              <div className="wb-ticket-body" id="wb-ticket-body">
-                <div className="wb-resident">
-                  <ResidentPortrait resident={ticket.resident} />
-                  <div>
-                    <small>
-                      {ticket.resident} · {ticketStory.role}
-                    </small>
-                    <h2>{ticket.title}</h2>
-                  </div>
-                </div>
-                <p className="resident-voice">“{ticketStory.invitation}”</p>
-                <ResidentSpeech
-                  key={ticket.id}
-                  resident={ticket.resident}
-                  line={ticketStory.invitation}
-                  sound={sound && !section}
-                />
-                <Ingredients needs={ticket.needs} inventory={town.inventory} />
-                <div className="wb-ticket-reward">
-                  <small>Reward</small>
-                  <Rewards order={ticket} />
-                </div>
-                <ParcelCredit
-                  offer={ticket}
-                  request={town.orders[ticket.slot]}
-                />
-                {orderAction(ticket)}
-              </div>
-            )}
-            <button className="green-back" onClick={() => setGuide(greenGuide)}>
-              Back to the village green
-            </button>
-            {(town.harvests < 2 || (!trail.remaining && !folded)) && (
-              <div className="maya-field-note">
-                {town.harvests < 2 && (
-                  <span>Tap a path to walk with Mochi.</span>
-                )}
-                {!trail.remaining && (
-                  <button onClick={startHunt} disabled={unavailable}>
-                    <PawPrint size={13} /> Follow a scent
-                  </button>
-                )}
-              </div>
-            )}
-          </aside>
+            <PinnedOrder
+              town={town}
+              ticket={pinned}
+              compact={compact}
+              folded={folded}
+              unavailable={unavailable}
+              canHunt={!trail.remaining}
+              sound={sound && !section}
+              action={orderAction(pinned)}
+              onFold={() => setFolded(!folded)}
+              onBack={() => setGuide(greenGuide)}
+              onHunt={startHunt}
+            />
+          </Suspense>
         )}
         {saveWarning && (
           <output className="wb-storage-alert">{saveWarning}</output>
@@ -1999,49 +1913,14 @@ function TownGame() {
                     onOpen={() => show('charter')}
                   />
                 )}
-                <div className="wb-order-list">
-                  {orders.map((order) => (
-                    <article key={order.id} className="wb-order-row">
-                      <div className="wb-order-heading">
-                        <ResidentPortrait resident={order.resident} />
-                        <div>
-                          <small>
-                            {order.resident} · {getResidentRequest(order).role}
-                          </small>
-                          <h3>{order.title}</h3>
-                        </div>
-                        <button
-                          className={`wb-pin${pinned?.id === order.id ? ' is-pinned' : ''}`}
-                          aria-pressed={pinned?.id === order.id}
-                          aria-label={`Pin ${order.title}`}
-                          onClick={() => pinOrder(order)}
-                        >
-                          <Flag size={16} />
-                        </button>
-                      </div>
-                      <p className="resident-voice">
-                        “{getResidentRequest(order).invitation}”
-                      </p>
-                      <ResidentSpeech
-                        resident={order.resident}
-                        line={getResidentRequest(order).invitation}
-                        sound={sound}
-                      />
-                      <Ingredients
-                        needs={order.needs}
-                        inventory={town.inventory}
-                      />
-                      <ParcelCredit
-                        offer={order}
-                        request={town.orders[order.slot]}
-                      />
-                      <div className="wb-order-bottom">
-                        <Rewards order={order} />
-                        {orderAction(order)}
-                      </div>
-                    </article>
-                  ))}
-                </div>
+                <ResidentRequestList
+                  town={town}
+                  orders={orders}
+                  pinnedId={pinned?.id}
+                  sound={sound}
+                  onPin={pinOrder}
+                  renderAction={orderAction}
+                />
                 {!tradeBoard && (
                   <CharterSummary
                     board={null}
