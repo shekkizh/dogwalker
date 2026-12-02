@@ -5,6 +5,7 @@ import {
   civicGrantDue,
   emptyCrew,
   mayaReservedFor,
+  migrateCrew,
   validCrew,
   type CrewAction,
   type CrewState,
@@ -1031,6 +1032,7 @@ function transitionTown(
       `Maya is working on “${reserved}”. Open the town noticeboard to advance time or withdraw.`,
     );
   if (
+    action.type === 'chooseCrewPriority' ||
     action.type === 'hireCrew' ||
     action.type === 'assignCrew' ||
     action.type === 'releaseCrew' ||
@@ -1774,6 +1776,7 @@ export function decodeTown(raw: string | null): Town | null {
     const town = value as unknown as Town;
     if (value.crew === undefined)
       town.crew = emptyCrew(town.districts[0].plots[0]?.readyAt ?? 0);
+    migrateCrew(town.crew);
     if (!validCrew(town.crew, town.districts[0].commons)) return null;
     if (value.trail === undefined) town.trail = emptyTrail();
     if (

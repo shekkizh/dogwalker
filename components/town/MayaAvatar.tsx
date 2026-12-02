@@ -137,7 +137,11 @@ export interface MayaAvatarProps {
   keepsake?: string | null;
   generation?: number;
   mayor?: boolean;
-  shiftTitle?: string;
+  shiftJob?: {
+    title: string;
+    activity: Exclude<HeroActivity, 'walk'>;
+    held: boolean;
+  };
   shiftSite?: Point;
 }
 
@@ -154,7 +158,7 @@ function Character({
   onPosition,
   keepsake,
   mayor,
-  shiftTitle,
+  shiftJob,
   shiftSite,
 }: MayaAvatarProps) {
   const network = heroFootpaths[terrain];
@@ -177,6 +181,8 @@ function Character({
     reducedMotion,
   });
   const commandId = command?.district === districtId ? command.id : null;
+  const assigned = !!shiftJob;
+  const duty = pose.phase === 'idle' ? shiftJob : undefined;
   const key = memoryKey(districtId, generation, terrain);
 
   useLayoutEffect(() => {
@@ -185,9 +191,9 @@ function Character({
   }, []);
 
   useLayoutEffect(() => {
-    if (pose.phase === 'idle' && !reducedMotion && sprite.current)
+    if (pose.phase === 'idle' && !assigned && !reducedMotion && sprite.current)
       return animateRest(sprite.current);
-  }, [pose.phase, reducedMotion]);
+  }, [pose.phase, assigned, reducedMotion]);
 
   useLayoutEffect(() => {
     latest.current = {
@@ -368,8 +374,8 @@ function Character({
     pose.activity !== 'rest' && pose.activity !== 'walk'
       ? actions[pose.activity]
       : null;
-  const preferred =
-    'maya-' + (pose.activity === 'rest' ? 'pause' : pose.activity);
+  const activity = duty && !duty.held ? duty.activity : pose.activity;
+  const preferred = 'maya-' + (activity === 'rest' ? 'pause' : activity);
   const missing = failedFilm?.name === preferred && failedFilm.id === commandId;
   const film = missing ? 'maya-pause' : preferred;
   const frames = film === 'maya-walk' ? 6 : 4;
@@ -390,11 +396,12 @@ function Character({
       className="wb-hero"
       data-actor="maya"
       data-phase={pose.phase}
-      data-activity={pose.activity}
+      data-activity={activity}
+      data-shift={duty ? (duty.held ? 'held' : 'working') : undefined}
       data-still={reducedMotion || undefined}
       data-keepsake={keepsake ?? undefined}
       style={style}
-      aria-label={`${mayor ? 'Mayor Maya' : 'Maya'} and Mochi, ${shiftTitle ?? (pose.phase === 'idle' ? 'resting' : pose.label)}${charmName ? ', wearing ' + charmName : ''}`}
+      aria-label={`${mayor ? 'Mayor Maya' : 'Maya'} and Mochi, ${shiftJob?.title ?? (pose.phase === 'idle' ? 'resting' : pose.label)}${duty?.held ? ', waiting for the weather to clear' : ''}${charmName ? ', wearing ' + charmName : ''}`}
     >
       <div className="wb-hero-figure">
         <span className="wb-hero-shadow" />
@@ -427,8 +434,10 @@ function Character({
           {charm && <charm.Icon size={11} />}
           {mayor ? 'Mayor Maya' : 'Maya'} &amp; Mochi
         </span>
-        {pose.phase === 'working' && (
-          <span className="wb-hero-task">{pose.label}</span>
+        {(pose.phase === 'working' || duty) && (
+          <span className="wb-hero-task">
+            {duty ? (duty.held ? 'Weather hold' : duty.title) : pose.label}
+          </span>
         )}
       </div>
     </figure>

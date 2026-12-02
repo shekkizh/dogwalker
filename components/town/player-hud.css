@@ -311,3 +311,31 @@
     bottom: auto;
   }
 }
+
+.wb-account-controls {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  grid-row: 1;
+}
+.wb-game .wb-account-toggle {
+  min-height: 44px;
+  padding: 0 9px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 750;
+}
+.wb-account-controls .wb-setting-btn {
+  width: 44px;
+  height: 44px;
+}
+@media (max-width: 640px) {
+  .wb-resources:has(.wb-account-controls) {
+    display: grid;
+    justify-items: end;
+    gap: 4px;
+  }
+  .wb-resources .wb-wallet {
+    grid-row: 2;
+  }
+}

@@ -1,6 +1,7 @@
 import { sites } from '@openai/sites-vite-plugin';
 import vinext from 'vinext';
 import { defineConfig } from 'vite';
+import { playerDevApi } from './lib/player/dev-api';
 import hostingConfig from './.openai/hosting.json';
 
 const SITE_CREATOR_PLACEHOLDER_DATABASE_ID =
@@ -53,6 +54,6 @@ export default defineConfig(async () => {
     server: isCodexSeatbeltSandbox
       ? { watch: { useFsEvents: false, usePolling: true } }
       : undefined,
-    plugins: [vinext(), sites(), workerPlugin],
+    plugins: [playerDevApi(), vinext(), sites(), workerPlugin],
   };
 });

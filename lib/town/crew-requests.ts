@@ -284,8 +284,157 @@ export const REQUESTS = {
     coins: 54,
     stock: { wheat: 2 },
   },
+  schoolboat: {
+    title: 'Meet the school ferry',
+    detail:
+      'The school ferry needs a pilot and a runner to connect the morning stops.',
+    site: 'station',
+    skill: 'routes',
+    outdoor: true,
+    work: 3,
+    due: 3,
+    coins: 42,
+  },
+  landing: {
+    title: 'Make the landing accessible',
+    detail:
+      'Lay boarding mats and flags before the afternoon boat brings passengers from the far bank.',
+    site: 'station',
+    skill: 'growing',
+    outdoor: true,
+    work: 3,
+    due: 4,
+    coins: 45,
+  },
+  sundown: {
+    title: 'Pilot the relief launch',
+    detail:
+      'The regular launch is full. Run a relief service before the last tide turns.',
+    site: 'station',
+    skill: 'routes',
+    outdoor: true,
+    work: 3,
+    due: 4,
+    coins: 43,
+  },
+  breakfast: {
+    title: 'Pack breakfast parcels',
+    detail:
+      'Pack grain and fruit for families collecting their parcels after school.',
+    site: 'civic',
+    skill: 'kitchen',
+    outdoor: false,
+    work: 3,
+    due: 3,
+    coins: 42,
+    stock: { apples: 1, wheat: 1 },
+  },
+  soup: {
+    title: 'Fill the soup kettles',
+    detail:
+      'The public kitchen needs two sacks of wheat for the afternoon meal.',
+    site: 'bakery',
+    skill: 'kitchen',
+    outdoor: false,
+    work: 3,
+    due: 4,
+    coins: 45,
+    stock: { wheat: 2 },
+  },
+  crates: {
+    title: 'Bring in the pantry crates',
+    detail:
+      'Sort two crates of apples before the kitchen crew begins its preserve run.',
+    site: 'market',
+    skill: 'growing',
+    outdoor: true,
+    work: 3,
+    due: 4,
+    coins: 44,
+    stock: { apples: 2 },
+  },
+  flowers: {
+    title: 'Flowers for the early train',
+    detail:
+      'Bundle June’s cut flowers for the station buyer. Their train leaves at noon.',
+    site: 'orchard',
+    skill: 'growing',
+    outdoor: true,
+    work: 2,
+    due: 2,
+    coins: 36,
+  },
+  parcel: {
+    title: 'Bring the survey case',
+    detail:
+      'The morning surveyors need their instruments before they leave the quay.',
+    site: 'station',
+    skill: 'routes',
+    outdoor: true,
+    work: 2,
+    due: 2,
+    coins: 35,
+  },
+  lunch: {
+    title: 'Fill the lunch counter',
+    detail: 'Put fresh rolls on Alma’s counter before the change of shift.',
+    site: 'bakery',
+    skill: 'kitchen',
+    outdoor: false,
+    work: 2,
+    due: 3,
+    coins: 36,
+    stock: { wheat: 1 },
+  },
+  harbor: {
+    title: 'Run the two-harbor relay',
+    detail:
+      'Meet two boats at the quay and carry their sealed mail to the station before the afternoon dispatch.',
+    site: 'station',
+    skill: 'routes',
+    outdoor: true,
+    work: 4,
+    due: 4,
+    coins: 58,
+  },
+  gauges: {
+    title: 'Read the flood gauges',
+    detail:
+      'Take readings along both banks for the river service before the next ferry sails.',
+    site: 'civic',
+    skill: 'routes',
+    outdoor: true,
+    work: 3,
+    due: 3,
+    coins: 52,
+  },
+  breadline: {
+    title: 'Bring loaves to the school kitchens',
+    detail:
+      'The school cooks expect fresh bread and apples from Riverbend for the afternoon meal.',
+    site: 'bakery',
+    skill: 'kitchen',
+    outdoor: false,
+    work: 3,
+    due: 3,
+    coins: 58,
+    stock: { bread: 1, apples: 1 },
+  },
+  orchardmeal: {
+    title: 'Stock the orchard supper stop',
+    detail:
+      'Prepare a meal stop for the orchard crew before the evening carts leave.',
+    site: 'orchard',
+    skill: 'growing',
+    outdoor: true,
+    work: 4,
+    due: 4,
+    coins: 55,
+    stock: { wheat: 2, apples: 1 },
+  },
 } as const satisfies Record<string, Request>;
 
+export type CrewPriority = 'river' | 'pantry';
 export type RequestId = keyof typeof REQUESTS;
 type JobStatus = 'open' | 'working' | 'done' | 'missed' | 'withdrawn';
 export interface ShiftJob {
@@ -293,6 +442,7 @@ export interface ShiftJob {
   worker: WorkerId | null;
   remaining: number;
   status: JobStatus;
+  benefit?: CrewPriority;
 }
 
 export const ROUTES = ['mochi', 'keys', 'mail'] as const;
@@ -300,3 +450,14 @@ export const GARDEN = ['seedlings', 'trellis', 'market'] as const;
 export const KITCHEN = ['rolls', 'jam', 'apron'] as const;
 export const COUNCIL = ['footbridge', 'allotments', 'canteen'] as const;
 export const MANDATES = ['ferry', 'nursery', 'pantry'] as const;
+
+export const RUSH = ['flowers', 'parcel', 'lunch'] as const;
+export const PROGRAM_JOBS = {
+  river: ['schoolboat', 'landing', 'sundown'],
+  pantry: ['breakfast', 'soup', 'crates'],
+} as const;
+
+export const REGIONAL_JOBS = {
+  river: ['harbor', 'gauges'],
+  pantry: ['breadline', 'orchardmeal'],
+} as const;

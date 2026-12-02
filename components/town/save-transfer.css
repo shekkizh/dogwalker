@@ -77,3 +77,30 @@
   color: #45573f;
   font-size: 12px;
 }
+
+.wb-player-account p, .wb-player-account small {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.wb-player-account form, .wb-player-account label {
+  display: grid;
+  gap: 7px;
+}
+.wb-player-account label {
+  color: var(--wb-ink);
+  font-size: 13px;
+  font-weight: 650;
+}
+.wb-player-account input {
+  width: 100%;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 6px 10px;
+  border: 1px solid #a59d81;
+  border-radius: 8px;
+  background: #fffdf4;
+  color: var(--wb-ink);
+  font: inherit;
+  font-size: 16px;
+}
+.wb-player-account button { min-height: 44px; }

@@ -166,6 +166,13 @@ function fillBoard(town) {
   if (board.canTakeOffice && !mayaReservedFor(town, { type: 'takeOffice' }))
     town = take(town, { type: 'takeOffice' });
   board = getCrewBoard(town);
+  if (board.role === 'Mayor' && !town.crew.term.priority)
+    town = take(town, {
+      type: 'chooseCrewPriority',
+      day: board.day,
+      priority: town.crew.term.river ? 'pantry' : 'river',
+    });
+  board = getCrewBoard(town);
   const jobs = [...board.jobs].sort((a, b) => {
     const priority = (job) =>
       job.category === 'mandate' ? 0 : job.category === 'council' ? 1 : 2;
@@ -188,7 +195,7 @@ test('earned mayoral office opens weather and budget choices, recurring mandates
     stipendUsed = false,
     shelterUsed = false;
   let grants = 0;
-  while (town.crew.day < 18 && grants < 2) {
+  while (town.crew.day < 40 && grants < 2) {
     if (!mayaReservedFor(town, { type: 'collect', plot: 0 }))
       for (const plot of [0, 1]) town = take(town, { type: 'collect', plot });
     town = fillBoard(town);
@@ -335,4 +342,132 @@ test('withdrawing a worker releases the reservation and forfeits the committed s
   assert.equal(town.coins, balance);
   assert.equal(town.crew.trust, before.crew.trust);
   assert.equal(town.crew.jobs[1].status, 'withdrawn');
+});
+
+// An in-progress mayoral shift played with the pre-timetable simulation.
+// June is already working a mandate and Theo starts his second job at 10 am.
+function previousMayoralShift() {
+  const town = createTown(0);
+  town.crew = {
+    seed: 3487918083,
+    day: 8,
+    bell: 1,
+    dayRank: 2,
+    hired: ['june', 'theo', 'bea'],
+    trust: 36,
+    councilJobs: 5,
+    mayor: true,
+    mandates: 2,
+    directive: 'stipend',
+    jobs: [
+      { kind: 'keys', status: 'done', remaining: 0, worker: 'theo' },
+      { kind: 'trellis', status: 'working', remaining: 1, worker: 'maya' },
+      { kind: 'rolls', status: 'done', remaining: 0, worker: 'bea' },
+      { kind: 'allotments', status: 'working', remaining: 3, worker: 'theo' },
+      { kind: 'nursery', status: 'working', remaining: 1, worker: 'june' },
+    ],
+    bulletin:
+      'Theo finished “Keys for the gatekeeper” (+18 coins). Bea finished “Rolls for the station” (+27 coins).',
+  };
+  return town;
+}
+test('an old mayor keeps the promised shift and chooses the next term before new morning requests', () => {
+  const old = previousMayoralShift();
+  let town = decodeTown(JSON.stringify(old));
+  assert.deepEqual(town.crew.jobs, old.crew.jobs);
+  assert.equal(town.crew.timetable, false);
+  assert.ok(
+    getCrewBoard(town).workers.every((w) => w.availability === '8 am–6 pm'),
+  );
+  town = advance(town);
+  assert.equal(town.crew.mandates, 3);
+  assert.equal(town.districts[0].civicStage, 1);
+  town = advance(advance(advance(town)));
+  assert.ok(getCrewBoard(town).advanceReason);
+  reject(town, { type: 'advanceCrew', day: 8, bell: 5 });
+  town = take(town, { type: 'chooseCrewPriority', day: 8, priority: 'river' });
+  reject(town, { type: 'chooseCrewPriority', day: 8, priority: 'pantry' });
+  town = advance(town);
+  assert.equal(town.crew.term.posted, 'river');
+  assert.equal(town.crew.timetable, true);
+  assert.equal(town.crew.jobs.length, 6);
+  assert.deepEqual(
+    getCrewBoard(town)
+      .workers.slice(1)
+      .map((w) => w.availability)
+      .sort(),
+    ['10 am–4 pm', '8 am–noon', 'noon–6 pm'],
+  );
+  const opts = getCrewBoard(town).jobs.flatMap((j) => j.options);
+  assert.ok(opts.some((o) => o.reason === 'On call from noon'));
+  town = advance(advance(town));
+  assert.ok(
+    getCrewBoard(town).jobs.some((j) =>
+      j.options.some((o) => o.reason === 'Off duty at noon'),
+    ),
+  );
+  reject(town, { type: 'chooseCrewPriority', day: 8, priority: 'river' });
+});
+
+test('public priorities earn different daily benefits and unlock regional requests after the first completed term', () => {
+  for (const priority of ['river', 'pantry']) {
+    let town = decodeTown(JSON.stringify(previousMayoralShift()));
+    let useCount = 0;
+    let regionalSeen = false;
+    let completed = false;
+    while (town.crew.day < 28 && !(completed && regionalSeen && useCount > 0)) {
+      const board = getCrewBoard(town);
+      if (!town.crew.term.priority)
+        town = take(town, {
+          type: 'chooseCrewPriority',
+          day: board.day,
+          priority,
+        });
+      if (!town.crew.directive && board.bell < 5)
+        town = take(town, {
+          type: 'issueDirective',
+          day: board.day,
+          directive: 'shelter',
+        });
+      if (!mayaReservedFor(town, { type: 'collect', plot: 0 })) {
+        for (const plot of [0, 1]) town = take(town, { type: 'collect', plot });
+      }
+      for (const j of [...getCrewBoard(town).jobs].sort(
+        (a, b) => (b.category === 'mandate') - (a.category === 'mandate'),
+      )) {
+        if (j.status !== 'open') continue;
+        if (['harbor', 'gauges', 'breadline', 'orchardmeal'].includes(j.kind))
+          regionalSeen = true;
+        const opts = getCrewBoard(town).jobs[j.id].options.filter(
+          (o) => !o.reason,
+        );
+        const opt =
+          opts.find((o) => o.benefitId === priority) ??
+          opts.sort((a, b) => a.duration - b.duration)[0];
+        if (!opt) continue;
+        const before = town;
+        town = assign(town, j.id, opt.worker);
+        if (opt.benefitId === priority) {
+          useCount++;
+          assert.equal(town.crew.jobs[j.id].benefit, priority);
+          if (priority === 'pantry') {
+            assert.ok(Object.keys(j.stock).length);
+            assert.deepEqual(town.inventory, before.inventory);
+          } else {
+            assert.equal(j.skill, 'routes');
+            const hired = board.workers.find((w) => w.id === opt.worker);
+            assert.equal(
+              opt.work,
+              j.work - Number(hired.skill === j.skill) - 1,
+            );
+          }
+        }
+      }
+      town = advance(town);
+      if (town.crew.term[priority] > 0) completed = true;
+    }
+    assert.ok(completed, priority + ' must be viable');
+    assert.ok(useCount > 0, priority + ' grant must take effect');
+    assert.ok(regionalSeen, priority + ' opens a regional service request');
+  }
 });
