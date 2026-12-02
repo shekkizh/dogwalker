@@ -249,9 +249,6 @@
     height: 37px;
     flex: none;
   }
-  .wb-player-brand .wb-level {
-    display: none;
-  }
   .wb-game .wb-player-brand {
     gap: 5px;
   }
