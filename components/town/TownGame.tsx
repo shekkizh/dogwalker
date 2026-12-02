@@ -55,7 +55,6 @@ import {
   levelProgress,
   population,
   productionAmount,
-  salePrice,
   type ActionResult,
   type BuildingKind,
   type District,
@@ -75,7 +74,7 @@ import { Ingredients, unitOfGood } from './Ingredients';
 import { Feedback, TownSheet as Sheet } from './TownSheet';
 import { ResidentSpeech } from './ResidentSpeech';
 import { GatheringArt, ResidentPortrait, TownArt as Art } from './TownArt';
-import { AtlasReturn, useReturnVisit } from './AtlasReturn';
+import { useReturnVisit } from '@/lib/town/use-return-visit';
 import type { RegionalGoal } from './RegionalAtlas';
 import { GreenStory } from './GreenStory';
 import {
@@ -117,6 +116,12 @@ type Section =
   | 'commons'
   | 'crew'
   | 'journal';
+const AtlasReturn = lazy(() => import('./AtlasReturn'));
+const StorageView = lazy(() =>
+  import('./ProductionViews').then(({ StorageView }) => ({
+    default: StorageView,
+  })),
+);
 const ProducerView = lazy(() =>
   import('./ProductionViews').then(({ ProducerView }) => ({
     default: ProducerView,
@@ -221,7 +226,6 @@ const actionCues: Partial<Record<TownAction['type'], TownSoundCue>> = {
   visit: 'open',
 };
 const buildings = Object.keys(BUILDINGS) as BuildingKind[];
-const goods = Object.keys(GOODS) as Good[];
 const format = new Intl.NumberFormat('en-US');
 const producerFor = (good: Good) =>
   buildings.find((kind) => BUILDINGS[kind].good === good)!;
@@ -1847,42 +1851,12 @@ function TownGame() {
             icon={<Art name="stock" />}
             close={close}
           >
-            <div className="wb-stock-grid">
-              {goods.map((good) => {
-                const kind = producerFor(good);
-                return (
-                  <div className="wb-stock-card" key={good}>
-                    <button
-                      className="wb-stock-item"
-                      onClick={() => findGoods(good)}
-                      title="Manage the building that produces this good."
-                    >
-                      <span className="wb-stock-count">
-                        {format.format(town.inventory[good])}
-                      </span>
-                      <Art name={good} />
-                      <b>{GOODS[good]}</b>
-                      <small>{BUILDINGS[kind].name}</small>
-                    </button>
-                    <button
-                      className="wb-sell"
-                      disabled={unavailable || town.inventory[good] === 0}
-                      aria-label={`Sell 1 for ${salePrice(good)} coins · ${GOODS[good]}`}
-                      onClick={() =>
-                        void act({ type: 'sell', good, quantity: 1 })
-                      }
-                    >
-                      Sell 1 for <Art name="coin" />
-                      {salePrice(good)}
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-            <p className="wb-note">
-              Select a good to find its producer, or sell surplus stock for
-              coins.
-            </p>
+            <StorageView
+              inventory={town.inventory}
+              unavailable={unavailable}
+              onFind={findGoods}
+              onSell={(good) => void act({ type: 'sell', good, quantity: 1 })}
+            />
           </Sheet>
         )}
 
@@ -2054,16 +2028,18 @@ function TownGame() {
             icon={<Art name="districts" />}
             close={close}
           >
-            <AtlasReturn
-              town={town}
-              now={now}
-              away={away}
-              onVisit={(id, index) => {
-                const owner = town.districts[id];
-                const plot = owner.plots[index];
-                if (plot) inspectSource({ district: owner, index, plot });
-              }}
-            />
+            {away > 0 && (
+              <AtlasReturn
+                town={town}
+                now={now}
+                away={away}
+                onVisit={(id, index) => {
+                  const owner = town.districts[id];
+                  const plot = owner.plots[index];
+                  if (plot) inspectSource({ district: owner, index, plot });
+                }}
+              />
+            )}
             {region && (
               <RegionalEntry region={region} onOpen={() => show('region')} />
             )}

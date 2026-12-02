@@ -37,6 +37,13 @@ test('the opening request and each rotating invitation have their own public rec
 
 test('a resident only voices their recorded lines', () => {
   assert.equal(residentVoice('Ravi', SUPPER_REQUEST.invitation), null);
+  assert.equal(
+    residentVoice(
+      'Bea',
+      SUPPER_REQUEST.invitation.replace('three wheat', 'four wheat'),
+    ),
+    null,
+  );
   assert.equal(residentVoice('Bea', 'Good morning, Maya.'), null);
   assert.equal(residentVoice('June', ''), null);
 });

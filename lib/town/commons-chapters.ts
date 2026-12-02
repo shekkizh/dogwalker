@@ -1,3 +1,4 @@
+import { recordedInvitation } from './resident-voice.ts';
 import type { HeroActivity } from './hero-route.ts';
 import type { CommonsKind } from './commons.ts';
 import type { Good } from './simulation.ts';
@@ -44,7 +45,7 @@ export const RIVERBEND: GreenChapter = {
   good: 'wheat',
   amount: 3,
   occasion: 'Bea’s supper',
-  ask: '“We used to eat together on the green. Bring me three wheat and I’ll bake for everyone.”',
+  ask: `“${recordedInvitation('the-morning-market')}”`,
   contribute: 'Bring wheat to Bea',
   invited:
     'Bea has baked the bread. She’s saved you and Mochi a spot at the table.',

@@ -22,6 +22,7 @@ import {
   productionAmount,
   productionDuration,
   productionInputs,
+  salePrice,
   upgradeCost,
   type BuildingKind,
   type District,
@@ -329,6 +330,56 @@ export function ConstructionView({
         Explore districts
         <ArrowRight size={16} />
       </button>
+    </>
+  );
+}
+
+const format = new Intl.NumberFormat('en-US');
+export function StorageView({
+  inventory,
+  unavailable,
+  onFind,
+  onSell,
+}: {
+  inventory: Town['inventory'];
+  unavailable: boolean;
+  onFind: (good: Good) => void;
+  onSell: (good: Good) => void;
+}) {
+  return (
+    <>
+      <div className="wb-stock-grid">
+        {Object.values(BUILDINGS).map(({ good, name }) => {
+          return (
+            <div className="wb-stock-card" key={good}>
+              <button
+                className="wb-stock-item"
+                onClick={() => onFind(good)}
+                title="Manage the building that produces this good."
+              >
+                <span className="wb-stock-count">
+                  {format.format(inventory[good])}
+                </span>
+                <Art name={good} />
+                <b>{GOODS[good]}</b>
+                <small>{name}</small>
+              </button>
+              <button
+                className="wb-sell"
+                disabled={unavailable || inventory[good] === 0}
+                aria-label={`Sell 1 for ${salePrice(good)} coins · ${GOODS[good]}`}
+                onClick={() => onSell(good)}
+              >
+                Sell 1 for <Art name="coin" />
+                {salePrice(good)}
+              </button>
+            </div>
+          );
+        })}
+      </div>
+      <p className="wb-note">
+        Select a good to find its producer, or sell surplus stock for coins.
+      </p>
     </>
   );
 }

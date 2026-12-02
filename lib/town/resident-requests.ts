@@ -1,3 +1,4 @@
+import { recordedInvitation } from './resident-voice.ts';
 import type { District, Good, Order } from './simulation.ts';
 
 type MeetingSite = 'market' | 'station' | 'gathering' | 'civic' | 'works';
@@ -126,8 +127,7 @@ interface RequestStory {
 export const SUPPER_REQUEST: RequestStory = {
   resident: 'Bea',
   title: 'The morning market',
-  invitation:
-    'We used to eat together on the green. Bring me three wheat and I’ll bake for everyone.',
+  invitation: recordedInvitation('the-morning-market'),
   thanks: 'Supper’s on. Come find us on the green!',
 };
 
@@ -136,44 +136,38 @@ const requests: Record<Good, RequestStory[]> = {
     {
       resident: 'Kit',
       title: 'Paste for a swallowtail',
-      invitation:
-        'The paper tears when the wind picks up. Wheat paste will hold these wing tips together.',
+      invitation: recordedInvitation('paste-for-a-swallowtail'),
       thanks: 'Look up! Both wings held all the way past the roof.',
     },
     {
       resident: 'Otis',
       title: 'Flour for the mill',
-      invitation:
-        'I’ve cut new grooves in the millstone. Could you bring the first grain to run through it?',
+      invitation: recordedInvitation('flour-for-the-mill'),
       thanks: 'Rub a pinch between your fingers, Maya. Fine as snow.',
     },
     {
       resident: 'Nell',
       title: 'The signal cabin mouse',
-      invitation:
-        'A mouse has made a nest in my flag drawer. A trail of grain should lead her out to the shed.',
+      invitation: recordedInvitation('the-signal-cabin-mouse'),
       thanks: 'There goes the little tail! Now let’s shut the door gently.',
     },
     {
       resident: 'Ravi',
       title: 'Smoke for the hive',
-      invitation:
-        'I’m checking on a new queen. Dry stalks make a gentle smoke that keeps her bees settled.',
+      invitation: recordedInvitation('smoke-for-the-hive'),
       thanks: 'See her long golden back? Right in the middle of the comb.',
     },
     {
       resident: 'Zuri',
       title: 'White stars on indigo',
-      invitation:
-        'A dab of wheat paste keeps the blue off my cloth. Will you help me print a sky full of stars?',
+      invitation: recordedInvitation('white-stars-on-indigo'),
       thanks:
         'Watch when I rinse the paste. That crooked little star is Mochi’s.',
     },
     {
       resident: 'Bram',
       title: 'A smoky firing',
-      invitation:
-        'Can you spare a sheaf? Straw leaves a smoky feather mark on each pot as it cools.',
+      invitation: recordedInvitation('a-smoky-firing'),
       thanks: 'Feathers on every bowl. No two marks came out alike.',
     },
   ],
@@ -181,38 +175,33 @@ const requests: Record<Good, RequestStory[]> = {
     {
       resident: 'Ravi',
       title: 'Orchard picnic',
-      invitation:
-        'My new apprentice is nervous around the hives. Bring apples and we can eat where she can watch the bees.',
+      invitation: recordedInvitation('orchard-picnic'),
       thanks:
         'She’s counted seven bees on one blossom. Hasn’t touched her apple yet.',
     },
     {
       resident: 'Hazel',
       title: 'Sunday apple pie',
-      invitation:
-        'My smallest pastry cutter leaves a star on every lid. I just need apples for the filling.',
+      invitation: recordedInvitation('sunday-apple-pie'),
       thanks: 'Lift that tin, Maya. A whole constellation of pies!',
     },
     {
       resident: 'Zuri',
       title: 'The color under the peel',
-      invitation:
-        'My dye book promises yellow from apple bark. I want to try the peels before I take a branch.',
+      invitation: recordedInvitation('the-color-under-the-peel'),
       thanks: 'Butter yellow! I’ll press this swatch beside the recipe.',
     },
     {
       resident: 'Iona',
       title: 'The orchard landing',
-      invitation:
-        'The orchard boat lost its landing sign. Bring bright apples for the basket on the new marker.',
+      invitation: recordedInvitation('the-orchard-landing'),
       thanks:
         'You can spot the red from the opposite bank. I’ve inked it on the map.',
     },
     {
       resident: 'Kit',
       title: 'The kite-tree picnic',
-      invitation:
-        'Three children are untangling my kite lines. I promised them a picnic under the tree.',
+      invitation: recordedInvitation('the-kite-tree-picnic'),
       thanks:
         'Three empty cores and a sky full of kites. That was a fair bargain.',
     },
@@ -221,38 +210,33 @@ const requests: Record<Good, RequestStory[]> = {
     {
       resident: 'Iona',
       title: 'Bread for the ferry',
-      invitation:
-        'I’m tracing the old ferry line. Bring bread for the boatman and he’ll take us past the lost landing.',
+      invitation: recordedInvitation('bread-for-the-ferry'),
       thanks:
         'There’s the old mooring ring. Hold the chart steady while I mark it.',
     },
     {
       resident: 'Marisol',
       title: 'Lunch on the net loft',
-      invitation:
-        'It takes four hands to stretch this seine. Bring bread and we can eat up here while the knots set.',
+      invitation: recordedInvitation('lunch-on-the-net-loft'),
       thanks:
         'We can see clean through the mesh now. Pass a slice up the ladder.',
     },
     {
       resident: 'Nell',
       title: 'The midnight relief',
-      invitation:
-        'The night crew is arriving on the last train. I’d like to leave bread in their little red cabin.',
+      invitation: recordedInvitation('the-midnight-relief'),
       thanks: 'There’s their lantern in the window. They found the parcel.',
     },
     {
       resident: 'Alma',
       title: 'A room for the band',
-      invitation:
-        'The band brought five trumpets and no breakfast. I can toast bread for them before rehearsal.',
+      invitation: recordedInvitation('a-room-for-the-band'),
       thanks: 'Listen! They’re playing for the cook between mouthfuls.',
     },
     {
       resident: 'Finn',
       title: 'The breadboard dance',
-      invitation:
-        'Nobody will sit down while the tune is playing. Bring bread we can pass along the row.',
+      invitation: recordedInvitation('the-breadboard-dance'),
       thanks:
         'They handed the very last slice back to the fiddler. That’s manners.',
     },
@@ -261,31 +245,27 @@ const requests: Record<Good, RequestStory[]> = {
     {
       resident: 'Bram',
       title: 'The pouring test',
-      invitation:
-        'I’ve pinched six jug spouts six different ways. Milk shows a dribble better than water.',
+      invitation: recordedInvitation('the-pouring-test'),
       thanks: 'Number three! A clean pour and not a drop down the side.',
     },
     {
       resident: 'Bea',
       title: 'Morning coffee',
-      invitation:
-        'The first ferry is already unloading. Could you spare milk for the crew’s breakfast coffee?',
+      invitation: recordedInvitation('morning-coffee'),
       thanks:
         'Eight white coffees in eight blue cups. Just how they like them.',
     },
     {
       resident: 'Ravi',
       title: 'Honey custard',
-      invitation:
-        'The hives yielded a single jar of spring honey. With milk I can make a custard everyone can taste.',
+      invitation: recordedInvitation('honey-custard'),
       thanks:
         'Maya, you get the first spoonful. Tell me if you can taste the clover.',
     },
     {
       resident: 'Marisol',
       title: 'Chowder for the quay',
-      invitation:
-        'The day boats brought home leeks and fish. I’ve a chowder waiting on one last pour of milk.',
+      invitation: recordedInvitation('chowder-for-the-quay'),
       thanks: 'Here come the little boats, one bowl on each bow.',
     },
   ],
@@ -293,30 +273,26 @@ const requests: Record<Good, RequestStory[]> = {
     {
       resident: 'Finn',
       title: 'The rehearsal break',
-      invitation:
-        'The bass player packed crackers for the whole band. Can you bring something to put on them?',
+      invitation: recordedInvitation('the-rehearsal-break'),
       thanks:
         'One wedge per musician. Two for the bass player, who brought the crackers.',
     },
     {
       resident: 'Theo',
       title: 'Cheese for the ferry',
-      invitation:
-        'We’ve a long crossing against the current. A wedge of cheese keeps the crew going until we land.',
+      invitation: recordedInvitation('cheese-for-the-ferry'),
       thanks: 'Mochi can wave us off. The crew has enough to see us home.',
     },
     {
       resident: 'Nell',
       title: 'Between the bells',
-      invitation:
-        'I have six minutes between the up and down trains. Leave me a cheese wedge I can eat on my feet.',
+      invitation: recordedInvitation('between-the-bells'),
       thanks: 'Six whole minutes and a proper lunch. There’s the second bell.',
     },
     {
       resident: 'Iona',
       title: 'The surveyor’s hamper',
-      invitation:
-        'We’re sounding the deep bend today. Cheese will keep in our hamper until the last line comes in.',
+      invitation: recordedInvitation('the-surveyors-hamper'),
       thanks:
         'The line reached bottom and there’s still daylight for a picnic.',
     },
