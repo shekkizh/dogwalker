@@ -135,6 +135,7 @@ for (const chapter of [
       .getByRole('button', { name: 'Open Clover Meadow · 270 coins' })
       .click();
     await expect(story).toContainText('The blossom count');
+    await expect(story).toContainText('Basket ready');
     await story.getByRole('button', { name: 'Bring 2 apples to Ravi' }).click();
     await expect(
       story.getByRole('button', { name: 'Count the pips with Ravi' }),
@@ -205,4 +206,11 @@ test('valley neighbors meet Maya at their own sites and remember the kite meadow
     .click();
   await sheet.getByText('Memories from ' + districtName(1) + ' (2)').click();
   await expect(sheet.getByText(/You brought home 2 cheeses/)).toBeVisible();
+  await sheet.getByRole('button', { name: 'Close panel' }).click();
+  await invitation
+    .getByRole('button', { name: 'Continue in Riverbend' })
+    .click();
+  await expect(story.getByRole('heading')).toHaveText(
+    'Give Riverbend a meeting place',
+  );
 });

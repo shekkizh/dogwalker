@@ -299,6 +299,7 @@ test('withdrawing a worker releases the reservation and forfeits the committed s
     { type: 'visit', district: 1 },
     { type: 'expand' },
     { type: 'sniffTrail', district: 0, serial: 1, spot: 0 },
+    { type: 'chartLanding', mark: 'ring' },
   ]) {
     assert.equal(mayaReservedFor(town, action), current);
     const result = applyAction(town, action, 0);

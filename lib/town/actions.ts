@@ -123,6 +123,7 @@ function refillOrder(
     district,
     town.orders,
     recentResidents,
+    Boolean(town.journal.ferry),
   );
   return makeOrder(slot, serial, good, quantity, story, extra);
 }

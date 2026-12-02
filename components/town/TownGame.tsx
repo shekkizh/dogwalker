@@ -22,8 +22,6 @@ import {
   Crosshair,
   Feather,
   Flag,
-  Hand,
-  Headphones,
   Leaf,
   LayoutGrid,
   MapPin,
@@ -179,18 +177,9 @@ const GatheringView = lazy(() =>
     default: GatheringView,
   })),
 );
-const SaveTransfer = lazy(() =>
-  import('./SaveTransfer').then(({ SaveTransfer }) => ({
-    default: SaveTransfer,
-  })),
-);
+const TownSettings = lazy(() => import('./TownSettings'));
 const MayaJournal = lazy(() =>
   import('./MayaJournal').then(({ MayaJournal }) => ({ default: MayaJournal })),
-);
-const PlayerAccount = lazy(() =>
-  import('./PlayerAccount').then(({ PlayerAccount }) => ({
-    default: PlayerAccount,
-  })),
 );
 const ShiftBoard = lazy(() =>
   import('./ShiftBoard').then(({ ShiftBoard }) => ({ default: ShiftBoard })),
@@ -341,6 +330,7 @@ function TownGame() {
   const [ferryReturn, setFerryReturn] = useState<Section | null>(null);
   const [selected, setSelected] = useState(0);
   // An unfinished errand belongs to this tab and this version of its town.
+  const greenGuide = `${town.generation}/green`;
   const savedGuide = useSyncExternalStore(subscribeDisplay, readGuide, noGuide);
   const [selectedGuide, setGuide] = useState<string | null>();
   const guide = selectedGuide === undefined ? savedGuide : selectedGuide;
@@ -429,7 +419,7 @@ function TownGame() {
   const level = levelProgress(town.xp);
   const orders = getOrders(town);
   const pinned =
-    guide && guide !== 'green'
+    guide && guide !== greenGuide
       ? orders.find((order) => orderGuide(town.generation, order) === guide)
       : undefined;
   const ticket = pinned ?? orders[0];
@@ -470,6 +460,9 @@ function TownGame() {
   ).length;
   const unavailable = busy || !ready;
   const close = useCallback(() => setSection(null), []);
+  const closeInvitation = useCallback(() => {
+    setSection((current) => (current === 'invitation' ? null : current));
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -507,7 +500,7 @@ function TownGame() {
     if (cue) player.play(cue);
   }
 
-  const currentGuide = guide === 'green' || pinned ? guide : null;
+  const currentGuide = guide === greenGuide || pinned ? guide : null;
   useEffect(() => {
     if (!ready) return;
     try {
@@ -536,7 +529,7 @@ function TownGame() {
     if (next === 'build') setSelected(freePlots[0] ?? 0);
     if (next === 'commons') {
       setTrailHunt(null);
-      setGuide('green');
+      setGuide(greenGuide);
       setGreenFolded(false);
     }
     setSection(next);
@@ -667,11 +660,7 @@ function TownGame() {
         result.ok && action.type === 'deliver' && orderedFrom
           ? getOrders(orderedFrom, action.district)[action.slot]
           : undefined;
-      const offerFerry =
-        customer &&
-        isIonasFerry(customer) &&
-        (!orderedFrom?.journal.ferry ||
-          orderedFrom.journal.ferry === 'invited');
+      const offerFerry = customer && isIonasFerry(customer);
       const firstSupper =
         orderedFrom && getCommons(orderedFrom, 0).stage === 'supper';
       const guidingSupper =
@@ -1262,7 +1251,7 @@ function TownGame() {
         ? { type: 'expand' }
         : { type: 'visit', district: id };
     void act(action, () => {
-      setGuide('green');
+      setGuide(greenGuide);
       setGreenFolded(false);
       arriveInDistrict();
     });
@@ -1287,6 +1276,9 @@ function TownGame() {
       /* Apply to this visit. */
     }
   }
+
+  // A restore in another tab can withdraw a passage while its sheet is open.
+  if (section === 'ferry' && !town.journal.ferry) setSection(ferryReturn);
 
   if (!ready) {
     return (
@@ -1347,7 +1339,7 @@ function TownGame() {
               false,
             );
             if (slot === 0 && district.id === 0 && commons.stage === 'supper') {
-              setGuide('green');
+              setGuide(greenGuide);
               setGreenFolded(false);
             } else {
               pinOrder(order);
@@ -1362,7 +1354,7 @@ function TownGame() {
               return;
             }
             setTrailHunt(null);
-            setGuide('green');
+            setGuide(greenGuide);
             setGreenFolded(false);
             visitGreen(choice);
           }}
@@ -1547,7 +1539,7 @@ function TownGame() {
               ))}
             </div>
           </aside>
-        ) : journal.active && guide !== 'green' && !pinned ? (
+        ) : journal.active && guide !== greenGuide && !pinned ? (
           <aside
             className="wb-ticket maya-outing-card"
             aria-label="Pinned Maya outing"
@@ -1606,7 +1598,7 @@ function TownGame() {
               folded={greenFolded}
               reading={section === 'invitation'}
               onRead={() => show('invitation')}
-              onClose={close}
+              onClose={closeInvitation}
               onFold={setGreenFolded}
               onRevisit={() => show('commons')}
               onTravel={travelToGreen}
@@ -1710,7 +1702,7 @@ function TownGame() {
                 {orderAction(ticket)}
               </div>
             )}
-            <button className="green-back" onClick={() => setGuide('green')}>
+            <button className="green-back" onClick={() => setGuide(greenGuide)}>
               Back to the village green
             </button>
             {(town.harvests < 2 || (!trail.remaining && !folded)) && (
@@ -2342,6 +2334,9 @@ function TownGame() {
           >
             <FerryTrip
               ferry={town.journal.ferry}
+              fromDelivery={ferryReturn !== 'journal'}
+              assignment={mayaAssignment}
+              onCrew={() => show('crew')}
               busy={unavailable}
               onChart={(mark) => void act({ type: 'chartLanding', mark })}
               onLeave={() => setSection(ferryReturn)}
@@ -2408,68 +2403,14 @@ function TownGame() {
             icon={<Settings />}
             close={close}
           >
-            <div className="wb-setting-row">
-              <Headphones size={20} />
-              <span>
-                <b>Game sounds</b>
-                <small>
-                  Resident voices, district ambience and action sounds
-                </small>
-              </span>
-              <button
-                role="switch"
-                aria-checked={sound}
-                aria-label="Game sounds"
-                className="wb-switch"
-                onClick={() => preference('sound', !sound)}
-              >
-                <i />
-              </button>
-            </div>
-            <div className="wb-setting-row">
-              <Leaf size={20} />
-              <span>
-                <b>World animations</b>
-                <small>Ambient movement on the map</small>
-              </span>
-              <button
-                role="switch"
-                aria-checked={motion}
-                aria-label="World animations"
-                className="wb-switch"
-                onClick={() => preference('motion', !motion)}
-              >
-                <i />
-              </button>
-            </div>
-            <Suspense fallback={<output>Opening town saves…</output>}>
-              <SaveTransfer town={town} restore={restore} />
-              <PlayerAccount
-                town={town}
-                restore={restore}
-                focusOnOpen={section === 'account'}
-              />
-            </Suspense>
-            <div className="wb-guide">
-              <h3>Playing Willowbrook</h3>
-              <p>
-                <Sprout size={16} />
-                Help each neighborhood make a place to meet. In Riverbend, bring
-                Bea wheat for supper, then choose a community kitchen or lantern
-                garden.
-              </p>
-              <p>
-                <Flag size={16} />
-                Visit the place you opened and choose a neighbor to spend time
-                with. The town remembers what they did together.
-              </p>
-              <p>
-                <Hand size={16} />
-                Tap a path or use WASD to walk Maya. Drag to explore. Town tools
-                holds your inventory, village board and building plans. Keys 1–5
-                open those tools. Press 6 for crew shifts.
-              </p>
-            </div>
+            <TownSettings
+              town={town}
+              restore={restore}
+              sound={sound}
+              motion={motion}
+              preference={preference}
+              focusAccount={section === 'account'}
+            />
           </Sheet>
         )}
 

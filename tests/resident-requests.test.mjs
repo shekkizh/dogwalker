@@ -177,6 +177,41 @@ test('Iona’s bread delivery opens a passage, and one lasting chart can coexist
   );
 });
 
+test('Iona retires the bread invitation after granting passage and keeps her other requests', () => {
+  let town = createTown(now);
+  const opening = town.orders[2];
+  town.inventory.bread = 2;
+  town = deliver(town, 2);
+  const otherIonaStories = new Set();
+  for (let turn = 0; turn < 60; turn++) {
+    if (turn === 30) {
+      const chart = applyAction(
+        town,
+        { type: 'chartLanding', mark: 'tide' },
+        now,
+      );
+      assert.ok(chart.ok);
+      town = chart.town;
+    }
+    town.inventory = { wheat: 50, apples: 50, bread: 50, milk: 0, cheese: 0 };
+    const slot = turn % 3;
+    town = deliver(town, slot);
+    const offer = town.orders[slot];
+    assert.notEqual(offer.title, opening.title);
+    if (offer.resident === 'Iona') otherIonaStories.add(offer.title);
+  }
+  assert.ok(otherIonaStories.has('The orchard landing'));
+
+  // A saved board from before retirement can still hold this exact request.
+  town.orders[2] = { ...opening, id: town.orders[2].id, coins: 68 };
+  const old = decodeTown(JSON.stringify(town));
+  assert.ok(old);
+  const paid = deliver(old, 2, 'coins');
+  assert.equal(paid.coins, old.coins + 68);
+  assert.equal(paid.inventory.bread, old.inventory.bread - 2);
+  assert.equal(paid.journal.ferry, 'tide');
+});
+
 test('a returning player keeps their pending requests and meets the traveling cast through ordinary deliveries', () => {
   const legacy = createTown(now);
   delete legacy.recentResidents;

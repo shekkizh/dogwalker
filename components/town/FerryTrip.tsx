@@ -25,22 +25,52 @@ const features = {
   { label: string; title: string; detail: string; note: string }
 >;
 
-export default function FerryTrip({
-  ferry,
-  busy,
-  onChart,
-  onLeave,
-}: {
+interface PassageProps {
   ferry: NonNullable<MayaJournalState['ferry']>;
+  fromDelivery: boolean;
   busy: boolean;
   onChart: (mark: LandingMark) => void;
   onLeave: () => void;
-}) {
+}
+
+export default function FerryTrip({
+  assignment,
+  onCrew,
+  ...passage
+}: PassageProps & { assignment: string | null; onCrew: () => void }) {
+  if (assignment && passage.ferry === 'invited')
+    return (
+      <section className="ferry-trip" aria-live="polite">
+        <h3>Maya is on shift</h3>
+        <p>
+          Finish “{assignment}” or call Maya back before boarding. Iona will
+          keep her seat.
+        </p>
+        <button className="wb-primary" onClick={onCrew}>
+          View crew shifts
+        </button>
+        <button className="ferry-later" onClick={passage.onLeave}>
+          Sail another day
+        </button>
+      </section>
+    );
+  return (
+    <Passage {...passage} fromDelivery={!assignment && passage.fromDelivery} />
+  );
+}
+
+function Passage({
+  ferry,
+  fromDelivery,
+  busy,
+  onChart,
+  onLeave,
+}: PassageProps) {
   const [boarded, setBoarded] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const mark = ferry === 'invited' ? null : ferry;
-  const ashore = boarded || !!mark;
-  const feature = mark && features[mark];
+  const ashore = boarded || (!!mark && !fromDelivery);
+  const feature = ashore && mark && features[mark];
   useEffect(() => {
     if (boarded) heading.current?.focus({ preventScroll: true });
   }, [boarded, mark]);
@@ -106,12 +136,19 @@ export default function FerryTrip({
         </div>
       ) : (
         <div>
-          <h3>A seat beside Iona</h3>
-          <p>
-            The boatman breaks open a loaf. Iona slides her map case along the
-            bench. “Come on, Maya. The old landing is just round the bend.” She
-            slips a passage ticket inside your journal.
-          </p>
+          <h3>{mark ? 'Back on the ferry' : 'A seat beside Iona'}</h3>
+          {mark ? (
+            <p>
+              Iona unfolds your old chart. “Let’s take it round the bend again.
+              You can point the landing out to the boatman this time.”
+            </p>
+          ) : (
+            <p>
+              The boatman breaks open a loaf. Iona slides her map case along the
+              bench. “Come on, Maya. The old landing is just round the bend.”
+              She slips a passage ticket inside your journal.
+            </p>
+          )}
           <button className="wb-primary" onClick={() => setBoarded(true)}>
             Board the ferry
           </button>

@@ -316,12 +316,15 @@ export function nextResidentRequest(
   district: District,
   board: Order[],
   recentResidents: string[],
+  hasFerryPassage = false,
 ) {
   const offers = requests[good];
   const start = (serial + slot + district.id) % offers.length;
   const rotation = [...offers.slice(start), ...offers.slice(0, start)];
-  const candidates = rotation.filter((story) =>
-    board.every((order) => order.resident !== story.resident),
+  const candidates = rotation.filter(
+    (story) =>
+      (!hasFerryPassage || story !== FERRY_REQUEST) &&
+      board.every((order) => order.resident !== story.resident),
   );
   const unseen = candidates.filter(
     (story) => !recentResidents.includes(story.resident),

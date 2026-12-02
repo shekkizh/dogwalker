@@ -1,6 +1,6 @@
 import { ArrowRight, ChevronDown, ChevronUp, Mail } from 'lucide-react';
 import Image from 'next/image';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { getCommons } from '@/lib/town/commons';
 import { DISTRICT_CHAPTERS } from '@/lib/town/commons-chapters';
 import { terrainArt } from '@/lib/town/landscape';
@@ -105,6 +105,12 @@ export default function NextInvitation({
   onJournal: () => void;
 }) {
   const destination = useMemo(() => nextGreen(town), [town]);
+  // A letter belongs to its village and destination. Another tab can change
+  // either, or replace this guide altogether, while the letter is open.
+  useEffect(
+    () => () => onClose(),
+    [onClose, town.generation, town.activeDistrict, destination?.id],
+  );
   const place = destination && districtName(destination.id);
   const host = destination?.host ?? 'Maya';
   const title = destination?.chapter.occasion ?? 'Maya’s next outing';
