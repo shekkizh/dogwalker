@@ -5,7 +5,7 @@ import {
   districtName,
   irrigationBonus,
   type Town,
-} from '@/lib/town/simulation';
+} from '@/lib/town/town-state';
 
 const visitKey = 'willowbrook-last-visit';
 const hour = 60 * 60 * 1000;

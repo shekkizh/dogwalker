@@ -28,7 +28,7 @@ import {
   type Good,
   type Plot,
   type Town,
-} from '@/lib/town/simulation';
+} from '@/lib/town/town-state';
 import { Ingredients, unitOfGood } from './Ingredients';
 import { TownArt as Art } from './TownArt';
 

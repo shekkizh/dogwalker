@@ -7,7 +7,7 @@ import {
   getLevel,
   type ActionResult,
   type Town,
-} from '@/lib/town/simulation';
+} from '@/lib/town/town-state';
 import { RESTORE_BACKUP_KEY } from '@/lib/town/storage';
 import './save-transfer.css';
 

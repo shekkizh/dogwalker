@@ -10,7 +10,7 @@ import {
   type District,
   type GatheringKind,
   type Plot,
-} from '@/lib/town/simulation';
+} from '@/lib/town/town-state';
 
 type Gathering = ReturnType<typeof getGathering>;
 

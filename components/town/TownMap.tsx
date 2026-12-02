@@ -1,6 +1,8 @@
 'use client';
 
 import {
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -25,13 +27,12 @@ import {
   type Good,
   type Plot,
   type Town,
-} from '@/lib/town/simulation';
+} from '@/lib/town/town-state';
 import { mapResidents } from '@/lib/town/map-residents';
 import { terrainArt } from '@/lib/town/landscape';
 import { getCommons, type CommonsChoice } from '@/lib/town/commons';
 import { CommonsSite, PathLantern } from './CommonsSite';
 import { DistrictLife } from './DistrictLife';
-import { CrewLife } from './CrewLife';
 import type { getCrewBoard } from '@/lib/town/crew';
 import { crewJobActivity, crewSiteTarget } from '@/lib/town/hero-jobs';
 import { MayaAvatar } from './MayaAvatar';
@@ -47,6 +48,9 @@ import type { Point as GroundPoint } from '@/lib/town/paths';
 import { heroFootpaths, heroSitePoint } from '@/lib/town/hero-spots';
 import type { TrailSpot } from '@/lib/town/mochi-trail';
 import './map.css';
+import './crew-life.css';
+
+const CrewLife = lazy(() => import('./CrewLife'));
 
 type Point = { x: number; y: number };
 type Layout = {
@@ -674,13 +678,15 @@ function DistrictScene({
           mirrored={mirrored}
           bakeryDoor={bakeryDoor}
         />
-        {crewBoard && (
-          <CrewLife
-            town={town}
-            board={crewBoard}
-            aspect={layout.aspect}
-            still={reducedMotion}
-          />
+        {crewBoard && town.crew.hired.length > 0 && (
+          <Suspense fallback={null}>
+            <CrewLife
+              town={town}
+              board={crewBoard}
+              aspect={layout.aspect}
+              still={reducedMotion}
+            />
+          </Suspense>
         )}
         <MayaAvatar
           districtId={districtIndex}

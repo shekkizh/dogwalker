@@ -65,7 +65,7 @@ import {
   type Town,
   type TownAction,
   type TradeStop,
-} from '@/lib/town/simulation';
+} from '@/lib/town/town-state';
 import { getResidentRequest } from '@/lib/town/resident-requests';
 import { useTown } from '@/lib/town/use-town';
 import { terrainArt } from '@/lib/town/landscape';

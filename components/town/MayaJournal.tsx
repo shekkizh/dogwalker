@@ -13,7 +13,7 @@ import {
   Leaf,
   Wheat,
 } from 'lucide-react';
-import { districtName, type Good } from '@/lib/town/simulation';
+import { districtName, type Good } from '@/lib/town/town-state';
 import {
   type getMayaJournal,
   KEEPSAKES,

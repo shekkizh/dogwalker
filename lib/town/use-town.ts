@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  applyAction,
   BUILDINGS,
   createTown,
   getLevel,
@@ -11,7 +10,7 @@ import {
   type ActionResult,
   type Town,
   type TownAction,
-} from './simulation';
+} from './town-state';
 
 import {
   readSave,
@@ -141,6 +140,13 @@ export function useTown() {
                 district: action.district ?? seen.activeDistrict,
               }
             : action;
+      const actions = await import('./actions').catch(() => null);
+      if (!actions)
+        return {
+          ok: false,
+          message:
+            'Town actions could not load. Try again when the connection returns.',
+        };
       const storage = storageArea();
       const transact = () => {
         const saved = readSave(storage);
@@ -212,7 +218,7 @@ export function useTown() {
           }
         }
         const timestamp = Date.now();
-        const result = applyAction(previous, intended, timestamp);
+        const result = actions.applyAction(previous, intended, timestamp);
         setNow(timestamp);
         updateTown(result.town);
         if (result.town !== previous) {

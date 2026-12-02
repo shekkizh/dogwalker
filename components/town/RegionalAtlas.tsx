@@ -16,7 +16,7 @@ import {
   networkDelivery,
   REGIONAL_WORKS,
   type Town,
-} from '@/lib/town/simulation';
+} from '@/lib/town/town-state';
 
 type Region = NonNullable<ReturnType<typeof getRegion>>;
 export type RegionalGoal = Region['goals'][number];

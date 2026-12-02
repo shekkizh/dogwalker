@@ -1,5 +1,5 @@
 import { Check } from 'lucide-react';
-import { GOODS, type Basket, type Good } from '@/lib/town/simulation';
+import { GOODS, type Basket, type Good } from '@/lib/town/town-state';
 import { TownArt as Art } from './TownArt';
 
 export const unitOfGood: Record<Good, string> = {

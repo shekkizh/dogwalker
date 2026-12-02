@@ -4,7 +4,7 @@ import {
   type Good,
   type Town,
   type TownAction,
-} from './simulation.ts';
+} from './town-state.ts';
 
 export type KeepsakeId =
   | 'wheat'

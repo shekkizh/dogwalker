@@ -8,7 +8,7 @@ import {
   GOODS,
   type Good,
   type Town,
-} from '@/lib/town/simulation';
+} from '@/lib/town/town-state';
 
 import { civicArt } from './TownArt';
 

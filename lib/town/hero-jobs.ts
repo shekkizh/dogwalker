@@ -1,5 +1,5 @@
 import { getResidentRequest } from './resident-requests.ts';
-import { BUILDINGS, type Town, type TownAction } from './simulation.ts';
+import { BUILDINGS, type Town, type TownAction } from './town-state.ts';
 import { getCommons } from './commons.ts';
 import { getCrewBoard } from './crew.ts';
 import type { HeroActivity } from './hero-route.ts';

@@ -4,7 +4,7 @@ import {
   type District,
   type Town,
   type TownAction,
-} from './simulation.ts';
+} from './town-state.ts';
 
 export type RegionalWork = 'canal' | 'guild' | 'ferry';
 export type RegionalGoalKind = 'harvest' | 'craft' | 'gather' | 'deliver';

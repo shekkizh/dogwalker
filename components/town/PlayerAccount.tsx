@@ -7,7 +7,7 @@ import {
   getLevel,
   type ActionResult,
   type Town,
-} from '@/lib/town/simulation';
+} from '@/lib/town/town-state';
 import './save-transfer.css';
 
 interface Backup {
