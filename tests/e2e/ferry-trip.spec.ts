@@ -120,7 +120,6 @@ test('on a 320px map, trading bread for apples leads straight onto the ferry and
   await expect(ferry.getByRole('blockquote')).toContainText(
     'Land on a falling tide',
   );
-  await page.screenshot({ path: '/private/tmp/wb-ferry-landing-phone.png' });
   await ferry.getByRole('button', { name: 'Return to shore' }).click();
   await expect(ferry).toHaveCount(0);
   await expect(
