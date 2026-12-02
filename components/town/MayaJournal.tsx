@@ -233,6 +233,9 @@ export function MayaJournal({
                   unoptimized
                   width={78}
                   height={62}
+                  className={
+                    outing.keepsake === 'compass' ? 'mj-ferry-frame' : undefined
+                  }
                   src={artwork[outing.keepsake]}
                   alt=""
                 />

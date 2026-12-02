@@ -83,6 +83,9 @@
   display: grid;
   place-items: center;
   margin-left: auto;
+  min-width: 36px;
+  min-height: 36px;
+  margin-block: -7px;
   border: 0;
   background: transparent;
   color: inherit;
@@ -138,6 +141,11 @@
 }
 .maya-scent-choices button {
   min-height: 34px;
+}
+.maya-scent-choices button span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
 }
 .maya-scent-choices button:disabled {
   opacity: 0.5;
@@ -267,6 +275,15 @@
   }
 }
 @media (max-width: 640px) {
+  .wb-game .maya-scent-pin {
+    width: 42px;
+    height: 42px;
+    justify-content: center;
+    border-radius: 50%;
+  }
+  .maya-scent-pin > span {
+    display: none;
+  }
   .wb-game .maya-activity-card[data-north] {
     top: auto;
     bottom: calc(var(--wb-bottom) + 104px);

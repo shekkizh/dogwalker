@@ -178,6 +178,15 @@ test('Mochi can investigate a wrong lead and then find the keepsake on the villa
   await page.getByRole('button', { name: 'Follow a scent' }).click();
   const clues = page.getByRole('complementary', { name: 'Mochi’s trail' });
   await expect(clues).toContainText('Freshly cut grass');
+  const benchPin = page.getByRole('button', {
+    name: 'Let Mochi investigate park bench',
+  });
+  await expect(benchPin).toHaveCSS('width', '42px');
+  await expect(benchPin.locator('span')).toBeHidden();
+  const leaveTrail = clues.getByRole('button', {
+    name: 'Leave the scent trail',
+  });
+  expect((await leaveTrail.boundingBox())!.height).toBeGreaterThanOrEqual(36);
   const wrongLead = clues.getByRole('button', { name: 'Park bench' });
   await wrongLead.click();
   await expect(hero).toHaveAttribute('data-activity', 'sniff', {

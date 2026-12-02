@@ -12,15 +12,7 @@ import {
   type KeyboardEvent,
 } from 'react';
 import NextImage from 'next/image';
-import {
-  Check,
-  Clock3,
-  Hammer,
-  Landmark,
-  PawPrint,
-  Plus,
-  Wheat,
-} from 'lucide-react';
+import { Check, Clock3, Hammer, Landmark, Plus, Wheat } from 'lucide-react';
 import {
   BUILDINGS,
   districtName,
@@ -37,6 +29,7 @@ import {
 import { terrainArt } from '@/lib/town/landscape';
 import { DistrictLife } from './DistrictLife';
 import { MayaAvatar } from './MayaAvatar';
+import { TrailLandmark } from './TrailLandmark';
 import { ResidentPortrait } from './TownArt';
 import { nearestWalkPoint, type HeroCommand } from '@/lib/town/hero-route';
 import type { Point as GroundPoint } from '@/lib/town/paths';
@@ -657,7 +650,7 @@ function DistrictScene({
             onClick={() => onSniff(spot)}
             aria-label={'Let Mochi investigate ' + spot.name.toLowerCase()}
           >
-            <PawPrint size={17} />
+            <TrailLandmark kind={spot.kind} />
             <span>{spot.name}</span>
           </button>
         ))}

@@ -91,6 +91,7 @@ import {
 } from './RegionalAtlas';
 import { GatheringArt, GatheringView } from './GatheringView';
 import { MayaJournal } from './MayaJournal';
+import { TrailLandmark } from './TrailLandmark';
 import { getMayaJournal, type MayaJournalStep } from '@/lib/town/maya-journal';
 import { heroJob } from '@/lib/town/hero-jobs';
 import { heroSitePoint } from '@/lib/town/hero-spots';
@@ -1308,7 +1309,9 @@ function TownGame() {
                   disabled={trailHunt?.missed === spot.node || unavailable}
                   onClick={() => investigate(spot)}
                 >
-                  {spot.name}
+                  <span>
+                    <TrailLandmark kind={spot.kind} /> {spot.name}
+                  </span>
                   <ChevronRight size={12} />
                 </button>
               ))}

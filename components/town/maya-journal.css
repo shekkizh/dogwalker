@@ -60,6 +60,14 @@
 .mj-card-heading img {
   object-fit: contain;
 }
+.mj-card-heading .mj-ferry-frame {
+  flex: none;
+  width: 62px;
+  height: 62px;
+  margin-inline: 8px;
+  object-fit: cover;
+  object-position: left;
+}
 .mj-card h4,
 .mj-keepsakes h4 {
   font-size: 1.15rem;
