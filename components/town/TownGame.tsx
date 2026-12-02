@@ -14,6 +14,7 @@ import {
   ArrowRight,
   ArrowUp,
   BookOpen,
+  ClipboardList,
   Check,
   ChevronDown,
   ChevronRight,
@@ -93,6 +94,7 @@ import {
 import { GatheringArt, GatheringView } from './GatheringView';
 import { MayaJournal } from './MayaJournal';
 import { CommonsView } from './CommonsView';
+import { ShiftBoard } from './ShiftBoard';
 import { GreenStory } from './GreenStory';
 import {
   COMMONS,
@@ -103,6 +105,7 @@ import {
 } from '@/lib/town/commons';
 import { TrailLandmark } from './TrailLandmark';
 import { getMayaJournal, type MayaJournalStep } from '@/lib/town/maya-journal';
+import { getCrewBoard, mayaReservedFor } from '@/lib/town/crew';
 import { heroJob } from '@/lib/town/hero-jobs';
 import { heroSitePoint } from '@/lib/town/hero-spots';
 import { mochiTrail, type TrailSpot } from '@/lib/town/mochi-trail';
@@ -130,6 +133,7 @@ type Section =
   | 'charter'
   | 'region'
   | 'commons'
+  | 'crew'
   | 'journal';
 const tools = [
   { section: 'build', label: 'Build' },
@@ -137,6 +141,7 @@ const tools = [
   { section: 'orders', label: 'Orders' },
   { section: 'districts', label: 'Explore' },
   { section: 'gathering', label: 'Gatherings' },
+  { section: 'crew', label: 'Notices' },
 ] as const;
 const actionCues: Partial<Record<TownAction['type'], TownSoundCue>> = {
   collect: 'collect',
@@ -152,6 +157,11 @@ const actionCues: Partial<Record<TownAction['type'], TownSoundCue>> = {
   openCommons: 'gathering',
   joinCommons: 'gathering',
   visitCommons: 'gathering',
+  hireCrew: 'gathering',
+  assignCrew: 'open',
+  advanceCrew: 'open',
+  takeOffice: 'gathering',
+  issueDirective: 'build',
   stockCommons: 'deliver',
   acceptCharter: 'open',
   cancelCharter: 'open',
@@ -377,6 +387,8 @@ function TownGame() {
 
   const audio = useRef<ReturnType<typeof createTownSound> | null>(null);
   const district = town.districts[town.activeDistrict];
+  const crew = useMemo(() => getCrewBoard(town), [town]);
+  const mayaAssignment = crew.workers[0].assignment;
   const journal = useMemo(() => getMayaJournal(town), [town]);
   const trail = useMemo(() => mochiTrail(town), [town]);
   const hunting =
@@ -534,6 +546,10 @@ function TownGame() {
     locked = true,
   ) {
     if (!ready || working.current) return;
+    if (mayaAssignment) {
+      show('crew');
+      return;
+    }
     playCue();
     const next = { ...command, id: ++sequence.current, district: district.id };
     trip.current = {
@@ -653,6 +669,20 @@ function TownGame() {
 
   function act(action: TownAction, after?: (result: ActionResult) => void) {
     if (working.current || !ready) return;
+    const reserved = mayaReservedFor(town, action);
+    if (reserved) {
+      show('crew');
+      setToast({
+        id: ++sequence.current,
+        ok: false,
+        origin: 'crew',
+        message:
+          'Maya is working on “' +
+          reserved +
+          '”. Finish the shift or call her back first.',
+      });
+      return;
+    }
     const job = heroJob(town, action);
     if (!job) {
       if (trip.current) clearTrip();
@@ -1321,6 +1351,7 @@ function TownGame() {
       >
         <TownMap
           town={town}
+          crew={crew}
           heroCommand={heroCommand}
           greenGuest={heroCommand?.greenGuest}
           atDestination={atDestination}
@@ -1359,7 +1390,7 @@ function TownGame() {
               disabled={unavailable}
               onClick={() => show('journal')}
             >
-              <Art name="maya" />
+              <Art name={town.crew.mayor ? 'maya-mayor' : 'maya'} />
               <span aria-hidden="true">
                 <BookOpen size={11} />
               </span>
@@ -1435,6 +1466,19 @@ function TownGame() {
                 Cancel trip
               </button>
             )}
+          </aside>
+        ) : mayaAssignment ? (
+          <aside
+            className="wb-ticket maya-outing-card"
+            aria-label="Maya’s shift"
+          >
+            <div className="maya-card-title">
+              <ClipboardList size={15} /> On the job
+            </div>
+            <strong>{mayaAssignment}</strong>
+            <button className="wb-primary" onClick={() => show('crew')}>
+              Return to the noticeboard <ArrowRight size={15} />
+            </button>
           </aside>
         ) : hunting ? (
           <aside
@@ -1529,6 +1573,7 @@ function TownGame() {
               )
             }
             onVisit={() => show('commons')}
+            onNoticeboard={() => show('crew')}
           />
         ) : (
           <aside
@@ -1650,6 +1695,16 @@ function TownGame() {
           aria-label="Town tools"
           data-expanded={toolsOpen || undefined}
         >
+          {!toolsOpen && (
+            <button
+              className="wb-board-toggle"
+              onClick={() => show('crew')}
+              disabled={unavailable}
+              aria-label="Town noticeboard"
+            >
+              <ClipboardList size={18} /> Noticeboard
+            </button>
+          )}
           <button
             className="wb-tools-toggle"
             aria-label="Town tools"
@@ -1675,6 +1730,9 @@ function TownGame() {
                 key={tool.section}
                 disabled={unavailable}
                 onClick={() => show(tool.section)}
+                aria-label={
+                  tool.section === 'crew' ? 'Town noticeboard' : undefined
+                }
                 aria-keyshortcuts={String(i + 1)}
                 title={
                   tool.section === 'gathering'
@@ -1697,6 +1755,8 @@ function TownGame() {
                         {gatheringBadge}
                       </i>
                     </>
+                  ) : tool.section === 'crew' ? (
+                    <ClipboardList size={27} />
                   ) : (
                     <Art name={tool.section} />
                   )}
@@ -2216,6 +2276,26 @@ function TownGame() {
                 })
               }
             />
+          </Sheet>
+        )}
+
+        {section === 'crew' && (
+          <Sheet
+            title="Town noticeboard"
+            context="Riverbend"
+            icon={<ClipboardList />}
+            close={close}
+          >
+            {district.id !== 0 && (
+              <button
+                className="wb-crew-travel"
+                onClick={() => void act({ type: 'visit', district: 0 })}
+                disabled={unavailable}
+              >
+                <Compass size={16} /> Visit Riverbend <ArrowRight size={15} />
+              </button>
+            )}
+            <ShiftBoard town={town} busy={unavailable} onAction={act} />
           </Sheet>
         )}
 

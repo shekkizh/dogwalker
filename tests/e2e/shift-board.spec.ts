@@ -1,0 +1,155 @@
+import { expect, test } from '@playwright/test';
+
+test('Maya can leave a shift to help on the farm, and the withdrawn request stays closed', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  const board = page.getByRole('button', {
+    name: 'Town noticeboard',
+    exact: true,
+  });
+  const sheet = page.getByRole('dialog', { name: 'Town noticeboard' });
+  const field = page.getByRole('button', {
+    name: /Wheat field, plot 1, Ready to collect/,
+  });
+  await board.click();
+  await sheet
+    .getByRole('button', { name: 'Send Maya on Mochi’s morning walk' })
+    .click();
+  await expect(sheet.getByText(/Maya on the job/)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(
+    page.getByRole('complementary', { name: 'Maya’s shift' }),
+  ).toContainText('Mochi’s morning walk');
+  await field.click();
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole('button', { name: 'Call Maya back' }).click();
+  await sheet.getByRole('button', { name: 'Keep working' }).click();
+  await expect(sheet.getByText(/Maya on the job/)).toBeVisible();
+  await sheet.getByRole('button', { name: 'Call Maya back' }).click();
+  await sheet.getByRole('button', { name: 'End request' }).click();
+  await page.keyboard.press('Escape');
+  await field.click();
+  await expect(field).toHaveCount(0);
+  await page.reload();
+  await board.click();
+  await sheet.getByText('Day’s record · 1').click();
+  await expect(sheet.getByText('Withdrawn for today')).toBeVisible();
+});
+
+test('a new walker can take a dated village request and resume the same shift', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/');
+  const noticeboard = page.getByRole('button', {
+    name: 'Town noticeboard',
+    exact: true,
+  });
+  const sheet = page.getByRole('dialog', { name: 'Town noticeboard' });
+  await noticeboard.click();
+  await expect(
+    sheet.getByRole('heading', { name: 'Day 1 · 8 am' }),
+  ).toBeVisible();
+  const dispatch = sheet.locator('.shift-dispatch-button:enabled').first();
+  const request = await dispatch.getAttribute('aria-label');
+  expect(request).toMatch(/^Send Maya on /);
+  const title = request!.replace('Send Maya on ', '');
+  await dispatch.click();
+  const card = sheet.getByRole('article', { name: title, exact: true });
+  await expect(card.getByText(/Maya on the job/)).toBeVisible({
+    timeout: 20000,
+  });
+  await page.reload();
+  await noticeboard.click();
+  await expect(card.getByText(/Maya on the job/)).toBeVisible();
+  await sheet.getByRole('button', { name: 'Work until 10 am' }).click();
+  await expect(
+    sheet.getByRole('heading', { name: 'Day 1 · 10 am' }),
+  ).toBeVisible();
+  const bulletin = await sheet.locator('.shift-bulletin').innerText();
+  await page.reload();
+  await noticeboard.click();
+  await expect(sheet.locator('.shift-bulletin')).toHaveText(bulletin);
+  await expect(
+    sheet.getByRole('heading', { name: 'Day 1 · 10 am' }),
+  ).toBeVisible();
+});
+
+test('the first hire can take a second request alongside Maya and both return after a reload', async ({
+  page,
+}) => {
+  const { applyAction, createTown } = await import('../../lib/town/simulation');
+  const { getCrewBoard } = await import('../../lib/town/crew');
+  // Play through the two solo favors and evening bell to reach a fresh hiring day.
+  let town = createTown(1);
+  let board = getCrewBoard(town);
+  let time = 1;
+  while (board.day === 1) {
+    const job = board.jobs[board.bell === 0 ? 0 : 2];
+    if (job.status === 'open' && job.options.some((option) => !option.reason)) {
+      const result = applyAction(
+        town,
+        {
+          type: 'assignCrew',
+          day: board.day,
+          bell: board.bell,
+          job: job.id,
+          worker: 'maya',
+        },
+        ++time,
+      );
+      expect(result.ok, result.message).toBe(true);
+      town = result.town;
+    }
+    const next = applyAction(
+      town,
+      { type: 'advanceCrew', day: board.day, bell: board.bell },
+      ++time,
+    );
+    expect(next.ok, next.message).toBe(true);
+    town = next.town;
+    board = getCrewBoard(town);
+  }
+  expect(board.trust).toBe(2);
+  await page.addInitScript((raw) => {
+    if (!localStorage.getItem('willowbrook-town-v1'))
+      localStorage.setItem('willowbrook-town-v1', raw);
+  }, JSON.stringify(town));
+  await page.goto('/');
+  const open = page.getByRole('button', {
+    name: 'Town noticeboard',
+    exact: true,
+  });
+  const sheet = page.getByRole('dialog', { name: 'Town noticeboard' });
+  await open.click();
+  await sheet
+    .getByRole('button', { name: 'June is available to hire' })
+    .click();
+  await sheet.getByRole('button', { name: 'Hire June · 30 coins' }).click();
+  await expect(sheet.getByRole('article', { name: 'June' })).toContainText(
+    'Ready for a request',
+  );
+  await sheet.getByRole('button', { name: 'Requests', exact: true }).click();
+  const garden = sheet.getByRole('article', { name: board.jobs[1].title });
+  await garden.getByRole('combobox').selectOption('june');
+  await garden.getByRole('button', { name: /^Send June/ }).click();
+  await expect(garden).toContainText('June on the job');
+  await sheet
+    .getByRole('article', { name: board.jobs[0].title })
+    .getByRole('button', { name: /^Send Maya/ })
+    .click();
+  await expect(sheet.getByText('2 requests underway')).toBeVisible({
+    timeout: 20000,
+  });
+  await page.reload();
+  await open.click();
+  await expect(sheet.getByText('2 requests underway')).toBeVisible();
+  await sheet.getByRole('button', { name: 'Work until 10 am' }).click();
+  await expect(sheet.locator('.shift-bulletin')).toContainText('June finished');
+  await sheet.getByRole('button', { name: 'Work until noon' }).click();
+  await expect(sheet.locator('.shift-bulletin')).toContainText(
+    'The forgotten hamper',
+  );
+});

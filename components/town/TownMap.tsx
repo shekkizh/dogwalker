@@ -30,6 +30,9 @@ import { terrainArt } from '@/lib/town/landscape';
 import { getCommons } from '@/lib/town/commons';
 import { CommonsSite, PathLantern } from './CommonsSite';
 import { DistrictLife } from './DistrictLife';
+import { CrewLife } from './CrewLife';
+import type { getCrewBoard } from '@/lib/town/crew';
+import { crewSiteTarget } from '@/lib/town/hero-jobs';
 import { MayaAvatar } from './MayaAvatar';
 import { TrailLandmark } from './TrailLandmark';
 import { ResidentPortrait } from './TownArt';
@@ -115,6 +118,7 @@ const landscapes: Layout[] = [
 
 interface Props {
   town: Town;
+  crew: ReturnType<typeof getCrewBoard>;
   heroCommand: HeroCommand | null;
   atDestination: boolean;
   onHeroArrive: (id: number) => void;
@@ -253,6 +257,7 @@ export default function TownMap(props: Props) {
 
 function DistrictScene({
   town,
+  crew,
   heroCommand,
   atDestination,
   onHeroArrive,
@@ -296,6 +301,10 @@ function DistrictScene({
   const [view, setView] = useState({ w: 0, h: 0 });
   const district = town.districts[districtIndex];
   const terrain = district.terrain;
+  const crewBoard = districtIndex === 0 ? crew : null;
+  const mayaJob = crewBoard?.jobs.find(
+    (job) => job.worker === 'maya' && job.status === 'working',
+  );
   const art = terrainArt(terrain);
   const layout = landscapes[terrain];
   const commons = getCommons(town, districtIndex);
@@ -627,8 +636,27 @@ function DistrictScene({
           mirrored={mirrored}
           bakeryDoor={bakeryDoor}
         />
+        {crewBoard && (
+          <CrewLife
+            town={town}
+            board={crewBoard}
+            aspect={layout.aspect}
+            still={reducedMotion}
+          />
+        )}
         <MayaAvatar
           districtId={districtIndex}
+          mayor={town.crew.mayor}
+          shiftTitle={mayaJob?.title}
+          shiftSite={
+            mayaJob
+              ? heroSitePoint(
+                  terrain,
+                  districtIndex,
+                  crewSiteTarget(town, mayaJob.site),
+                )
+              : undefined
+          }
           generation={town.generation}
           terrain={terrain}
           aspect={layout.aspect}
@@ -1012,6 +1040,21 @@ function DistrictScene({
           </button>
         )}
       </div>
+      {crewBoard && crewBoard.weather !== 'Clear skies' && (
+        <figure
+          className="wb-shift-weather"
+          data-weather={crewBoard.weather}
+          aria-label={crewBoard.weather + ' over Riverbend'}
+        >
+          {crewBoard.weather === 'High winds' && (
+            <>
+              <i />
+              <i />
+              <i />
+            </>
+          )}
+        </figure>
+      )}
     </section>
   );
 }

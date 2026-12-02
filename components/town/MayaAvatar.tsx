@@ -136,6 +136,9 @@ export interface MayaAvatarProps {
   onPosition?: (point: Point) => void;
   keepsake?: string | null;
   generation?: number;
+  mayor?: boolean;
+  shiftTitle?: string;
+  shiftSite?: Point;
 }
 
 function Character({
@@ -150,6 +153,9 @@ function Character({
   onComplete,
   onPosition,
   keepsake,
+  mayor,
+  shiftTitle,
+  shiftSite,
 }: MayaAvatarProps) {
   const network = heroFootpaths[terrain];
   const home = network.points[0];
@@ -226,6 +232,13 @@ function Character({
       save();
     };
   }, [key, home, mirrored]);
+
+  useLayoutEffect(() => {
+    if (commandId === null && shiftSite && element.current) {
+      ground.current = shiftSite;
+      place(element.current, shiftSite, direction.current, mirrored);
+    }
+  }, [commandId, shiftSite, mirrored]);
 
   useLayoutEffect(() => {
     const actor = element.current;
@@ -381,7 +394,7 @@ function Character({
       data-still={reducedMotion || undefined}
       data-keepsake={keepsake ?? undefined}
       style={style}
-      aria-label={`Maya and Mochi, ${pose.phase === 'idle' ? 'resting' : pose.label}${charmName ? ', wearing ' + charmName : ''}`}
+      aria-label={`${mayor ? 'Mayor Maya' : 'Maya'} and Mochi, ${shiftTitle ?? (pose.phase === 'idle' ? 'resting' : pose.label)}${charmName ? ', wearing ' + charmName : ''}`}
     >
       <div className="wb-hero-figure">
         <span className="wb-hero-shadow" />
@@ -411,7 +424,8 @@ function Character({
           )}
         </div>
         <span className="wb-hero-name">
-          {charm && <charm.Icon size={11} />}Maya &amp; Mochi
+          {charm && <charm.Icon size={11} />}
+          {mayor ? 'Mayor Maya' : 'Maya'} &amp; Mochi
         </span>
         {pose.phase === 'working' && (
           <span className="wb-hero-task">{pose.label}</span>
