@@ -339,3 +339,13 @@
     grid-row: 2;
   }
 }
+
+@media (max-width: 360px) {
+  .wb-game .wb-account-toggle {
+    padding-inline: 6px;
+  }
+  .wb-resources .wb-wallet {
+    min-height: 26px;
+    padding-block: 2px;
+  }
+}
