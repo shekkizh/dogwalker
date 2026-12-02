@@ -12,11 +12,12 @@ import './crew-life.css';
 
 const homes = { june: 'gathering', theo: 'station', bea: 'market' } as const;
 type NeighborId = keyof typeof homes;
+type Assignment = ReturnType<typeof getCrewBoard>['jobs'][number];
 
 function Neighbor({
   id,
   name,
-  task,
+  job,
   target,
   terrain,
   aspect,
@@ -24,7 +25,7 @@ function Neighbor({
 }: {
   id: NeighborId;
   name: string;
-  task?: string;
+  job?: Assignment;
   target: Point;
   terrain: number;
   aspect: number;
@@ -48,7 +49,7 @@ function Neighbor({
       foot.current = point;
       el.style.left = point[0] + '%';
       el.style.top = point[1] + '%';
-      el.style.zIndex = String(Math.round(point[1]) + 2);
+      el.style.setProperty('--crew-depth', String(Math.round(point[1]) + 2));
       if (facing) el.style.setProperty('--crew-facing', String(facing));
     }
     if (still || duration < 1) {
@@ -86,12 +87,14 @@ function Neighbor({
     <figure
       className="wb-crew-neighbor"
       ref={actor}
-      aria-label={name + (task ? ' · ' + task : ' · on call')}
+      aria-label={name + (job ? ' · ' + job.title : ' · in Riverbend')}
       data-worker={id}
+      data-shift={job ? (job.weatherHold ? 'held' : 'working') : undefined}
     >
       <div className="wb-crew-figure">
         <div className="wb-crew-film">
           <Image
+            className="wb-crew-walk"
             unoptimized
             src={'/town/life/crew-' + id + '.webp'}
             alt=""
@@ -99,9 +102,42 @@ function Neighbor({
             height={100}
             draggable={false}
           />
+          {job && !job.weatherHold && (
+            <Image
+              className="wb-crew-work"
+              unoptimized
+              src={'/town/life/crew-' + id + '-work.webp'}
+              alt=""
+              width={400}
+              height={100}
+              draggable={false}
+            />
+          )}
         </div>
-        {task && <span className="wb-crew-name">{name}</span>}
       </div>
+      {job && (
+        <details
+          className="wb-crew-note"
+          name="riverbend-workers"
+          key={job.kind}
+        >
+          <summary
+            className="wb-crew-name"
+            aria-label={name + ' · ' + job.title}
+          >
+            {name}
+            <small>{job.weatherHold ? 'Held' : job.remaining * 2 + 'h'}</small>
+          </summary>
+          <div className="wb-crew-request">
+            <strong>{job.title}</strong>
+            <span>
+              {job.weatherHold
+                ? 'Waiting for the weather to clear'
+                : job.remaining * 2 + 'h of work left'}
+            </span>
+          </div>
+        </details>
+      )}
     </figure>
   );
 }
@@ -126,20 +162,20 @@ export const CrewLife = memo(function CrewLife({
     );
     const site = job ? crewSiteTarget(town, job.site) : homes[worker.id];
     const point = heroSitePoint(terrain, 0, site);
-    return [{ id: worker.id, name: worker.name, task: job?.title, point }];
+    return [{ id: worker.id, name: worker.name, job, point }];
   });
   return cast.map((person) => {
     // Form a group at shared sites, leaving the center of the approach for Maya.
     const neighbors = cast.filter((other) => other.point === person.point);
     const slot = neighbors.indexOf(person);
     const offset =
-      neighbors.length === 1 ? 1.9 : (slot - (neighbors.length - 1) / 2) * 3.7;
+      neighbors.length === 1 ? 2.8 : (slot - (neighbors.length - 1) / 2) * 4.6;
     return (
       <Neighbor
         key={person.id}
         id={person.id}
         name={person.name}
-        task={person.task}
+        job={person.job}
         target={[
           person.point[0] + offset,
           person.point[1] + 1.25 + slot * 0.45,

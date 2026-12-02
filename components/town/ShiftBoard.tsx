@@ -16,6 +16,7 @@ import {
 import { getCrewBoard, type CrewAction, type WorkerId } from '@/lib/town/crew';
 import { type Good, type Town } from '@/lib/town/simulation';
 import { TownArt } from './TownArt';
+import { CrewCouncil } from './CrewCouncil';
 import './shift-board.css';
 
 type Board = ReturnType<typeof getCrewBoard>;
@@ -65,10 +66,14 @@ function CrewRoster({
                 {person.specialty} · {person.wage} coins per request
               </small>
               <p>{person.detail}</p>
+              <p className="shift-availability">
+                <Clock3 size={13} />
+                Today · {person.availability}
+              </p>
               {person.hired ? (
                 <span className="shift-roster-status">
                   <Check size={14} />
-                  {person.assignment ?? 'Ready for a request'}
+                  {person.assignment ?? 'On the crew'}
                 </span>
               ) : (
                 <>
@@ -131,9 +136,14 @@ function RequestCard({
           {job.category === 'mandate' ? 'Town mandate' : 'Council request'}
         </small>
       )}
+      {job.category === 'council' && board.role === 'Town manager' && open && (
+        <p className="shift-council-credit">
+          Delegate this request to earn the council’s backing.
+        </p>
+      )}
       <div className="shift-request-head">
         <h4 id={titleId}>{job.title}</h4>
-        <span className="shift-deadline">
+        <span className="shift-deadline" id={`${titleId}-deadline`}>
           <Clock3 size={13} />
           By {dayTimes[job.due]}
         </span>
@@ -141,7 +151,7 @@ function RequestCard({
       {(open || working) && <p className="shift-description">{job.detail}</p>}
       {open && (
         <>
-          <div className="shift-terms">
+          <div className="shift-terms" id={`${titleId}-terms`}>
             <span>
               <TownArt name="coin" />
               Pays {job.coins} coins
@@ -157,13 +167,15 @@ function RequestCard({
               <span
                 key={good}
                 className={
-                  inventory[good as Good] < quantity ? 'shift-short' : ''
+                  !job.pantryCovers && inventory[good as Good] < quantity
+                    ? 'shift-short'
+                    : ''
                 }
               >
                 <TownArt name={good} />
-                Uses {quantity}{' '}
-                {good === 'apples' && quantity === 1 ? 'apple' : good} ·{' '}
-                {inventory[good as Good]} in stock
+                {job.pantryCovers ? 'Pantry supplies' : 'Uses'} {quantity}{' '}
+                {good === 'apples' && quantity === 1 ? 'apple' : good}
+                {!job.pantryCovers && ` · ${inventory[good as Good]} in stock`}
               </span>
             ))}
           </div>
@@ -195,6 +207,7 @@ function RequestCard({
                 className="shift-dispatch-button"
                 disabled={busy || !!option.reason}
                 aria-label={`Send ${nameFor(option.worker)} on ${job.title}`}
+                aria-describedby={`${titleId}-deadline ${titleId}-terms ${titleId}-estimate`}
                 onClick={() =>
                   onAction({
                     type: 'assignCrew',
@@ -207,9 +220,16 @@ function RequestCard({
               >
                 Send {nameFor(option.worker)} <ArrowRight size={14} />
               </button>
-              <small className="shift-estimate">
+              <small className="shift-estimate" id={`${titleId}-estimate`}>
                 {option.reason ??
                   `Est. finish ${time}${option.wage ? ` · Wage ${option.wage} coins` : ''}`}
+                {!option.reason &&
+                  option.worker !== 'maya' &&
+                  option.wage === 0 &&
+                  ' · Council pays wages'}
+                {!option.reason &&
+                  option.benefitId === 'river' &&
+                  ` · ${option.benefit}`}
               </small>
             </div>
           )}
@@ -227,7 +247,9 @@ function RequestCard({
                   ? `Completed · +${job.coins} coins`
                   : job.status === 'withdrawn'
                     ? 'Withdrawn for today'
-                    : 'Deadline passed'}
+                    : job.missedShift
+                      ? 'Shift ended before completion'
+                      : 'Deadline passed'}
           </span>
         </div>
       )}
@@ -278,75 +300,6 @@ function RequestCard({
   );
 }
 
-function CouncilDesk({
-  board,
-  busy,
-  onAction,
-}: {
-  board: Board;
-  busy: boolean;
-  onAction: Act;
-}) {
-  return (
-    <section className="shift-council" aria-label="Mayor’s desk">
-      <h3>
-        <Landmark size={18} />
-        Mayor’s desk
-      </h3>
-      {board.canTakeOffice && (
-        <>
-          <p>{board.nextMilestone}</p>
-          <button
-            className="shift-outline"
-            type="button"
-            disabled={busy}
-            onClick={() => onAction({ type: 'takeOffice' })}
-          >
-            Take office <ArrowRight size={14} />
-          </button>
-        </>
-      )}
-      {board.directives.length > 0 && (
-        <p className="shift-mandate">{board.nextMilestone}</p>
-      )}
-      {board.directives.map((directive) => (
-        <div className="shift-directive" key={directive.id}>
-          <h4>{directive.name}</h4>
-          <p>{directive.detail}</p>
-          {directive.selected ? (
-            <span className="shift-roster-status">
-              <Check size={14} />
-              In effect today
-            </span>
-          ) : (
-            !board.directives.some((item) => item.selected) && (
-              <>
-                <button
-                  className="shift-outline"
-                  type="button"
-                  disabled={busy || !!directive.reason}
-                  onClick={() =>
-                    onAction({
-                      type: 'issueDirective',
-                      day: board.day,
-                      directive: directive.id,
-                    })
-                  }
-                >
-                  {directive.name}
-                </button>
-                {directive.reason && (
-                  <p className="shift-reason">{directive.reason}</p>
-                )}
-              </>
-            )
-          )}
-        </div>
-      ))}
-    </section>
-  );
-}
-
 export function ShiftBoard({
   town,
   busy,
@@ -357,7 +310,9 @@ export function ShiftBoard({
   onAction: Act;
 }) {
   const board = getCrewBoard(town);
-  const [section, setSection] = useState<'requests' | 'crew'>('requests');
+  const [section, setSection] = useState<'requests' | 'crew' | 'council'>(
+    'requests',
+  );
   const closed = board.bell === board.bells;
   const working = board.jobs.filter((job) => job.status === 'working');
   const active = board.jobs.filter(
@@ -379,12 +334,74 @@ export function ShiftBoard({
   const recruit = board.workers.find(
     (person) => !person.hired && !person.hireReason,
   );
+  const mayaJob = board.workers.find(
+    (worker) => worker.id === 'maya',
+  )?.assignment;
+  const mayor = board.priorities.length > 0;
+  const firstPriority =
+    mayor && !board.priorities.some((priority) => priority.selected);
+  const opening =
+    board.day === 1 && board.bell === 0 && !working.length && !history.length;
+  const showClockFirst = closed || working.length > 0 || !active.length;
+  const clockControl = (
+    <div className="shift-clock-control">
+      <div>
+        <strong>
+          {closed
+            ? 'Day’s end'
+            : working.length
+              ? `${working.length} ${working.length === 1 ? 'request' : 'requests'} underway`
+              : active.length
+                ? 'Crew on standby'
+                : 'All caught up'}
+        </strong>
+        <small>
+          {closed
+            ? `${history.filter((job) => job.status === 'done').length} of ${board.jobs.length} completed`
+            : working.length
+              ? 'The crew works together as time passes.'
+              : active.length
+                ? 'Waiting uses two hours of the shift.'
+                : 'No open requests this bell.'}
+        </small>
+      </div>
+      <button
+        type="button"
+        className="shift-clock"
+        disabled={busy || !!board.advanceReason}
+        aria-describedby={
+          board.advanceReason ? 'shift-advance-reason' : undefined
+        }
+        onClick={() =>
+          onAction({
+            type: 'advanceCrew',
+            day: board.day,
+            bell: board.bell,
+          })
+        }
+      >
+        {closed
+          ? `Open day ${board.day + 1}`
+          : `${working.length ? 'Work' : 'Wait'} until ${dayTimes[board.bell + 1]}`}{' '}
+        <ArrowRight size={14} />
+      </button>
+    </div>
+  );
   return (
     <div className="shift-board">
       <header className="shift-watch">
         <div className="shift-watch-top">
           <div>
-            <span className="shift-rank">{board.role}</span>
+            <div className="shift-watch-ledger">
+              <span className="shift-rank">{board.role}</span>
+              <span
+                className="shift-wallet"
+                aria-label={`${town.coins} coins available`}
+              >
+                <TownArt name="coin" />
+                {town.coins} coins
+              </span>
+            </div>
             <h3>
               Day {board.day} <span>·</span> {dayTimes[board.bell]}
             </h3>
@@ -425,56 +442,23 @@ export function ShiftBoard({
             />
           )}
         </button>
-        <span
-          className="shift-wallet"
-          aria-label={`${town.coins} coins available`}
-        >
-          <TownArt name="coin" />
-          {town.coins} coins
-        </span>
+        {mayor && (
+          <button
+            type="button"
+            aria-pressed={section === 'council'}
+            onClick={() => setSection('council')}
+          >
+            <Landmark size={16} />
+            Council
+          </button>
+        )}
       </nav>
       {section === 'requests' ? (
         <>
-          <div className="shift-clock-control">
-            <div>
-              <strong>
-                {closed
-                  ? 'Day’s end'
-                  : working.length
-                    ? `${working.length} ${working.length === 1 ? 'request' : 'requests'} underway`
-                    : active.length
-                      ? 'Choose a request'
-                      : 'All caught up'}
-              </strong>
-              <small>
-                {closed
-                  ? `${history.filter((job) => job.status === 'done').length} of ${board.jobs.length} completed`
-                  : working.length
-                    ? 'The crew works together as time passes.'
-                    : active.length
-                      ? 'Send someone out, then move the clock.'
-                      : 'No open requests this bell.'}
-              </small>
-            </div>
-            <button
-              type="button"
-              className="shift-clock"
-              disabled={busy}
-              onClick={() =>
-                onAction({
-                  type: 'advanceCrew',
-                  day: board.day,
-                  bell: board.bell,
-                })
-              }
-            >
-              {closed
-                ? `Open day ${board.day + 1}`
-                : `Work until ${dayTimes[board.bell + 1]}`}{' '}
-              <ArrowRight size={14} />
-            </button>
-          </div>
-          {board.bulletin && <p className="shift-bulletin">{board.bulletin}</p>}
+          {showClockFirst && clockControl}
+          {!opening && board.bulletin && (
+            <p className="shift-bulletin">{board.bulletin}</p>
+          )}
           {recruit && (
             <button
               className="shift-recruit"
@@ -486,8 +470,40 @@ export function ShiftBoard({
               <ArrowRight size={15} />
             </button>
           )}
-          {(board.canTakeOffice || board.directives.length > 0) && (
-            <CouncilDesk board={board} busy={busy} onAction={onAction} />
+          {board.canTakeOffice && (
+            <section className="shift-council">
+              <p>{board.nextMilestone}</p>
+              {mayaJob && (
+                <p>
+                  Finish Maya’s work on “{mayaJob}” or call her back to visit
+                  the council.
+                </p>
+              )}
+              <button
+                type="button"
+                className="shift-outline"
+                disabled={busy || !!mayaJob}
+                onClick={() => onAction({ type: 'takeOffice' })}
+              >
+                Take office <ArrowRight size={14} />
+              </button>
+            </section>
+          )}
+          {mayor && (
+            <div className="shift-council-link">
+              {board.advanceReason && (
+                <p id="shift-advance-reason">{board.advanceReason}</p>
+              )}
+              <button
+                type="button"
+                className="shift-recruit"
+                onClick={() => setSection('council')}
+              >
+                <Landmark size={17} />
+                {firstPriority ? 'Choose a town priority' : 'Mayor’s desk'}{' '}
+                <ArrowRight size={14} />
+              </button>
+            </div>
           )}
           <div className="shift-requests">
             {active.map((job) => (
@@ -501,6 +517,7 @@ export function ShiftBoard({
               />
             ))}
           </div>
+          {!showClockFirst && clockControl}
           {history.length > 0 && (
             <details className="shift-archive">
               <summary>Day’s record · {history.length}</summary>
@@ -517,6 +534,8 @@ export function ShiftBoard({
             </details>
           )}
         </>
+      ) : section === 'council' && mayor ? (
+        <CrewCouncil board={board} busy={busy} onAction={onAction} />
       ) : (
         <CrewRoster board={board} busy={busy} onAction={onAction} />
       )}

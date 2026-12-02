@@ -18,7 +18,6 @@
 .shift-clock-control,
 .shift-sections,
 .shift-roster-status,
-.shift-directive h4,
 .shift-council h3,
 .shift-job-result,
 .shift-request-head,
@@ -36,6 +35,12 @@
 .shift-clock-control,
 .shift-request-head {
   justify-content: space-between;
+}
+.shift-watch-ledger {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 10px;
 }
 .shift-watch .shift-rank {
   font-size: 11px;
@@ -94,7 +99,7 @@
   position: relative;
   justify-content: center;
   padding: 8px 16px;
-  min-height: 40px;
+  min-height: 44px;
   color: #64705d;
   font-weight: 700;
 }
@@ -126,7 +131,7 @@
 .shift-outline {
   flex: none;
   justify-content: center;
-  min-height: 38px;
+  min-height: 44px;
   padding: 6px 11px;
   border: 1px solid #bdc5ad;
   border-radius: 7px;
@@ -223,7 +228,7 @@
 }
 .shift-dispatch select {
   max-width: 100%;
-  min-height: 38px;
+  min-height: 44px;
   padding: 5px;
   font-size: 12px;
   border: 1px solid #c8c5ac;
@@ -335,10 +340,6 @@
 .shift-council .shift-outline {
   justify-self: start;
 }
-.shift-directive + .shift-directive {
-  border-top: 1px solid #cbd0b7;
-  padding-top: 8px;
-}
 @media (max-width: 420px) {
   .wb-sheet:has(.shift-board) {
     width: calc(100vw - 12px);
@@ -363,7 +364,7 @@
   align-items: center;
   gap: 8px;
   justify-self: start;
-  min-height: 38px;
+  min-height: 44px;
   font-weight: 700;
   font-size: 12px;
 }
@@ -385,7 +386,7 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  margin-left: auto;
+  color: #ffebbe;
   font-size: 11.5px;
   font-weight: 700;
   white-space: nowrap;
@@ -399,7 +400,7 @@
   font-weight: 700;
 }
 .wb-game .shift-call-back {
-  min-height: 32px;
+  min-height: 44px;
   padding: 5px 0;
   background: transparent;
   color: #455a46;
@@ -415,4 +416,69 @@
 }
 .shift-recall p {
   flex-basis: 100%;
+}
+
+@media (max-width: 420px) {
+  .wb-sheet:has(.shift-board) .wb-sheet-head {
+    gap: 8px;
+    padding: 9px 12px;
+  }
+  .wb-sheet:has(.shift-board) .wb-sheet-head h2 {
+    font-size: 23px;
+  }
+  .wb-sheet:has(.shift-board) .wb-sheet-icon {
+    width: 28px;
+  }
+  .wb-sheet:has(.shift-board) .wb-close {
+    width: 44px;
+    height: 44px;
+  }
+  .shift-board {
+    gap: 9px;
+  }
+  .shift-watch {
+    padding: 9px 12px;
+  }
+  .shift-bells {
+    margin: 7px 0 5px;
+  }
+  .shift-sections button {
+    padding: 6px 9px;
+    white-space: nowrap;
+  }
+  .shift-dispatch select {
+    font-size: 16px;
+  }
+}
+.shift-council-block {
+  display: grid;
+  gap: 7px;
+}
+.shift-council-block > h4 {
+  padding-top: 7px;
+  border-top: 1px solid #c4cbb4;
+}
+.shift-policy {
+  padding: 9px 10px;
+  border-radius: 7px;
+  border: 1px solid #c4cbb4;
+  background: #fffbee;
+}
+.shift-policy p,
+.shift-council-link p {
+  font-size: 12px;
+}
+.shift-policy .shift-policy-benefit {
+  color: #456044;
+}
+.shift-hire .shift-availability {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+}
+.shift-council-credit {
+  color: #52654e;
+  font-size: 12px;
+  margin-bottom: 5px;
 }

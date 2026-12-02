@@ -27,6 +27,15 @@ export function crewSiteTarget(town: Town, site: Notice['site']): HeroTarget {
   return site;
 }
 
+export function crewJobActivity(notice: Notice): Exclude<HeroActivity, 'walk'> {
+  if (notice.kind === 'mochi') return 'sniff';
+  if (notice.skill === 'routes') return 'deliver';
+  if (notice.site === 'field') return 'harvest';
+  if (notice.site === 'orchard') return 'pick';
+  if (notice.site === 'bakery') return 'bake';
+  return 'deliver';
+}
+
 export function heroJob(town: Town, action: TownAction): Job | null {
   const local = town.districts[town.activeDistrict];
   if ('plot' in action) {
@@ -67,18 +76,9 @@ export function heroJob(town: Town, action: TownAction): Job | null {
         (job) => job.id === action.job,
       );
       if (!notice) return null;
-      const activities: Partial<Record<Notice['site'], HeroActivity>> = {
-        bakery: 'bake',
-        civic: 'build',
-        field: 'harvest',
-        orchard: 'pick',
-      };
       return {
         target: crewSiteTarget(town, notice.site),
-        activity:
-          notice.kind === 'mochi'
-            ? 'sniff'
-            : (activities[notice.site] ?? 'deliver'),
+        activity: crewJobActivity(notice),
         label: 'Starting the job',
         destination: notice.title,
       };

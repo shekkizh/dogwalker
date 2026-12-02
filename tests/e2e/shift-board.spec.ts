@@ -62,7 +62,7 @@ test('Maya can leave a shift to help on the farm, and the withdrawn request stay
 test('a new walker can take a dated village request and resume the same shift', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 360, height: 740 });
+  await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/');
   const noticeboard = page.getByRole('button', {
     name: 'Town noticeboard',
@@ -74,6 +74,7 @@ test('a new walker can take a dated village request and resume the same shift', 
     sheet.getByRole('heading', { name: 'Day 1 · 8 am' }),
   ).toBeVisible();
   const dispatch = sheet.locator('.shift-dispatch-button:enabled').first();
+  await expect(dispatch).toBeInViewport({ ratio: 1 });
   const request = await dispatch.getAttribute('aria-label');
   expect(request).toMatch(/^Send Maya on /);
   const title = request!.replace('Send Maya on ', '');
@@ -150,7 +151,7 @@ test('the first hire can take a second request alongside Maya and both return af
     .click();
   await sheet.getByRole('button', { name: 'Hire June · 30 coins' }).click();
   await expect(sheet.getByRole('article', { name: 'June' })).toContainText(
-    'Ready for a request',
+    'On the crew',
   );
   await sheet.getByRole('button', { name: 'Requests', exact: true }).click();
   const garden = sheet.getByRole('article', { name: board.jobs[1].title });
@@ -169,8 +170,59 @@ test('the first hire can take a second request alongside Maya and both return af
   await expect(sheet.getByText('2 requests underway')).toBeVisible();
   await sheet.getByRole('button', { name: 'Work until 10 am' }).click();
   await expect(sheet.locator('.shift-bulletin')).toContainText('June finished');
-  await sheet.getByRole('button', { name: 'Work until noon' }).click();
+  await sheet.getByRole('button', { name: /(?:Work|Wait) until noon/ }).click();
   await expect(sheet.locator('.shift-bulletin')).toContainText(
     'The forgotten hamper',
   );
+});
+
+test('Maya can sign a town priority, open the next day and return to the signed term', async ({
+  page,
+}) => {
+  const sim = await import('../../lib/town/simulation');
+  let town = sim.createTown(17);
+  // Saved town with the required nomination at the end of the shift.
+  town.crew.hired = ['june', 'theo'];
+  town.crew.trust = 16;
+  town.crew.councilJobs = 3;
+  for (let bell = 0; bell < 5; bell++) {
+    const result = sim.applyAction(
+      town,
+      { type: 'advanceCrew', day: 1, bell },
+      bell + 18,
+    );
+    expect(result.ok).toBe(true);
+    town = result.town;
+  }
+  await page.addInitScript((raw) => {
+    if (!localStorage.getItem('willowbrook-town-v1'))
+      localStorage.setItem('willowbrook-town-v1', raw);
+  }, JSON.stringify(town));
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  const open = page.getByRole('button', {
+    name: 'Town noticeboard',
+    exact: true,
+  });
+  const board = page.getByRole('dialog', { name: 'Town noticeboard' });
+  await open.click();
+  await board.getByRole('button', { name: 'Take office' }).click();
+  const tomorrow = board.getByRole('button', { name: 'Open day 2' });
+  await expect(board.locator('.shift-rank')).toHaveText('Mayor');
+  await expect(tomorrow).toBeDisabled();
+  await board.getByRole('button', { name: 'Choose a town priority' }).click();
+  await board.getByRole('button', { name: 'Choose Public pantry' }).click();
+  await expect(board.getByText('0 of 3 mandates completed')).toBeVisible();
+  await board.getByRole('button', { name: 'Requests', exact: true }).click();
+  await tomorrow.click();
+  await expect(
+    board.getByRole('heading', { name: 'Day 2 · 8 am' }),
+  ).toBeVisible();
+  await expect(board.getByText('Town mandate', { exact: true })).toBeVisible();
+  await page.reload();
+  await open.click();
+  await board.getByRole('button', { name: 'Council', exact: true }).click();
+  await expect(board.getByText('Public pantry', { exact: true })).toBeVisible();
+  await expect(board.getByText('0 of 3 mandates completed')).toBeVisible();
 });

@@ -10,7 +10,7 @@ Open **Town tools** to manage the farm, trade, or expand. Each additional green 
 
 - Tap a path to walk Maya and Mochi there. Select a ripe crop or choose a job and Maya walks to the site, works, then collects or spends the goods. You can cancel a job while she’s on the way. Fields, orchards and dairies restart after collection. The bakery uses wheat and the creamery uses milk.
 - At the noticeboard, check the forecast, choose an available worker and advance to the next bell. Wages and supplies come from the town when you send someone. Every active worker gets the same two hours. The noon bell brings a new request, and a downpour or high winds can hold up outdoor work. If you call someone back early, the request closes for the day. The shift clock waits while you look around or close the game.
-- As mayor, choose a daily directive and take on public mandates. Every three completed mandates fund the next Riverbend civic project. Maya can dispatch the crew from other districts and return to Riverbend to take a job herself.
+- As mayor, choose a three-mandate term in river service or the public pantry. A completed term funds a route shortcut or a pantry contribution, opens regional work, and lets you choose the next priority. Each morning you can cover wages or prepare shelter. Once the crew grows, check when each worker is due elsewhere before making a promise.
 - Open **Maya’s journal** to choose a personal outing. Its next step stays pinned on the map, and finishing the story earns a keepsake Maya can wear. **Follow a scent** lets you read Mochi’s clue and choose where to investigate while a batch is baking. Two more harvests, deliveries or builds open his next optional trail. When an outing calls for a scent, Mochi can follow it immediately in that district.
 - Deliver resident orders or sell surplus goods from Storage. New orders draw on the production chains available in your town.
 - Use Build to develop an open plot. Explore opens the district atlas. New districts add six sites and a local production specialty. Town works builds landmarks and permanently increases the local harvest payout.
@@ -21,7 +21,7 @@ Open **Town tools** to manage the farm, trade, or expand. Each additional green 
 - Each commission adds permanent storage for its service. An irrigated crop left for another growing cycle holds one extra good until collection. After time away, the atlas can take you straight to a waiting harvest. Towns with more than eight districts can search their atlas by name.
 - Drag the map or use the zoom controls. With a map control focused, **WASD** walks Maya and the arrow keys pan. Keys **1–6** open the town tools. **Escape** closes a panel.
 
-The town saves to this browser after each action. Settings can export the town as a JSON file or restore it on another browser. Restoring shows the incoming town for confirmation and keeps a recoverable copy of the previous town. Production uses real-world time, including time spent away. A completed batch waits for collection. Districts, building upgrades and civic projects can keep growing after the introductory unlocks.
+The town saves to this browser after each action. In Settings, players can export a town file or sign in to keep a cloud backup. Choose **Back up this town** on the first device. On another device, sign in, select **Review cloud town**, and confirm the restore. The game keeps the previous local town under **Town save**. Signing out leaves the local town open. Farm production uses real-world time, including time spent away. A completed batch waits for collection.
 
 ## Running locally
 
@@ -35,6 +35,12 @@ npm run dev
 Open the local address printed by the dev server. The town and its outings share the root page. For a production build, run `npm run build` followed by `npm start`.
 
 Vercel serves the static town from `dist/client`. To reproduce the export, run `WILLOWBROOK_STATIC=1 npm run build`. Bookmarks for the retired city game redirect to town.
+
+### Optional player accounts
+
+Vercel runs `api/player.ts` alongside the static game. The same endpoint runs under `npm run dev`. Connect a Neon database with Neon Auth enabled, add the game's exact origin to its trusted domains, and apply `db/player-towns.sql` once. Supply `DATABASE_URL` and `NEON_AUTH_BASE_URL` as server environment variables (or in an ignored `.env.local` for development). Guest play and file transfers work without either value.
+
+Neon handles passwords and issues an HTTP-only session cookie. Cloud backups are manual and versioned. To exercise registration, persistence, simultaneous saves and sign-out against a configured test database, run `WILLOWBROOK_LIVE_ACCOUNTS=1 node --env-file=.env.local --experimental-strip-types --test tests/player-account.test.mjs`. The test removes the two disposable players it creates. Set `WILLOWBROOK_ACCOUNT_TEST_ORIGIN` to check a deployed game backed by that same test database.
 
 ## Checking a change
 

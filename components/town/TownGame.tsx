@@ -1,6 +1,8 @@
 'use client';
 
 import {
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useMemo,
@@ -80,7 +82,6 @@ import { createTownSound, type TownSoundCue } from '@/lib/town/sound';
 import TownMap from './TownMap';
 import { Feedback, TownSheet as Sheet } from './TownSheet';
 import { ResidentPortrait, TownArt as Art } from './TownArt';
-import { SaveTransfer } from './SaveTransfer';
 import { CharterSummary, TradeCharters } from './TradeCharters';
 import { CivicProject } from './CivicProject';
 import { AtlasReturn, useReturnVisit } from './AtlasReturn';
@@ -92,9 +93,7 @@ import {
   type RegionalGoal,
 } from './RegionalAtlas';
 import { GatheringArt, GatheringView } from './GatheringView';
-import { MayaJournal } from './MayaJournal';
 import { CommonsView } from './CommonsView';
-import { ShiftBoard } from './ShiftBoard';
 import { GreenStory } from './GreenStory';
 import {
   COMMONS,
@@ -128,6 +127,7 @@ type Section =
   | 'districts'
   | 'plot'
   | 'settings'
+  | 'account'
   | 'civic'
   | 'gathering'
   | 'charter'
@@ -135,6 +135,23 @@ type Section =
   | 'commons'
   | 'crew'
   | 'journal';
+const SaveTransfer = lazy(() =>
+  import('./SaveTransfer').then(({ SaveTransfer }) => ({
+    default: SaveTransfer,
+  })),
+);
+const MayaJournal = lazy(() =>
+  import('./MayaJournal').then(({ MayaJournal }) => ({ default: MayaJournal })),
+);
+const PlayerAccount = lazy(() =>
+  import('./PlayerAccount').then(({ PlayerAccount }) => ({
+    default: PlayerAccount,
+  })),
+);
+const ShiftBoard = lazy(() =>
+  import('./ShiftBoard').then(({ ShiftBoard }) => ({ default: ShiftBoard })),
+);
+
 const tools = [
   { section: 'build', label: 'Build' },
   { section: 'stock', label: 'Storage' },
@@ -1435,14 +1452,25 @@ function TownGame() {
                 </span>
               </div>
             </div>
-            <button
-              className="wb-setting-btn"
-              aria-label="Town settings"
-              disabled={unavailable}
-              onClick={() => show('settings')}
-            >
-              <Settings size={20} />
-            </button>
+            <div className="wb-account-controls">
+              <button
+                type="button"
+                className="wb-account-toggle"
+                aria-label="Player account"
+                disabled={unavailable}
+                onClick={() => show('account')}
+              >
+                Account
+              </button>
+              <button
+                className="wb-setting-btn"
+                aria-label="Town settings"
+                disabled={unavailable}
+                onClick={() => show('settings')}
+              >
+                <Settings size={20} />
+              </button>
+            </div>
           </div>
         </header>
 
@@ -1698,6 +1726,8 @@ function TownGame() {
           {!toolsOpen && (
             <button
               className="wb-board-toggle"
+              aria-keyshortcuts="6"
+              title="Town noticeboard (6)"
               onClick={() => show('crew')}
               disabled={unavailable}
               aria-label="Town noticeboard"
@@ -2295,7 +2325,9 @@ function TownGame() {
                 <Compass size={16} /> Visit Riverbend <ArrowRight size={15} />
               </button>
             )}
-            <ShiftBoard town={town} busy={unavailable} onAction={act} />
+            <Suspense fallback={<output>Opening the noticeboard…</output>}>
+              <ShiftBoard town={town} busy={unavailable} onAction={act} />
+            </Suspense>
           </Sheet>
         )}
 
@@ -2306,14 +2338,16 @@ function TownGame() {
             icon={<BookOpen />}
             close={close}
           >
-            <MayaJournal
-              journal={journal}
-              collectsNow={collectsNow}
-              needsLoaf={needsLoaf}
-              busy={unavailable}
-              onAction={(action) => void act(action)}
-              onStep={journalStep}
-            />
+            <Suspense fallback={<output>Opening Maya’s journal…</output>}>
+              <MayaJournal
+                journal={journal}
+                collectsNow={collectsNow}
+                needsLoaf={needsLoaf}
+                busy={unavailable}
+                onAction={(action) => void act(action)}
+                onStep={journalStep}
+              />
+            </Suspense>
             <section className="maya-journal-trail">
               <div>
                 <PawPrint size={23} />
@@ -2339,7 +2373,7 @@ function TownGame() {
           </Sheet>
         )}
 
-        {section === 'settings' && (
+        {(section === 'settings' || section === 'account') && (
           <Sheet
             title="Town settings"
             context={`Level ${level.level} · ${format.format(level.current)} / ${format.format(level.required)} XP`}
@@ -2378,7 +2412,14 @@ function TownGame() {
                 <i />
               </button>
             </div>
-            <SaveTransfer town={town} restore={restore} />
+            <Suspense fallback={<output>Opening town saves…</output>}>
+              <SaveTransfer town={town} restore={restore} />
+              <PlayerAccount
+                town={town}
+                restore={restore}
+                focusOnOpen={section === 'account'}
+              />
+            </Suspense>
             <div className="wb-guide">
               <h3>Playing Willowbrook</h3>
               <p>
@@ -2396,7 +2437,7 @@ function TownGame() {
                 <Hand size={16} />
                 Tap a path or use WASD to walk Maya. Drag to explore. Town tools
                 holds your inventory, orders and building plans. Keys 1–5 open
-                those tools.
+                those tools. Press 6 for the noticeboard.
               </p>
             </div>
           </Sheet>

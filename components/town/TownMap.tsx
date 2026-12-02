@@ -32,7 +32,7 @@ import { CommonsSite, PathLantern } from './CommonsSite';
 import { DistrictLife } from './DistrictLife';
 import { CrewLife } from './CrewLife';
 import type { getCrewBoard } from '@/lib/town/crew';
-import { crewSiteTarget } from '@/lib/town/hero-jobs';
+import { crewJobActivity, crewSiteTarget } from '@/lib/town/hero-jobs';
 import { MayaAvatar } from './MayaAvatar';
 import { TrailLandmark } from './TrailLandmark';
 import { ResidentPortrait } from './TownArt';
@@ -647,7 +647,13 @@ function DistrictScene({
         <MayaAvatar
           districtId={districtIndex}
           mayor={town.crew.mayor}
-          shiftTitle={mayaJob?.title}
+          shiftJob={
+            mayaJob && {
+              title: mayaJob.title,
+              activity: crewJobActivity(mayaJob),
+              held: mayaJob.weatherHold,
+            }
+          }
           shiftSite={
             mayaJob
               ? heroSitePoint(

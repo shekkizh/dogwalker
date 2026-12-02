@@ -7,6 +7,7 @@
 }
 .wb-crew-figure {
   position: absolute;
+  z-index: var(--crew-depth);
   width: clamp(36px, 3.65cqw, 74px);
   aspect-ratio: 1;
   transform: translate(-50%, -92%);
@@ -23,8 +24,24 @@
   height: auto;
   transform: translateX(-25%);
 }
-.wb-crew-neighbor[data-walking] .wb-crew-film img {
+.wb-crew-film .wb-crew-work,
+.wb-crew-neighbor[data-shift='working']:not([data-walking]) .wb-crew-walk {
+  display: none;
+}
+.wb-crew-neighbor[data-shift='working']:not([data-walking]) .wb-crew-work {
+  display: block;
+  transform: none;
+  animation: wb-crew-duty 2.3s steps(4, end) infinite;
+  animation-play-state: var(--crew-play, running);
+}
+.wb-crew-neighbor[data-walking] .wb-crew-walk {
   animation: wb-crew-stride 0.8s steps(4, end) infinite;
+  animation-play-state: var(--crew-play, running);
+}
+@keyframes wb-crew-duty {
+  to {
+    transform: translateX(-100%);
+  }
 }
 @keyframes wb-crew-stride {
   from {
@@ -34,18 +51,62 @@
     transform: translateX(-100%);
   }
 }
-.wb-crew-name {
+.wb-crew-note {
   position: absolute;
-  top: 97%;
-  left: 50%;
+  /* Nameplates stay reachable over plot hitboxes. Only the figure follows the terrain depth. */
+  z-index: 96;
+  top: 2px;
+  left: 0;
   transform: translateX(-50%);
+  pointer-events: auto;
+}
+.wb-crew-note[open] {
+  z-index: 98;
+}
+.wb-crew-name {
+  list-style: none;
+  display: grid;
+  place-items: center;
+  min-width: 29px;
+  min-height: 25px;
+  cursor: pointer;
   border: 1px solid #749383;
   border-radius: 5px;
-  padding: 1px 5px;
+  padding: 2px 4px;
   background: #284f46;
   color: #fff7df;
   font-size: clamp(9px, 0.68cqw, 12px);
+  line-height: 1.12;
   font-weight: 700;
+}
+.wb-crew-name::-webkit-details-marker {
+  display: none;
+}
+.wb-crew-name small {
+  font-size: inherit;
+}
+.wb-crew-name:focus-visible {
+  outline: 2px solid #fff2a6;
+}
+.wb-crew-neighbor[data-shift='held'] .wb-crew-name {
+  background: #395368;
+}
+.wb-crew-request {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: calc(100% + 3px);
+  width: max-content;
+  max-width: 155px;
+  display: grid;
+  gap: 3px;
+  padding: 6px 8px;
+  border: 1px solid #827956;
+  border-radius: 5px;
+  background: #fff5dc;
+  color: #21392c;
+  font-size: 11px;
+  line-height: 1.2;
 }
 .wb-shift-weather {
   position: absolute;
@@ -122,9 +183,17 @@
 .wb-map[data-still] .wb-shift-weather::after {
   animation: none;
 }
+.wb-map[data-still]
+  .wb-crew-neighbor[data-shift='working']:not([data-walking])
+  .wb-crew-work {
+  animation: none;
+  transform: translateX(-50%);
+}
 .wb-map[data-sleeping] .wb-shift-weather i,
 .wb-map[data-sleeping] .wb-shift-weather::before,
-.wb-map[data-sleeping] .wb-shift-weather::after,
-.wb-map[data-sleeping] .wb-crew-film img {
+.wb-map[data-sleeping] .wb-shift-weather::after {
   animation-play-state: paused;
+}
+.wb-map[data-sleeping] .wb-crew-neighbor {
+  --crew-play: paused;
 }

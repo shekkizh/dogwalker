@@ -64,6 +64,12 @@
 .wb-hero[data-phase='working'] .wb-hero-frame img {
   animation: wb-hero-work var(--hero-cadence) steps(4, jump-none) 1 both;
 }
+.wb-hero[data-shift='working'] .wb-hero-frame img {
+  animation: wb-hero-work 2.1s steps(4, jump-none) alternate infinite;
+}
+.wb-hero[data-shift='held'] .wb-hero-task {
+  background: #395368;
+}
 .wb-map-plane:has(.wb-hero[data-phase='working']) .wb-site .wb-site-caption {
   opacity: 0;
 }
@@ -106,6 +112,11 @@
   background: #344f37;
   color: #fff7d9;
   border-color: #d4bf83;
+}
+.wb-hero[data-shift] .wb-hero-task {
+  /* Shared workers post their time below their feet. Stack Maya's shift above. */
+  top: auto;
+  bottom: calc(98% + 1.25em + 6px);
 }
 .wb-hero-charm {
   position: absolute;
