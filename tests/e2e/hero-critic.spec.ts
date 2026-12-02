@@ -188,7 +188,7 @@ test('Mochi can investigate a wrong lead and then find the keepsake on the villa
   });
   expect((await leaveTrail.boundingBox())!.height).toBeGreaterThanOrEqual(36);
   const wrongLead = clues.getByRole('button', { name: 'Park bench' });
-  await wrongLead.click();
+  await benchPin.click();
   await expect(hero).toHaveAttribute('data-activity', 'sniff', {
     timeout: 10000,
   });

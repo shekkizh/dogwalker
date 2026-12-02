@@ -291,3 +291,26 @@
     right: var(--wb-gutter);
   }
 }
+@media (max-width: 640px) and (orientation: portrait) {
+  .wb-game .maya-scent-card {
+    top: auto;
+    bottom: calc(var(--wb-bottom) + 120px);
+    right: max(var(--wb-gutter), env(safe-area-inset-right));
+    width: auto;
+  }
+  .maya-scent-card p {
+    margin: 5px 10px;
+    font-size: 15px;
+  }
+  .maya-scent-choices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin: 5px 10px 8px;
+  }
+  .maya-scent-choices button > svg {
+    display: none;
+  }
+  .wb-game:has(.maya-scent-card) .wb-announcer {
+    top: calc(max(var(--wb-gutter), env(safe-area-inset-top)) + 82px);
+    bottom: auto;
+  }
+}
