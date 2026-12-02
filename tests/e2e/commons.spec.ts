@@ -1,5 +1,41 @@
 import { expect, test } from '@playwright/test';
 
+test('a player short of travel money can earn the fare from the invitation and resume it', async ({
+  page,
+}) => {
+  const { createTown } = await import('../../lib/town/simulation');
+  const town = createTown(1);
+  town.coins = 240;
+  town.districts[0].commons = {
+    kind: 'garden',
+    visits: 2,
+    last: 0,
+    memories: [true, true],
+  };
+  await page.addInitScript((saved) => {
+    if (!localStorage.getItem('willowbrook-town-v1'))
+      localStorage.setItem('willowbrook-town-v1', saved);
+  }, JSON.stringify(town));
+  await page.goto('/');
+  const letter = page.getByRole('button', { name: 'Read Ravi’s invitation' });
+  const sheet = page.getByRole('dialog');
+  await letter.click();
+  await expect(sheet).toContainText('Earn 30 more coins');
+  await sheet.getByRole('button', { name: 'Help Ravi' }).click();
+  await page
+    .getByRole('complementary', { name: 'Pinned resident order' })
+    .getByRole('button', { name: 'Take 44 coins' })
+    .click();
+  await letter.click();
+  await expect(sheet).toContainText('You have 284');
+  await sheet
+    .getByRole('button', { name: 'Open Clover Meadow · 270 coins' })
+    .click();
+  await expect(
+    page.getByRole('complementary', { name: 'Village green story' }),
+  ).toContainText('The blossom count');
+});
+
 for (const chapter of [
   {
     venue: 'community kitchen',
@@ -56,21 +92,53 @@ for (const chapter of [
     await story.getByRole('button', { name: chapter.start }).click();
     await sheet.getByRole('button', { name: chapter.first }).click();
     await story.getByRole('button', { name: chapter.second }).click();
-    await expect(story).toContainText('Chapter complete');
-    await expect(story).toContainText(chapter.ending);
+    const invitation = page.getByRole('complementary', {
+      name: 'Next village story',
+    });
+    await expect(invitation).toContainText('The blossom count');
     await page.reload();
-    await expect(story).toContainText(chapter.ending);
-    await story
+    await invitation
       .getByRole('button', {
         name: new RegExp('Visit the ' + chapter.venue + ' again', 'i'),
       })
       .click();
-    await expect(sheet).toContainText(chapter.ending);
+    await sheet.getByText('Memories from Riverbend (2)').click();
+    await expect(sheet.getByText(new RegExp(chapter.ending))).toBeVisible();
     await expect(
       sheet.getByRole('button', {
         name: /^Open (community kitchen|lantern garden)$/i,
       }),
     ).toHaveCount(0);
+    await expect(
+      sheet.getByRole('button', { name: chapter.first }),
+    ).toHaveCount(0);
+    if (chapter.venue === 'community kitchen') {
+      await sheet.getByRole('button', { name: 'Visit the bakery' }).click();
+      await expect(
+        sheet.getByRole('button', { name: 'Make bread' }),
+      ).toBeEnabled();
+    } else {
+      await sheet
+        .getByRole('button', { name: 'Follow a scent with Mochi' })
+        .click();
+      const hunt = page.getByRole('complementary', { name: 'Mochi’s trail' });
+      await expect(hunt).toContainText('Mochi’s trail');
+      await hunt.getByRole('button', { name: /stop|leave|cancel/i }).click();
+    }
+    if (await sheet.isVisible())
+      await sheet.getByRole('button', { name: 'Close panel' }).click();
+    await invitation
+      .getByRole('button', { name: 'Read Ravi’s invitation' })
+      .click();
+    await expect(sheet).toContainText('You have');
+    await sheet
+      .getByRole('button', { name: 'Open Clover Meadow · 270 coins' })
+      .click();
+    await expect(story).toContainText('The blossom count');
+    await story.getByRole('button', { name: 'Bring 2 apples to Ravi' }).click();
+    await expect(
+      story.getByRole('button', { name: 'Count the pips with Ravi' }),
+    ).toBeEnabled();
   });
 }
 
@@ -116,7 +184,10 @@ test('valley neighbors meet Maya at their own sites and remember the kite meadow
   await page
     .getByRole('button', { name: 'Meet Kit · Launch the swallow kite' })
     .click();
-  await expect(story).toContainText('Kit flies a yellow kite');
+  const invitation = page.getByRole('complementary', {
+    name: 'Next village story',
+  });
+  await expect(invitation).toContainText('Bea’s supper');
   await page.reload();
   const meadow = page.getByRole('button', {
     name: 'Kite meadow in ' + districtName(1),
@@ -129,8 +200,9 @@ test('valley neighbors meet Maya at their own sites and remember the kite meadow
       landmark.evaluate((img) => (img as HTMLImageElement).naturalWidth),
     )
     .toBe(288);
-  await story
+  await invitation
     .getByRole('button', { name: 'Visit the kite meadow again' })
     .click();
-  await expect(sheet).toContainText('You brought home 2 cheeses.');
+  await sheet.getByText('Memories from ' + districtName(1) + ' (2)').click();
+  await expect(sheet.getByText(/You brought home 2 cheeses/)).toBeVisible();
 });

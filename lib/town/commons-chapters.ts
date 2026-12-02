@@ -2,6 +2,8 @@ import { recordedInvitation } from './resident-voice.ts';
 import type { HeroActivity } from './hero-route.ts';
 import type { CommonsKind } from './commons.ts';
 import type { Good } from './simulation.ts';
+import type { VenueWorkId } from './venue-work.ts';
+export type { VenueActivity } from './venue-work.ts';
 
 interface Visit {
   resident: string;
@@ -15,6 +17,7 @@ interface Visit {
 
 export interface GreenVenue {
   name: string;
+  work: VenueWorkId;
   host: string;
   description: string;
   art: string;
@@ -56,6 +59,7 @@ export const RIVERBEND: GreenChapter = {
   venues: {
     kitchen: {
       name: 'Community kitchen',
+      work: 'supper',
       host: 'Bea',
       description:
         'Open a kitchen with Bea. Cook with Otis or save a late supper for Alma.',
@@ -93,6 +97,7 @@ export const RIVERBEND: GreenChapter = {
     },
     garden: {
       name: 'Lantern garden',
+      work: 'lanterns',
       host: 'June',
       description:
         'Plant a lantern garden with June. Light the way home from the station or the market.',
@@ -148,6 +153,7 @@ const riverside: GreenChapter = {
   venues: {
     kitchen: {
       name: 'River dye house',
+      work: 'dyeHouse',
       host: 'Zuri',
       description:
         'Boil willow bark for cloth and print the river’s bends onto a length of linen.',
@@ -185,6 +191,7 @@ const riverside: GreenChapter = {
     },
     garden: {
       name: 'Survey landing',
+      work: 'landing',
       host: 'Iona',
       description:
         'Fit a gauge to the landing and mark the deep channel for the next boat.',
@@ -239,6 +246,7 @@ const valley: GreenChapter = {
   venues: {
     kitchen: {
       name: 'Honey orchard',
+      work: 'hives',
       host: 'Ravi',
       description: 'Grow the next row of apple trees beside Ravi’s hives.',
       art: '/town/life/honey-orchard.webp',
@@ -276,6 +284,7 @@ const valley: GreenChapter = {
     },
     garden: {
       name: 'Kite meadow',
+      work: 'kites',
       host: 'Kit',
       description:
         'Open the windward meadow for kite flights and give the hives a sheltered edge.',
@@ -331,6 +340,7 @@ const harbor: GreenChapter = {
   venues: {
     kitchen: {
       name: 'Salt kiln',
+      work: 'kiln',
       host: 'Bram',
       description: 'Make salt-glazed cups for the boats that call at the quay.',
       art: '/town/life/salt-kiln.webp',
@@ -368,6 +378,7 @@ const harbor: GreenChapter = {
     },
     garden: {
       name: 'Sailmakers’ loft',
+      work: 'loft',
       host: 'Marisol',
       description:
         'Spread the sailcloth on the loft floor and repair the launch together.',
@@ -421,6 +432,7 @@ const railway: GreenChapter = {
   venues: {
     kitchen: {
       name: 'Whistle-stop tea room',
+      work: 'teaRoom',
       host: 'Nell',
       description:
         'Keep the kettle on between trains and pack a warm supper for the guard.',
@@ -459,6 +471,7 @@ const railway: GreenChapter = {
     },
     garden: {
       name: 'Platform bandstand',
+      work: 'bandstand',
       host: 'Finn',
       description:
         'Give the waiting passengers a concert that fits between two signals.',

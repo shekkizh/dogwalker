@@ -54,14 +54,17 @@ interface Plan {
   to: number;
   personalDelivery?: true;
 }
+export type LandingMark = 'ring' | 'tide';
 export interface MayaJournalState {
   completed: number;
   attempts: number;
   ranks: Record<KeepsakeId, number>;
   wearing: KeepsakeId | null;
   active: { plan: Plan; attempt: number; step: number } | null;
+  ferry?: 'invited' | LandingMark;
 }
 export type JournalAction =
+  | { type: 'chartLanding'; mark: LandingMark }
   | { type: 'startOuting'; id: string }
   | { type: 'deliverOuting'; id: string; district: number }
   | { type: 'abandonOuting'; id: string }
@@ -451,6 +454,7 @@ export function getMayaJournal(town: Town) {
   const outing = s.active ? describe(town, s.active.plan, activeId(s)) : null;
   return {
     completed: s.completed,
+    ferry: s.ferry,
     wearing: s.wearing,
     keepsakes: keys.map((id) => ({
       id,
@@ -507,6 +511,17 @@ export function journalAction(
       revision: town.revision + 1,
     },
   });
+  if (action.type === 'chartLanding') {
+    if (
+      state.ferry !== 'invited' ||
+      (action.mark !== 'ring' && action.mark !== 'tide')
+    )
+      return fail('Check Iona’s ferry page in Maya’s journal.');
+    return update(
+      { ...state, ferry: action.mark },
+      'Maya saved the landing chart.',
+    );
+  }
   if (action.type === 'wearKeepsake') {
     if (
       action.id !== null &&
@@ -618,7 +633,7 @@ export function progressOuting(
   if (!matches) return;
   const next = active.step + 1;
   result.town.journal = {
-    ...before.journal,
+    ...result.town.journal,
     active: { ...active, step: next },
   };
   result.message +=
@@ -636,6 +651,10 @@ const isKey = (v: unknown): v is KeepsakeId =>
 export function validJournal(value: unknown, districts: District[]) {
   if (
     !object(value) ||
+    (value.ferry !== undefined &&
+      value.ferry !== 'invited' &&
+      value.ferry !== 'ring' &&
+      value.ferry !== 'tide') ||
     !count(value.completed) ||
     !count(value.attempts) ||
     value.attempts < value.completed ||

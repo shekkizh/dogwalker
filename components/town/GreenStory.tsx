@@ -16,14 +16,6 @@ function story(
   if (place) {
     const venue = chapter.venues[place.kind];
     if (place.last !== null) {
-      if (place.memories.every(Boolean))
-        return {
-          done: chapterLength,
-          title: `${location} is back together`,
-          resident: venue.host,
-          text: venue.together,
-          action: `Visit the ${venue.name.toLowerCase()} again`,
-        };
       const next: CommonsChoice = place.last === 0 ? 1 : 0;
       const guest = venue.choices[next];
       return {
@@ -88,7 +80,6 @@ export function GreenStory({
   prepare,
   busy,
   onVisit,
-  onNoticeboard,
   onMeet,
   folded,
   onFold,
@@ -100,16 +91,12 @@ export function GreenStory({
   prepare?: ReactNode;
   busy: boolean;
   onVisit: () => void;
-  onNoticeboard: () => void;
   onMeet: (choice: CommonsChoice) => void;
   folded: boolean;
   onFold: (value: boolean) => void;
 }) {
   const chapter = story(commons, location, home, readyToContribute);
-  const complete = chapter.done === chapterLength;
-  const progress = complete
-    ? 'Chapter complete'
-    : `Step ${chapter.done + 1} of ${chapterLength}`;
+  const progress = `Step ${chapter.done + 1} of ${chapterLength}`;
   if (folded)
     return (
       <aside
@@ -124,7 +111,7 @@ export function GreenStory({
           <Leaf size={15} aria-hidden="true" />
           {home ? commons.chapter.occasion : location}
           <small>
-            {complete ? '✓' : `${chapter.done + 1}/${chapterLength}`}
+            {chapter.done + 1}/{chapterLength}
           </small>
           <ChevronDown size={15} aria-hidden="true" />
         </button>
@@ -144,7 +131,8 @@ export function GreenStory({
           <ResidentPortrait resident={chapter.resident} />
           <div>
             <small>
-              {chapter.resident} · {progress}
+              {chapter.resident} ·{' '}
+              {chapter.done === 1 && !home ? 'Basket ready' : progress}
             </small>
             <h2>{chapter.title}</h2>
           </div>
@@ -159,18 +147,9 @@ export function GreenStory({
           </button>
         </div>
         <p>{chapter.text}</p>
-        {complete && (
-          <button
-            className="wb-primary"
-            onClick={onNoticeboard}
-            disabled={busy}
-          >
-            Help a neighbor on the board <ArrowRight size={16} />
-          </button>
-        )}
         {prepare ?? (
           <button
-            className={complete ? 'green-revisit' : 'wb-primary'}
+            className="wb-primary"
             onClick={() =>
               chapter.next === undefined ? onVisit() : onMeet(chapter.next)
             }

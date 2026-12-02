@@ -65,7 +65,7 @@ import {
   type TownAction,
   type TradeStop,
 } from '@/lib/town/town-state';
-import { getResidentRequest } from '@/lib/town/resident-requests';
+import { getResidentRequest, isIonasFerry } from '@/lib/town/resident-requests';
 import { useTown } from '@/lib/town/use-town';
 import { terrainArt } from '@/lib/town/landscape';
 import { createTownSound, type TownSoundCue } from '@/lib/town/sound';
@@ -114,8 +114,11 @@ type Section =
   | 'charter'
   | 'region'
   | 'commons'
+  | 'invitation'
   | 'crew'
+  | 'ferry'
   | 'journal';
+const FerryTrip = lazy(() => import('./FerryTrip'));
 const AtlasReturn = lazy(() => import('./AtlasReturn'));
 const StorageView = lazy(() =>
   import('./ProductionViews').then(({ StorageView }) => ({
@@ -170,6 +173,7 @@ const CivicProject = lazy(() =>
 const CommonsView = lazy(() =>
   import('./CommonsView').then(({ CommonsView }) => ({ default: CommonsView })),
 );
+const NextInvitation = lazy(() => import('./NextInvitation'));
 const GatheringView = lazy(() =>
   import('./GatheringView').then(({ GatheringView }) => ({
     default: GatheringView,
@@ -314,14 +318,32 @@ function StepButton({
   );
 }
 
+const guideStorageKey = 'willowbrook-current-guide';
+
+function readGuide() {
+  try {
+    return sessionStorage.getItem(guideStorageKey);
+  } catch {
+    return null;
+  }
+}
+
+const noGuide = () => null;
+
+function orderGuide(generation: number, order: Order) {
+  return `${generation}/${order.id}`;
+}
+
 function TownGame() {
   const { town, ready, now, perform, restore, saveWarning } = useTown();
   const away = useReturnVisit(ready, town.generation);
   const [section, setSection] = useState<Section | null>(null);
+  const [ferryReturn, setFerryReturn] = useState<Section | null>(null);
   const [selected, setSelected] = useState(0);
-  const [guide, setGuide] = useState<'green' | { orderId: string } | null>(
-    null,
-  );
+  // An unfinished errand belongs to this tab and this version of its town.
+  const savedGuide = useSyncExternalStore(subscribeDisplay, readGuide, noGuide);
+  const [selectedGuide, setGuide] = useState<string | null>();
+  const guide = selectedGuide === undefined ? savedGuide : selectedGuide;
   const [toolsOpen, setToolsOpen] = useState(false);
   const [greenFolded, setGreenFolded] = useState(false);
   const compact = useSyncExternalStore(
@@ -408,7 +430,7 @@ function TownGame() {
   const orders = getOrders(town);
   const pinned =
     guide && guide !== 'green'
-      ? orders.find((order) => order.id === guide.orderId)
+      ? orders.find((order) => orderGuide(town.generation, order) === guide)
       : undefined;
   const ticket = pinned ?? orders[0];
   const ticketStory = getResidentRequest(ticket);
@@ -485,6 +507,29 @@ function TownGame() {
     if (cue) player.play(cue);
   }
 
+  const currentGuide = guide === 'green' || pinned ? guide : null;
+  useEffect(() => {
+    if (!ready) return;
+    try {
+      if (currentGuide) sessionStorage.setItem(guideStorageKey, currentGuide);
+      else sessionStorage.removeItem(guideStorageKey);
+    } catch {
+      // The in-memory selection still works when browser storage is unavailable.
+    }
+  }, [ready, currentGuide]);
+
+  function pinOrder(order: Order) {
+    setTrailHunt(null);
+    setGuide(orderGuide(town.generation, order));
+    setFolded(false);
+    close();
+  }
+
+  function openFerry() {
+    setFerryReturn(section);
+    setSection('ferry');
+  }
+
   function show(next: Section) {
     if (working.current) return;
     playCue('open');
@@ -494,7 +539,6 @@ function TownGame() {
       setGuide('green');
       setGreenFolded(false);
     }
-    if (next === 'journal') setGuide(null);
     setSection(next);
   }
 
@@ -619,6 +663,15 @@ function TownGame() {
     let committed: ActionResult | undefined;
     try {
       const result = await perform(action, orderedFrom);
+      const customer =
+        result.ok && action.type === 'deliver' && orderedFrom
+          ? getOrders(orderedFrom, action.district)[action.slot]
+          : undefined;
+      const offerFerry =
+        customer &&
+        isIonasFerry(customer) &&
+        (!orderedFrom?.journal.ferry ||
+          orderedFrom.journal.ferry === 'invited');
       const firstSupper =
         orderedFrom && getCommons(orderedFrom, 0).stage === 'supper';
       const guidingSupper =
@@ -636,18 +689,18 @@ function TownGame() {
       }
       setToast((previous) => ({
         id: (previous?.id ?? 0) + 1,
-        origin: section,
+        origin: offerFerry ? 'ferry' : section,
         ...result,
         message,
       }));
       if (result.ok) {
         const cue = actionCues[action.type];
         if (cue) audio.current?.play(cue);
-        if (action.type === 'deliver' && orderedFrom) {
-          const customer = orderedFrom.orders[action.slot];
+        if (action.type === 'deliver' && orderedFrom && customer) {
           const request = getResidentRequest(customer);
+          if (offerFerry) openFerry();
           setGuide((current) =>
-            current && current !== 'green' && current.orderId === customer.id
+            current === orderGuide(orderedFrom.generation, customer)
               ? null
               : current,
           );
@@ -1076,9 +1129,29 @@ function TownGame() {
       <StepButton
         label={step.label}
         busy={unavailable}
-        onClick={() => runStep(step)}
+        onClick={() => {
+          if (section === 'orders' && step.type === 'supply') pinOrder(order);
+          runStep(step);
+        }}
       />
     );
+    if (
+      step.type === 'supply' &&
+      pinned?.id === order.id &&
+      step.source?.district.id === district.id &&
+      step.source.plot.readyAt != null &&
+      step.source.plot.readyAt > now
+    ) {
+      const remaining = Math.ceil((step.source.plot.readyAt - now) / 1000);
+      return (
+        <div className="wb-order-allocation">
+          <small>
+            {GOODS[step.missing]} ready in {remaining}s
+          </small>
+          {button}
+        </div>
+      );
+    }
     if (step.type !== 'supply' || !step.reserved) return button;
     return (
       <div className="wb-order-allocation">
@@ -1172,15 +1245,35 @@ function TownGame() {
     else void act({ type: 'visit', district: id }, locate);
   }
 
-  function exploreDistrict(id: number) {
-    const finish = () => {
-      setFocusPlot(null);
-      setViewKey((key) => key + 1);
-      close();
-    };
-    if (id === district.id) finish();
-    else void act({ type: 'visit', district: id }, finish);
+  function arriveInDistrict() {
+    setFocusPlot(null);
+    setViewKey((key) => key + 1);
+    close();
   }
+
+  function exploreDistrict(id: number) {
+    if (id === district.id) arriveInDistrict();
+    else void act({ type: 'visit', district: id }, arriveInDistrict);
+  }
+
+  function travelToGreen(id: number) {
+    const action: TownAction =
+      id === nextDistrict
+        ? { type: 'expand' }
+        : { type: 'visit', district: id };
+    void act(action, () => {
+      setGuide('green');
+      setGreenFolded(false);
+      arriveInDistrict();
+    });
+  }
+
+  const venueTheme = commons.place?.kind === 'kitchen' ? 'wheat' : 'lantern';
+  const venueOuting =
+    !commons.place?.local &&
+    (journal.active?.outing.keepsake === venueTheme
+      ? journal.active.outing
+      : journal.offers.find((outing) => outing.keepsake === venueTheme));
 
   function preference(which: 'sound' | 'motion', value: boolean) {
     if (which === 'sound') {
@@ -1257,14 +1350,17 @@ function TownGame() {
               setGuide('green');
               setGreenFolded(false);
             } else {
-              setGuide({ orderId: order.id });
-              setFolded(false);
+              pinOrder(order);
             }
           }}
           onSelectCivic={() => show('civic')}
           onSelectCommons={() => show('commons')}
           onVisitLocal={(choice) => {
             if (unavailable) return;
+            if (commons.place?.memories[choice]) {
+              show('commons');
+              return;
+            }
             setTrailHunt(null);
             setGuide('green');
             setGreenFolded(false);
@@ -1495,6 +1591,29 @@ function TownGame() {
               </div>
             )}
           </aside>
+        ) : !pinned && commons.place?.memories.every(Boolean) ? (
+          <Suspense
+            fallback={
+              <aside className="wb-ticket green-folded">
+                <output>Opening the next invitation…</output>
+              </aside>
+            }
+          >
+            <NextInvitation
+              town={town}
+              venue={commons.chapter.venues[commons.place.kind].name}
+              busy={unavailable}
+              folded={greenFolded}
+              reading={section === 'invitation'}
+              onRead={() => show('invitation')}
+              onClose={close}
+              onFold={setGreenFolded}
+              onRevisit={() => show('commons')}
+              onTravel={travelToGreen}
+              onEarn={pinOrder}
+              onJournal={() => show('journal')}
+            />
+          </Suspense>
         ) : !pinned ? (
           <GreenStory
             commons={commons}
@@ -1527,7 +1646,6 @@ function TownGame() {
               )
             }
             onVisit={() => show('commons')}
-            onNoticeboard={() => show('orders')}
           />
         ) : (
           <aside
@@ -1904,12 +2022,7 @@ function TownGame() {
                           className={`wb-pin${pinned?.id === order.id ? ' is-pinned' : ''}`}
                           aria-pressed={pinned?.id === order.id}
                           aria-label={`Pin ${order.title}`}
-                          onClick={() => {
-                            setTrailHunt(null);
-                            setGuide({ orderId: order.id });
-                            setFolded(false);
-                            close();
-                          }}
+                          onClick={() => pinOrder(order)}
                         >
                           <Flag size={16} />
                         </button>
@@ -2078,13 +2191,7 @@ function TownGame() {
               <button
                 className="wb-primary"
                 disabled={unavailable || town.coins < costToExpand}
-                onClick={() =>
-                  void act({ type: 'expand' }, () => {
-                    setFocusPlot(null);
-                    setViewKey((key) => key + 1);
-                    close();
-                  })
-                }
+                onClick={() => void act({ type: 'expand' }, arriveInDistrict)}
               >
                 Claim district
                 <span>
@@ -2130,6 +2237,35 @@ function TownGame() {
               onPrepare={() => greenStep && runStep(greenStep)}
               onOpen={openGreen}
               onVisit={visitGreen}
+              trailRemaining={trail.remaining}
+              outing={
+                venueOuting
+                  ? {
+                      title: venueOuting.title,
+                      active: Boolean(journal.active),
+                    }
+                  : undefined
+              }
+              onActivity={(activity) => {
+                if (activity === 'trail') startHunt();
+                else if (activity === 'gathering') show('gathering');
+                else if (activity === 'neighbors') show('orders');
+                else if (activity === 'outing' && venueOuting) {
+                  if (journal.active) show('journal');
+                  else
+                    void act(
+                      { type: 'startOuting', id: venueOuting.id },
+                      () => {
+                        setGuide(null);
+                        close();
+                      },
+                    );
+                } else if (activity === 'bread' || activity === 'apples') {
+                  inspectSource(
+                    supplier(activity, district.id) ?? supplier(activity),
+                  );
+                }
+              }}
             />
           </Sheet>
         )}
@@ -2198,6 +2334,20 @@ function TownGame() {
           </Sheet>
         )}
 
+        {section === 'ferry' && town.journal.ferry && (
+          <Sheet
+            title="The lost landing"
+            context="Iona’s ferry"
+            close={() => setSection(ferryReturn)}
+          >
+            <FerryTrip
+              ferry={town.journal.ferry}
+              busy={unavailable}
+              onChart={(mark) => void act({ type: 'chartLanding', mark })}
+              onLeave={() => setSection(ferryReturn)}
+            />
+          </Sheet>
+        )}
         {section === 'journal' && (
           <Sheet
             title="Maya’s journal"
@@ -2211,8 +2361,19 @@ function TownGame() {
                 collectsNow={collectsNow}
                 needsLoaf={needsLoaf}
                 busy={unavailable}
-                onAction={(action) => void act(action)}
-                onStep={journalStep}
+                onAction={(action) =>
+                  void act(
+                    action,
+                    action.type === 'startOuting'
+                      ? () => setGuide(null)
+                      : undefined,
+                  )
+                }
+                onStep={(step) => {
+                  setGuide(null);
+                  journalStep(step);
+                }}
+                onFerry={openFerry}
               />
             </Suspense>
             <section className="maya-journal-trail">

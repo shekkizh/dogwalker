@@ -28,7 +28,7 @@ export function mapResidents(
     ? venue.choices.map((visit, index) => ({
         resident: visit.resident,
         site: visit.target,
-        topic: visit.label,
+        topic: place.memories[index] ? venue.name : visit.label,
         visit: index === 0 ? 0 : 1,
       }))
     : [{ resident: chapter.host, site: 'gathering', topic: chapter.occasion }];
