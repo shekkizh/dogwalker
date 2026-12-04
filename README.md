@@ -65,6 +65,8 @@ The town artwork ships as local WebP assets and the town synthesizes its sound c
 
 Paint each pose on equal-sized transparent cels. Keep the feet or waterline at the same height in every cel. Pack the frames in playback order with `npm run sprite:pack -- public/town/life/my-worker.webp frame-1.png frame-2.png frame-3.png frame-4.png`. The command writes a lossless WebP strip and reports its frame count and native cel dimensions.
 
+Size a human map sprite against `--town-person-cell`. Compare the painted figure beside a standing resident at the same spot on the map. A seated adult should keep a comparable head size, and bending down should lower the head while the feet stay planted. For a paired sprite, check the companion against the person's knee in both the walk and rest poses.
+
 `sprite` describes the painted strip. `defineCharacter` gives a character its poses. A spawn has a stable key and its own placement, so two characters can use the same painting and move independently. For example, both sheep in Clover Meadow share a walk cycle and graze at different stops.
 
 ```ts

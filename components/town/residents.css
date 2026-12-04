@@ -134,7 +134,7 @@
   line-height: 1;
 }
 .resident-figure {
-  width: clamp(32px, 3.8cqw, 96px);
+  width: var(--town-person-cell);
   filter: drop-shadow(1px 2px 1px #3d412a78);
 }
 .village-residents .wb-portrait,
@@ -245,9 +245,11 @@
 }
 .resident-tea-guest {
   position: absolute;
-  bottom: 7%;
+  /* The seated pose occupies 69px of its cell; align its feet with Alma's. */
+  bottom: 0;
   left: 74%;
-  width: 100%;
+  width: 116%;
+  max-width: none;
   filter: drop-shadow(1px 2px 1px #3d412a78);
 }
 .resident-strip {

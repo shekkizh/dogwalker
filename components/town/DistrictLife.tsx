@@ -16,6 +16,7 @@ import {
   type Traffic,
 } from '@/lib/town/ambient';
 import type { Point } from '@/lib/town/paths';
+import { betweenPoints, birdCourse } from '@/lib/town/bird-motion';
 
 const water: Point[][] = [
   [
@@ -115,6 +116,8 @@ const Traveller = memo(function Traveller({
   const { definition, width, start, lane, network, key: id } = member;
   const { id: actor, movement: profile, poses } = definition;
   const flying = member.ground === 'sky' || member.ground === 'fieldFlight';
+  const bird =
+    flying || actor === 'ducks' || actor === 'swan' || actor === 'pheasant';
   const home = member.home;
   const cellAspect = poses.walk.frameWidth / poses.walk.frameHeight;
   const homeX = home[0],
@@ -141,7 +144,17 @@ const Traveller = memo(function Traveller({
       `translate3d(${mapX(p[0]) - mapX(homeX)}cqw,${p[1] - homeY}cqh,0)`;
     let resume = still && flying ? undefined : memory?.point;
     let itineraryNodes = [node];
-    const initial = resume ?? shiftPoint(network.points[node]);
+    let resting = resume ?? shiftPoint(network.points[node]);
+    if (bird && !still && !memory) {
+      // First sighting starts partway along a local lane, in the opening view.
+      const adjacent = neighbors.get(node)!;
+      const next = adjacent[Math.floor(Math.random() * adjacent.length)];
+      resting = betweenPoints(
+        resting,
+        network.points[next],
+        between(0.04, 0.29),
+      );
+    }
     let animations: Animation[] = [];
     let active = true;
     const put = (p: Point) => {
@@ -152,7 +165,7 @@ const Traveller = memo(function Traveller({
       direction = value;
       facing.style.transform = `scaleX(${(mirrored ? -1 : 1) * value})`;
     };
-    put(initial);
+    put(resting);
     face(direction);
     const stop = () => {
       for (const a of animations) {
@@ -226,8 +239,11 @@ const Traveller = memo(function Traveller({
       } else {
         let glide = 0;
         let lastGlide = -cycleLength;
+        const phase =
+          bird && mode === 'move' ? Math.floor(between(0, cycleLength)) : 0;
         for (let step = 0; step < cycles * cycleLength; step++) {
-          let frame = cycle?.[step % cycleLength] ?? step % cycleLength;
+          const index = (step + phase) % cycleLength;
+          let frame = cycle?.[index] ?? index;
           if (
             flying &&
             step % cycleLength === 0 &&
@@ -261,7 +277,7 @@ const Traveller = memo(function Traveller({
     function dwell(first = false) {
       if (!active) return;
       stop();
-      const p = shiftPoint(network.points[node]);
+      const p = resting;
       put(p);
       traffic.set(id, { network, destination: node });
       const place = network.stops[node] ?? '';
@@ -336,19 +352,31 @@ const Traveller = memo(function Traveller({
       const rawPath = trip.nodes.map((n) => shiftPoint(network.points[n]));
       if (resume && distance(resume, rawPath[0], aspect) > 0.02)
         rawPath.unshift(resume);
+      else if (bird) rawPath[0] = resting;
       resume = undefined;
-      const path = shortenCorners(rawPath, aspect, flying);
+      const rounded = shortenCorners(rawPath, aspect, flying);
+      const path = bird
+        ? birdCourse(actor, rounded, aspect, Math.random)
+        : rounded;
       const lengths = [0];
       for (let i = 1; i < path.length; i++)
         lengths.push(lengths[i - 1] + distance(path[i - 1], path[i], aspect));
       const total = lengths[lengths.length - 1];
+      // The pace changes through a trip, independently of its shape and duration.
+      const tempo = bird
+        ? between(-1, 1) * (flying ? 0.44 : actor === 'pheasant' ? 0.62 : 0.22)
+        : 0;
+      const offsets = lengths.map((length) => {
+        const t = length / total;
+        return t + (tempo * Math.sin(2 * Math.PI * t)) / (2 * Math.PI);
+      });
       const speed = profile.speed * between(0.81, 1.22);
       const seconds = Math.max(0.45, total / speed);
       element.dataset.activity = 'traveling';
       element.dataset.place = network.stops[trip.destination];
       paint(poses.walk);
       const frames = path.map((p, i) => ({
-        offset: lengths[i] / total,
+        offset: offsets[i],
         transform: position(p),
       }));
       // Depart and arrive below cruising speed without cutting corners.
@@ -368,7 +396,7 @@ const Traveller = memo(function Traveller({
       });
       if (!flying) {
         const depths = path.map((p, i) => ({
-          offset: lengths[i] / total,
+          offset: offsets[i],
           zIndex: Math.round(p[1]) + 1,
           easing: 'step-end',
         }));
@@ -385,7 +413,7 @@ const Traveller = memo(function Traveller({
               : direction;
         if (i === 0 || next !== direction)
           turns.push({
-            offset: lengths[i] / total,
+            offset: offsets[i],
             transform: `scaleX(${next * (mirrored ? -1 : 1)})`,
             easing: 'step-end',
           });
@@ -413,7 +441,7 @@ const Traveller = memo(function Traveller({
           );
           const angle = Math.max(-22, Math.min(22, (slope * 180) / Math.PI));
           return {
-            offset: lengths[i] / total,
+            offset: offsets[i],
             transform: `rotate(${angle}deg)`,
           };
         });
@@ -433,6 +461,7 @@ const Traveller = memo(function Traveller({
       }
       moving.onfinish = () => {
         node = trip.destination;
+        resting = path[path.length - 1];
         face(direction);
         dwell();
       };
@@ -492,6 +521,7 @@ const Traveller = memo(function Traveller({
     member.ground,
     actor,
     flying,
+    bird,
     profile,
     poses,
     homeX,
@@ -515,7 +545,8 @@ const Traveller = memo(function Traveller({
       style={{
         left: (mirrored ? 100 - homeX : homeX) + '%',
         top: homeY + '%',
-        width: width + '%',
+        width:
+          member.ground === 'people' ? 'var(--town-person-cell)' : width + '%',
       }}
     >
       <div

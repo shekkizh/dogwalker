@@ -8,7 +8,7 @@
 .wb-crew-figure {
   position: absolute;
   z-index: var(--crew-depth);
-  width: clamp(36px, 3.65cqw, 74px);
+  width: var(--town-person-cell);
   aspect-ratio: 1;
   transform: translate(-50%, -92%);
 }

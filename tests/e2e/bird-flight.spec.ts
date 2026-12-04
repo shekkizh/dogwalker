@@ -8,6 +8,71 @@ const names = [
   'coastal-harbor',
   'heather-railway',
 ];
+
+test('the first sighting changes across visits and repeated perch pairs get fresh flights', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.addInitScript(() => {
+    let seed = Number(sessionStorage.getItem('wildlife-test-seed') ?? 145);
+    Math.random = () => {
+      seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+      return seed / 2 ** 32;
+    };
+  });
+  const bird = page.locator('[data-ground="fieldFlight"]');
+  const opening = async () => {
+    await expect(bird).toHaveAttribute('data-activity', 'traveling');
+    return bird.evaluate((el) => {
+      const animation = el.getAnimations()[0];
+      return (animation.effect as KeyframeEffect).getKeyframes()[0].transform;
+    });
+  };
+  await page.goto('/');
+  const first = await opening();
+  await page.evaluate(() =>
+    sessionStorage.setItem('wildlife-test-seed', '8128'),
+  );
+  await page.reload();
+  expect(await opening()).not.toEqual(first);
+
+  const observed = await bird.evaluate(async (el) => {
+    const trips = [];
+    const finishStage = async (traveling: boolean) => {
+      const animation = el.getAnimations()[0];
+      animation.finish();
+      // Wait for the arrival/departure callback to install the next animation.
+      while (
+        !el.getAnimations()[0] ||
+        el.getAnimations()[0] === animation ||
+        (el.getAttribute('data-activity') === 'traveling') !== traveling
+      )
+        await new Promise(requestAnimationFrame);
+    };
+    for (let i = 0; i < 26; i++) {
+      const move = el.getAnimations()[0].effect as KeyframeEffect;
+      const points = move.getKeyframes().map((f) => f.transform);
+      trips.push({
+        start: points[0],
+        end: points.at(-1),
+        geometry: JSON.stringify(points),
+        duration: Number(move.getTiming().duration),
+      });
+      await finishStage(false);
+      await finishStage(true);
+    }
+    return trips;
+  });
+  // Four perches allow twelve ordered pairs. Sample long enough that at least
+  // one pair repeats, then compare the actual compositor track each time.
+  const pairs = new Set(observed.slice(1).map((t) => t.start + '/' + t.end));
+  expect(pairs.size).toBeLessThan(observed.length - 1);
+  expect(new Set(observed.map((t) => t.geometry)).size).toBe(observed.length);
+  expect(new Set(observed.map((t) => t.duration)).size).toBe(observed.length);
+  for (let i = 1; i < observed.length; i++)
+    expect(observed[i].start).toEqual(observed[i - 1].end);
+});
+
 for (const [terrain, name] of names.entries()) {
   test(`${name} has an opening flight, wingbeats and a grounded rest on a phone`, async ({
     page,
