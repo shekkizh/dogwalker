@@ -45,6 +45,8 @@ Independent reviewers played on desktop and 320-pixel phones. They redirected Ma
 
 The director initially rated jobs 4/5 because “Visit the producer” unexpectedly harvested wheat and an apple delivery could finish the bread story. The revised button says “Harvest wheat” when the field is ripe. The director delivered June’s apples, confirmed that Bea was still waiting, then watched Maya give Bea one loaf. The journal page and golden pin persisted after a reload. The director scored the revised jobs, player control and market handoff 5/5 each.
 
+In the follow-up playtest, tapping Bea during *The crooked loaf* switched the map back to her supper request. The journal button still delivered the loaf. The map now offers the same handoff before and after Bea’s supper request leaves the board. Two browser tests check that tapping Bea takes exactly one loaf, keeps the board orders intact and unlocks the keepsake. The critic also traded apples with Ravi, earned Iona’s ferry passage and returned to Bea with the loaf. Her crooked-heel reply, saved page and golden wheat pin belonged to that delivery.
+
 A new player can also choose the orchard story and finish it by finding Mochi’s clue on the same town map. A simulation played 120 outings across three districts and reached 18 story variants and six wearable keepsakes. Long-term human return rates remain unmeasured.
 
 ## Earlier town and ambient movement review

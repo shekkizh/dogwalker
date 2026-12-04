@@ -662,7 +662,11 @@ function TownGame() {
       }
       setToast((previous) => ({
         completedGreen: Boolean(completedGreen),
-        supperHandoff: result.ok && guidingSupper && action.type === 'deliver' && action.slot === 0,
+        supperHandoff:
+          result.ok &&
+          guidingSupper &&
+          action.type === 'deliver' &&
+          action.slot === 0,
         find:
           result.ok && action.type === 'sniffTrail'
             ? trail.correct.kind
@@ -1115,13 +1119,26 @@ function TownGame() {
   const guidedStep = pinned ? orderStep(pinned) : greenStep;
 
   function mapWaypoint(): StoryWaypoint | undefined {
-    if (
-      heroCommand ||
-      mayaAssignment ||
-      hunting ||
-      (!pinned && journal.active && guide !== greenGuide)
-    )
+    if (heroCommand || mayaAssignment || hunting) return;
+    if (!pinned && journal.active && guide !== greenGuide) {
+      if (journal.active.outing.keepsake !== 'wheat' || !outingStep) return;
+      if (outingStep.kind === 'handoff' && !needsLoaf) {
+        if (outingStep.district === district.id)
+          return {
+            kind: 'resident',
+            slot: 'outing',
+            label: outingStep.label,
+            good: 'bread',
+          };
+        return;
+      }
+      const source = needsLoaf
+        ? (supplier('bread', outingStep.district) ?? supplier('bread'))
+        : outingProducer;
+      if (source?.district.id === district.id)
+        return { kind: 'plot', index: source.index, label: 'For Bea' };
       return;
+    }
 
     if (
       guidedStep?.type === 'supply' &&
@@ -1292,6 +1309,10 @@ function TownGame() {
               return;
             }
             setTrailHunt(null);
+            if (slot === 'outing') {
+              if (outingStep?.kind === 'handoff') journalStep(outingStep);
+              return;
+            }
             const order = orders[slot];
             const request = getResidentRequest(order);
             if (

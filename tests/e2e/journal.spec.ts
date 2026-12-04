@@ -58,9 +58,11 @@ test('Maya chooses an outing, bakes for her neighbors, saves the journal page an
   ).toBeEnabled({ timeout: 20000 });
   await page.reload();
   await expect(pinned.getByText('Step 2 of 3')).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: /Bakery, plot 3, Ready to collect/ }),
-  ).toBeVisible({ timeout: 30000 });
+  const bakery = page.getByRole('button', {
+    name: /Bakery, plot 3, Ready to collect/,
+  });
+  await expect(bakery).toBeVisible({ timeout: 30000 });
+  await expect(bakery).toHaveAccessibleDescription(/For Bea/);
   await pinned.getByRole('button', { name: 'Bake the crooked loaf' }).click();
   await expect(pinned.getByText('Step 3 of 3')).toBeVisible({ timeout: 20000 });
   await pinned.getByRole('button', { name: 'Bring a loaf to Bea' }).click();
@@ -153,3 +155,50 @@ test('Maya’s cross-district journal directions open the destination order boar
     sheet.getByRole('heading', { name: /gathering/i }).first(),
   ).toBeVisible();
 });
+
+for (const supperDelivered of [false, true]) {
+  test(`tapping Bea gives her the journal loaf ${supperDelivered ? 'after' : 'before'} the supper delivery`, async ({
+    page,
+  }) => {
+    const { applyAction, createTown, getMayaJournal } =
+      await import('../../lib/town/simulation');
+    let now = Date.now() - 86400000;
+    let town = createTown(now);
+    const take = (action: Parameters<typeof applyAction>[1]) => {
+      const result = applyAction(town, action, (now += 60000));
+      expect(result.ok, result.message).toBe(true);
+      town = result.town;
+    };
+    take({ type: 'startOuting', id: getMayaJournal(town).offers[0].id });
+    take({ type: 'collect', plot: 0 });
+    take({ type: 'produce', plot: 2 });
+    take({ type: 'collect', plot: 2 });
+    if (supperDelivered) {
+      take({ type: 'collect', plot: 0 });
+      take({ type: 'deliver', slot: 0 });
+    }
+    const before = town;
+    await page.addInitScript((save) => {
+      if (!localStorage.getItem('willowbrook-town-v1'))
+        localStorage.setItem('willowbrook-town-v1', save);
+    }, JSON.stringify(town));
+    await page.goto('/');
+    const map = page.getByRole('region', { name: 'Riverbend interactive map' });
+    const bea = map.getByRole('button', {
+      name: 'Meet Bea · Bring a loaf to Bea',
+    });
+    await expect(bea).toHaveCount(1);
+    await bea.click();
+    await expect(page.locator('.maya-customer')).toContainText(
+      'Keep the crooked heel',
+    );
+    const after = await page.evaluate(() =>
+      JSON.parse(localStorage.getItem('willowbrook-town-v1')!),
+    );
+    expect(after.inventory.bread).toBe(before.inventory.bread - 1);
+    expect(after.orders).toEqual(before.orders);
+    await expect(
+      page.getByRole('button', { name: 'Collect keepsake' }),
+    ).toBeVisible();
+  });
+}

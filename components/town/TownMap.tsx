@@ -142,7 +142,7 @@ const landscapes: Layout[] = [
 
 export type StoryWaypoint =
   | { kind: 'plot'; index: number; label: string }
-  | { kind: 'resident'; slot: number; label: string; good: Good }
+  | { kind: 'resident'; slot: number | 'outing'; label: string; good: Good }
   | { kind: 'green'; label: string; marker: string };
 
 interface Props {
@@ -161,7 +161,7 @@ interface Props {
     line: string;
     point: GroundPoint;
   } | null;
-  onMeetResident: (slot: number) => void;
+  onMeetResident: (slot: number | 'outing') => void;
   scentSpots: TrailSpot[];
   onSniff: (spot: TrailSpot) => void;
   districtIndex: number;
@@ -392,12 +392,18 @@ function DistrictScene({
         ? commandHere.point
         : market;
   const recipientOffset = width * (mirrorX(recipient[0]) / 100 - 0.5);
-  const residents = mapResidents(
+  let residents = mapResidents(
     town,
     districtIndex,
     commons,
     pinnedResidentSlot,
   );
+  const personalHandoff =
+    waypoint?.kind === 'resident' && waypoint.slot === 'outing';
+  if (personalHandoff) {
+    residents = residents.filter((person) => person.resident !== 'Bea');
+    residents.push({ resident: 'Bea', topic: waypoint.label, site: 'market' });
+  }
   const residentsAtSite = new Map<
     (typeof residents)[number]['site'],
     typeof residents
@@ -843,9 +849,12 @@ function DistrictScene({
                     person.resident !== greenGuest,
                 )
                 .map((person) => {
+                  const slot =
+                    personalHandoff && person.resident === 'Bea'
+                      ? 'outing'
+                      : person.order?.slot;
                   const delivery =
-                    waypoint?.kind === 'resident' &&
-                    waypoint.slot === person.order?.slot
+                    waypoint?.kind === 'resident' && waypoint.slot === slot
                       ? waypoint
                       : null;
                   return (
@@ -858,7 +867,7 @@ function DistrictScene({
                       onFocus={(event) => focusPoint(event, mirrorX(x), y)}
                       onClick={(event) => {
                         if (suppressClick.current && event.detail !== 0) return;
-                        if (person.order) onMeetResident(person.order.slot);
+                        if (slot !== undefined) onMeetResident(slot);
                         else if (person.visit !== undefined)
                           onVisitLocal(person.visit);
                         else onMeetHost();
