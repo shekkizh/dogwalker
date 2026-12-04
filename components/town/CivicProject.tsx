@@ -1,4 +1,4 @@
-import Image from 'next/image';
+import { uiSprite } from '@/lib/town/town-art-assets';
 import { ArrowRight, Check, Coins, Star } from 'lucide-react';
 import {
   canAfford,
@@ -10,7 +10,8 @@ import {
   type Town,
 } from '@/lib/town/town-state';
 
-import { civicArt } from './TownArt';
+import { civicSprite } from '@/lib/town/scenery';
+import { SpriteImage } from './SpriteImage';
 
 export function CivicProject({
   town,
@@ -31,13 +32,7 @@ export function CivicProject({
   return (
     <div className="wb-civic-card">
       <div className="wb-civic-illustration">
-        <Image
-          unoptimized
-          width={460}
-          height={460}
-          src={'/town/' + civicArt[(project.stage - 1) % 3] + '.webp'}
-          alt=""
-        />
+        <SpriteImage sprite={civicSprite(project.stage)} />
       </div>
       <div className="wb-small-label">Community project {project.stage}</div>
       <h3>{project.title}</h3>
@@ -49,11 +44,10 @@ export function CivicProject({
         </span>
         {(Object.keys(project.needs) as Good[]).map((good) => (
           <span key={good}>
-            <Image
-              unoptimized
+            <SpriteImage
               width={460}
               height={460}
-              src={'/town/ui/' + good + '.webp'}
+              sprite={uiSprite(good)}
               alt=""
             />
             {town.inventory[good]} / {project.needs[good]} {GOODS[good]}{' '}

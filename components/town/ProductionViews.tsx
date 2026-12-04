@@ -1,4 +1,5 @@
-import Image from 'next/image';
+import { SpriteImage } from './SpriteImage';
+import { buildingSprite } from '@/lib/town/scenery';
 import {
   ArrowDownToLine,
   ArrowRight,
@@ -97,12 +98,12 @@ export function ProducerView({
   return (
     <>
       <div className="wb-producer">
-        <Image
+        <SpriteImage
           unoptimized
           width={180}
           height={140}
           className="wb-building-art"
-          src={`/town/${plot.kind}.webp`}
+          sprite={buildingSprite(plot.kind, district.terrain)}
           alt=""
         />
         <div>
@@ -268,12 +269,12 @@ export function ConstructionView({
           const locked = level < entry.level;
           return (
             <div className="wb-build-row" key={kind}>
-              <Image
+              <SpriteImage
                 unoptimized
                 width={72}
                 height={60}
                 className="wb-build-img"
-                src={`/town/${kind}.webp`}
+                sprite={buildingSprite(kind, district.terrain)}
                 alt=""
               />
               <div>

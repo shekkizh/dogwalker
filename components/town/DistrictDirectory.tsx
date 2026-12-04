@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import Image from 'next/image';
+import { SpriteImage } from './SpriteImage';
 import { ChevronLeft, ChevronRight, Flag, MapPin } from 'lucide-react';
 import {
   districtName,
@@ -9,7 +9,7 @@ import {
   type District,
   type Town,
 } from '@/lib/town/town-state';
-import { terrainArt } from '@/lib/town/landscape';
+import { terrainSprite } from '@/lib/town/landscape';
 
 import { TownArt as Art } from './TownArt';
 
@@ -81,12 +81,11 @@ export function DistrictDirectory({
             onClick={() => onVisit(item.id)}
             disabled={disabled}
           >
-            <Image
-              unoptimized
+            <SpriteImage
               width={120}
               height={80}
               alt=""
-              src={`/town/atlas/${terrainArt(item.terrain)}.webp`}
+              sprite={terrainSprite(item.terrain, 'atlas')}
             />
             <span>
               <b>{districtName(item.id)}</b>
@@ -138,15 +137,14 @@ export function DistrictDirectory({
         </div>
       )}
       <div className="wb-next">
-        <Image
-          unoptimized
+        <SpriteImage
           loading="eager"
           decoding="async"
           width={280}
           height={130}
           alt=""
           className="wb-next-art"
-          src={`/town/atlas/${terrainArt(nextDistrict % 4)}.webp`}
+          sprite={terrainSprite(nextDistrict % 4, 'atlas')}
         />
         <div className="wb-small-label">
           <MapPin size={12} /> Neighboring district

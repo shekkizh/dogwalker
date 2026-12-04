@@ -51,24 +51,6 @@
   flex-shrink: 0;
   overflow: hidden;
 }
-.neighbor-working img {
-  display: block;
-  width: 400%;
-  max-width: none;
-  height: 100%;
-  animation: resident-work 4.8s step-end infinite;
-}
-.wb-still .neighbor-working img,
-.wb-still .district-worker img,
-.wb-map[data-sleeping] .district-worker img {
-  animation: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  .neighbor-working img,
-  .district-worker img {
-    animation: none;
-  }
-}
 .village-board-views {
   display: flex;
   padding: 3px;
@@ -281,6 +263,19 @@
 }
 .resident-strip[data-working] img {
   animation: resident-work 4.8s step-end infinite;
+}
+.resident-strip[data-working][data-uniform] img {
+  animation-name: sprite-strip;
+}
+@keyframes sprite-strip {
+  to {
+    transform: translateX(-100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wb-game .resident-strip[data-working] img {
+    animation: none;
+  }
 }
 @keyframes resident-work {
   0%,

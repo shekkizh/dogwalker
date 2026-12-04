@@ -10,7 +10,8 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import Image from 'next/image';
+import { findSprite } from '@/lib/town/town-art-assets';
+import { SpriteImage } from './SpriteImage';
 import {
   ArrowRight,
   BookOpen,
@@ -2290,12 +2291,11 @@ function TownGame() {
               className={`wb-toast${toast.ok ? '' : ' wb-toast-error'}`}
             >
               {toast.find ? (
-                <Image
-                  unoptimized
+                <SpriteImage
                   width={38}
                   height={38}
                   alt=""
-                  src={`/town/finds/${toast.find}.webp`}
+                  sprite={findSprite(toast.find)}
                 />
               ) : toast.ok ? (
                 <Check size={15} />

@@ -1,4 +1,4 @@
-import Image from 'next/image';
+import { SpriteImage, SpriteStrip } from './SpriteImage';
 import { districtName } from '@/lib/town/town-state';
 import type { DistrictNeighbor } from '@/lib/town/district-neighbors';
 import { TownSheet } from './TownSheet';
@@ -59,12 +59,10 @@ export function NeighborhoodNotice({
 }) {
   return (
     <div className="neighbor-notice">
-      <Image
-        alt=""
-        unoptimized
+      <SpriteImage
+        sprite={person.definition.poses.portrait}
         width={76}
         height={76}
-        src={`/town/neighbors/${person.name.toLowerCase()}-portrait.webp`}
       />
       <div>
         <h3>
@@ -97,15 +95,11 @@ export function NeighborhoodVisit({
       close={close}
     >
       <div className="neighbor-conversation">
-        <span className="neighbor-working">
-          <Image
-            unoptimized
-            width={512}
-            height={128}
-            alt={`${person.name} at work`}
-            src={`/town/neighbors/${person.name.toLowerCase()}.webp`}
-          />
-        </span>
+        <SpriteStrip
+          className="neighbor-working"
+          sprite={person.definition.poses.work}
+          alt={`${person.name} at work`}
+        />
         <p>“{notes[person.name].greeting}”</p>
       </div>
       <button className="wb-primary" onClick={visitGreen}>

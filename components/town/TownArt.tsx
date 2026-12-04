@@ -1,47 +1,31 @@
-import Image from 'next/image';
+import {
+  residentCharacter,
+  spawnResident,
+  type ResidentDefinition,
+} from '@/lib/town/characters';
+import { defineCharacter, spawnCharacter, sprite } from '@/lib/town/sprites';
+import { uiSprite, type TownIcon } from '@/lib/town/town-art-assets';
+import { gatheringSprites } from '@/lib/town/scenery';
+import { SpriteImage, SpriteStrip } from './SpriteImage';
 import type { GatheringKind } from '@/lib/town/simulation';
 
 export function TownArt({
   name,
   className = '',
 }: {
-  name: string;
+  name: TownIcon;
   className?: string;
 }) {
   return (
-    <Image
-      unoptimized
+    <SpriteImage
+      sprite={uiSprite(name)}
       width={80}
       height={80}
       aria-hidden="true"
-      alt=""
-      draggable={false}
       className={`wb-art ${className}`}
-      src={`/town/ui/${name}.webp`}
     />
   );
 }
-
-const portraits = new Set([
-  'maya',
-  'otis',
-  'alma',
-  'june',
-  'hazel',
-  'theo',
-  'bea',
-]);
-
-const residentFigures = new Set([
-  'iona',
-  'ravi',
-  'nell',
-  'kit',
-  'marisol',
-  'bram',
-  'zuri',
-  'finn',
-]);
 
 const residentRoutines = {
   Hazel: { activity: 'checking her bread basket', point: [61.1, 51.5] },
@@ -51,55 +35,46 @@ const residentRoutines = {
     point: [45.5, 80],
   },
 } as const;
-const workingFigures = new Set(
-  Object.keys(residentRoutines).map((name) => name.toLowerCase()),
+type ResidentArtProps = { resident: string; definition?: ResidentDefinition };
+
+export function ResidentPortrait({
+  resident,
+  definition = residentCharacter(resident),
+}: ResidentArtProps) {
+  return definition?.poses.portrait ? (
+    <SpriteImage
+      sprite={definition.poses.portrait}
+      className="wb-art wb-portrait"
+      aria-hidden="true"
+    />
+  ) : (
+    <span className="wb-monogram">{resident[0]}</span>
+  );
+}
+
+export function ResidentFigure({
+  resident,
+  definition = residentCharacter(resident),
+}: ResidentArtProps) {
+  const figure = definition?.poses.figure;
+  if (!figure)
+    return <ResidentPortrait resident={resident} definition={definition} />;
+  if (figure.frames === 1)
+    return <SpriteImage sprite={figure} className="resident-figure" />;
+  return (
+    <SpriteStrip
+      sprite={figure}
+      className="resident-figure"
+      working={figure === definition?.poses.work}
+    />
+  );
+}
+
+const teaGuest = spawnCharacter(
+  defineCharacter('tea-guest', { sit: sprite('life/tea-guest') }),
+  'riverbend:tea-guest',
+  {},
 );
-
-function hasResidentFigure(resident: string) {
-  return residentFigures.has(resident.toLowerCase());
-}
-
-export function ResidentPortrait({ resident }: { resident: string }) {
-  const name = resident.toLowerCase();
-  if (portraits.has(name) || hasResidentFigure(resident))
-    return <TownArt name={name} className="wb-portrait" />;
-  return <span className="wb-monogram">{resident[0]}</span>;
-}
-
-export function ResidentFigure({ resident }: { resident: string }) {
-  const name = resident.toLowerCase();
-  if (hasResidentFigure(resident))
-    return (
-      <Image
-        unoptimized
-        width={100}
-        height={100}
-        className="resident-figure"
-        src={`/town/life/resident-${name}.webp`}
-        alt=""
-        draggable={false}
-      />
-    );
-  const working = workingFigures.has(name);
-  if (working || name === 'bea' || name === 'theo' || name === 'june')
-    return (
-      <span
-        className="resident-figure resident-strip"
-        data-working={working || undefined}
-        aria-hidden="true"
-      >
-        <Image
-          unoptimized
-          width={400}
-          height={100}
-          src={`/town/life/${working ? 'resident' : 'crew'}-${name}.webp`}
-          alt=""
-          draggable={false}
-        />
-      </span>
-    );
-  return <ResidentPortrait resident={resident} />;
-}
 
 export function RiverbendRoutine({
   now,
@@ -112,37 +87,33 @@ export function RiverbendRoutine({
   const name = hour < 5 || hour >= 17 ? 'Alma' : hour < 12 ? 'Hazel' : 'Otis';
   if (busy.some((resident) => resident?.toLowerCase() === name.toLowerCase()))
     return null;
+  const person = spawnResident(
+    name,
+    'riverbend:routine:' + name,
+    residentRoutines[name],
+  );
   const {
     activity,
     point: [x, y],
-  } = residentRoutines[name];
+  } = person;
   return (
     <figure
       className="resident-at-work"
       aria-label={`${name} ${activity}`}
+      data-spawn={person.key}
       style={{ left: x + '%', top: y + '%', zIndex: Math.round(y) }}
     >
-      <ResidentFigure resident={name} />
+      <ResidentFigure resident={name} definition={person.definition} />
       {name === 'Alma' && (
-        <Image
+        <SpriteImage
           className="resident-tea-guest"
-          unoptimized
-          src="/town/life/tea-guest.webp"
-          width={100}
-          height={100}
-          alt=""
-          draggable={false}
+          data-spawn={teaGuest.key}
+          sprite={teaGuest.definition.poses.sit}
         />
       )}
     </figure>
   );
 }
-
-const gatheringArt: Record<GatheringKind, string> = {
-  growers: 'growers-picnic',
-  makers: 'makers-fair',
-  lanterns: 'lantern-supper',
-};
 
 export function GatheringArt({
   kind = 'growers',
@@ -152,16 +123,11 @@ export function GatheringArt({
   className?: string;
 }) {
   return (
-    <Image
-      unoptimized
-      src={`/town/life/${gatheringArt[kind]}.webp`}
+    <SpriteImage
+      sprite={gatheringSprites[kind]}
       width={180}
       height={140}
       className={className}
-      alt=""
-      draggable={false}
     />
   );
 }
-
-export const civicArt = ['market', 'pavilion', 'conservatory'];

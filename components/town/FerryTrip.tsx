@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import Image from 'next/image';
+import { SpriteImage } from './SpriteImage';
+import { ferrySprite, surveyLanding } from '@/lib/town/town-art-assets';
 import type { LandingMark, MayaJournalState } from '@/lib/town/maya-journal';
 import './ferry-trip.css';
 
@@ -80,20 +81,18 @@ function Passage({
         className={`ferry-water ${ashore ? 'ferry-arrived' : ''}`}
         aria-hidden="true"
       >
-        <Image
-          unoptimized
+        <SpriteImage
           className="ferry-pier"
           width={150}
           height={150}
-          src="/town/life/survey-landing.webp"
+          sprite={surveyLanding}
           alt=""
         />
-        <Image
-          unoptimized
+        <SpriteImage
           className="ferry-boat"
           width={84}
           height={84}
-          src="/town/life/ferry.webp"
+          sprite={ferrySprite}
           alt=""
         />
       </div>

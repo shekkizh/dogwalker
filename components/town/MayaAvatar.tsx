@@ -1,9 +1,18 @@
 'use client';
 
 import { POSITION_PREFIX, wasReset } from '@/lib/town/save-keys';
-import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import Image from 'next/image';
-import { Bell, Compass, Flower2, Lamp, Leaf, Wheat } from 'lucide-react';
+import {
+  lazy,
+  Suspense,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react';
+import { SpriteImage } from './SpriteImage';
+import { mayaAndMochi } from '@/lib/town/hero-character';
+import { spawnCharacter, type Sprite } from '@/lib/town/sprites';
+import { PawPrint } from 'lucide-react';
 import type { Point } from '@/lib/town/paths';
 import { heroFootpaths } from '@/lib/town/hero-spots';
 import { KEEPSAKES, type KeepsakeId } from '@/lib/town/maya-journal';
@@ -69,20 +78,35 @@ const actions: Record<
     title: 'Making cheese',
   },
 };
-const keepsakes = {
-  wheat: { color: '#e6bd52', Icon: Wheat },
-  leaf: { color: '#82bd60', Icon: Leaf },
-  bell: { color: '#cc8060', Icon: Bell },
-  wheel: { color: '#7fadd7', Icon: Flower2 },
-  lantern: { color: '#ec8467', Icon: Lamp },
-  compass: { color: '#c4aa67', Icon: Compass },
-} satisfies Record<KeepsakeId, { color: string; Icon: typeof Wheat }>;
-const imageUrl = (name: string) => '/town/life/' + name + '.webp';
+const keepsakeColors = {
+  wheat: '#e6bd52',
+  leaf: '#82bd60',
+  bell: '#cc8060',
+  wheel: '#7fadd7',
+  lantern: '#ec8467',
+  compass: '#c4aa67',
+} satisfies Record<KeepsakeId, string>;
+
+function CharmMark({ size }: { size: number }) {
+  return <PawPrint size={size} aria-hidden="true" />;
+}
+
+const KeepsakeEmblem = lazy(() =>
+  import('./KeepsakeEmblem').catch(() => ({ default: CharmMark })),
+);
+
+function WornCharm({ kind, size }: { kind: KeepsakeId; size: number }) {
+  return (
+    <Suspense fallback={<CharmMark size={size} />}>
+      <KeepsakeEmblem kind={kind} size={size} />
+    </Suspense>
+  );
+}
 const memoryKey = (district: number, generation: number, terrain: number) =>
   `${POSITION_PREFIX}${generation}:${district}:${terrain}`;
 
 /** Vary Mochi's glances and Maya's pats while keeping their feet at rest. */
-function animateRest(sprite: HTMLImageElement) {
+function animateRest(sprite: HTMLImageElement, frameCount: number) {
   let animation: Animation;
   let disposed = false;
   function play() {
@@ -93,7 +117,7 @@ function animateRest(sprite: HTMLImageElement) {
     const offsets = [0, pause, pause + 0.13, pause + 0.36, pause + 0.52];
     animation = sprite.animate(
       frames.map((frame, i) => ({
-        transform: `translateX(-${frame * 25}%)`,
+        transform: `translateX(-${(frame * 100) / frameCount}%)`,
         easing: 'steps(1, end)',
         offset: offsets[i],
       })),
@@ -147,6 +171,7 @@ export interface MayaAvatarProps {
 }
 
 function Character({
+  definition,
   districtId,
   generation = 0,
   terrain,
@@ -161,7 +186,7 @@ function Character({
   mayor,
   shiftJob,
   shiftSite,
-}: MayaAvatarProps) {
+}: MayaAvatarProps & { definition: typeof mayaAndMochi }) {
   const network = heroFootpaths[terrain];
   const home = network.points[0];
   const element = useRef<HTMLElement>(null);
@@ -172,7 +197,7 @@ function Character({
   const [pose, setPose] = useState<Pose>(resting);
   const [failedFilm, setFailedFilm] = useState<{
     id: number | null;
-    name: string;
+    film: Sprite;
   } | null>(null);
   const latest = useRef({
     command,
@@ -188,13 +213,13 @@ function Character({
 
   useLayoutEffect(() => {
     const walking = new window.Image();
-    walking.src = imageUrl('maya-walk');
-  }, []);
+    walking.src = definition.poses.walk.src;
+  }, [definition]);
 
   useLayoutEffect(() => {
     if (pose.phase === 'idle' && !assigned && !reducedMotion && sprite.current)
-      return animateRest(sprite.current);
-  }, [pose.phase, assigned, reducedMotion]);
+      return animateRest(sprite.current, definition.poses.rest.frames);
+  }, [pose.phase, assigned, reducedMotion, definition]);
 
   useLayoutEffect(() => {
     latest.current = {
@@ -282,7 +307,7 @@ function Character({
     const destination = run.route.points[run.route.points.length - 1];
     if (task) {
       const preload = new window.Image();
-      preload.src = imageUrl('maya-' + request.activity);
+      preload.src = definition.poses[request.activity].src;
     }
     const walking: Pose = {
       phase: 'walking',
@@ -371,33 +396,31 @@ function Character({
       if (frame != null) cancelAnimationFrame(frame);
       document.removeEventListener('visibilitychange', sync);
     };
-  }, [commandId, aspect, mirrored, network, key, generation]);
+  }, [commandId, aspect, mirrored, network, key, generation, definition]);
 
   const task =
     pose.activity !== 'rest' && pose.activity !== 'walk'
       ? actions[pose.activity]
       : null;
   const activity = duty && !duty.held ? duty.activity : pose.activity;
-  const preferred = 'maya-' + (activity === 'rest' ? 'pause' : activity);
-  const missing = failedFilm?.name === preferred && failedFilm.id === commandId;
-  const film = missing ? 'maya-pause' : preferred;
-  const frames = film === 'maya-walk' ? 6 : 4;
+  const preferred = definition.poses[activity];
+  const missing = failedFilm?.film === preferred && failedFilm.id === commandId;
+  const film = missing ? definition.poses.rest : preferred;
   const charmId =
-    keepsake && Object.hasOwn(keepsakes, keepsake)
+    keepsake && Object.hasOwn(keepsakeColors, keepsake)
       ? (keepsake as KeepsakeId)
       : null;
-  const charm = charmId ? keepsakes[charmId] : null;
   const charmName = charmId ? KEEPSAKES[charmId].name : null;
   const style = {
-    '--hero-frames': frames,
+    '--hero-frames': film.frames,
     '--hero-cadence': task ? `${task.duration}ms` : '0.62s',
-    '--hero-accent': charm?.color ?? '#e5c783',
+    '--hero-accent': charmId ? keepsakeColors[charmId] : '#e5c783',
   } as CSSProperties;
   return (
     <figure
       ref={element}
       className="wb-hero"
-      data-actor="maya"
+      data-actor={definition.id}
       data-phase={pose.phase}
       data-activity={activity}
       data-shift={duty ? (duty.held ? 'held' : 'working') : undefined}
@@ -410,31 +433,26 @@ function Character({
         <span className="wb-hero-shadow" />
         <div className="wb-hero-face">
           <div className="wb-hero-frame">
-            <Image
+            <SpriteImage
               data-missing-pose={missing || undefined}
               ref={sprite}
-              unoptimized
               loading="eager"
-              draggable={false}
-              alt=""
-              width={frames * 100}
-              height={100}
-              src={imageUrl(film)}
-              key={film}
+              sprite={film}
+              key={film.src}
               onError={() => {
-                if (film !== 'maya-pause')
-                  setFailedFilm({ id: commandId, name: preferred });
+                if (film !== definition.poses.rest)
+                  setFailedFilm({ id: commandId, film: preferred });
               }}
             />
           </div>
-          {charm && (
+          {charmId && (
             <span className="wb-hero-charm" title={charmName ?? undefined}>
-              <charm.Icon size={9} />
+              <WornCharm kind={charmId} size={9} />
             </span>
           )}
         </div>
         <span className="wb-hero-name">
-          {charm && <charm.Icon size={11} />}
+          {charmId && <WornCharm kind={charmId} size={11} />}
           {mayor ? 'Mayor Maya' : 'Maya'} &amp; Mochi
         </span>
         {(pose.phase === 'working' || duty) && (
@@ -465,10 +483,10 @@ function place(
 }
 
 export function MayaAvatar(props: MayaAvatarProps) {
-  return (
-    <Character
-      key={`${props.generation ?? 0}:${props.districtId}:${props.terrain}`}
-      {...props}
-    />
+  const { key, ...player } = spawnCharacter(
+    mayaAndMochi,
+    `${props.generation ?? 0}:${props.districtId}:${props.terrain}`,
+    props,
   );
+  return <Character key={key} {...player} />;
 }

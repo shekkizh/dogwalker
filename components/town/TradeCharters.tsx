@@ -1,4 +1,6 @@
-import Image from 'next/image';
+import { SpriteImage } from './SpriteImage';
+import { freightPlatform } from '@/lib/town/scenery';
+import { uiSprite } from '@/lib/town/town-art-assets';
 import { ArrowRight, Check, ChevronRight, Flag, Route } from 'lucide-react';
 import {
   GOODS,
@@ -14,7 +16,7 @@ import {
   type TradeOffer,
   type TradeStop,
 } from '@/lib/town/town-state';
-import { terrainArt } from '@/lib/town/landscape';
+import { terrainSprite } from '@/lib/town/landscape';
 
 function trainingEffect(town: Town, offer: TradeOffer) {
   const destination = offer.stops[1];
@@ -37,23 +39,11 @@ function Payout({ offer }: { offer: TradeOffer }) {
   return (
     <span className="wb-trade-payout">
       <span>
-        <Image
-          unoptimized
-          src="/town/ui/coin.webp"
-          width={16}
-          height={16}
-          alt=""
-        />
+        <SpriteImage sprite={uiSprite('coin')} width={16} height={16} alt="" />
         {offer.coins} coins
       </span>
       <span>
-        <Image
-          unoptimized
-          src="/town/ui/star.webp"
-          width={16}
-          height={16}
-          alt=""
-        />
+        <SpriteImage sprite={uiSprite('star')} width={16} height={16} alt="" />
         {offer.xp} XP
       </span>
     </span>
@@ -77,13 +67,7 @@ function PlatformOptions({
   const content = (
     <div className="wb-platform-options">
       <div className="wb-platform-intro">
-        <Image
-          unoptimized
-          src="/town/life/freight-platform.webp"
-          width={88}
-          height={72}
-          alt=""
-        />
+        <SpriteImage sprite={freightPlatform} width={88} height={72} alt="" />
         <div>
           <h4>{districtName(destination.id)} freight platform</h4>
           <p>
@@ -219,9 +203,8 @@ export function TradeCharters({
             const load = allocation.cargo + allocation.platformCargo;
             return (
               <div className="wb-cargo-row" key={stop.district}>
-                <Image
-                  unoptimized
-                  src={`/town/ui/${stop.good}.webp`}
+                <SpriteImage
+                  sprite={uiSprite(stop.good)}
                   alt=""
                   width={43}
                   height={43}
@@ -340,9 +323,11 @@ export function TradeCharters({
           return (
             <article className="wb-charter-offer" key={offer.id}>
               <div className="wb-charter-destination">
-                <Image
-                  unoptimized
-                  src={`/town/atlas/${terrainArt(town.districts[destination.district].terrain)}.webp`}
+                <SpriteImage
+                  sprite={terrainSprite(
+                    town.districts[destination.district].terrain,
+                    'atlas',
+                  )}
                   alt=""
                   width={130}
                   height={90}
@@ -355,12 +340,11 @@ export function TradeCharters({
               <div className="wb-charter-goods">
                 {offer.stops.map((stop) => (
                   <span key={stop.district}>
-                    <Image
-                      unoptimized
+                    <SpriteImage
                       width={20}
                       height={20}
                       alt=""
-                      src={`/town/ui/${stop.good}.webp`}
+                      sprite={uiSprite(stop.good)}
                     />
                     {stop.quantity} {GOODS[stop.good].toLowerCase()}
                   </span>

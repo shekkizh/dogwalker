@@ -1,4 +1,5 @@
-import Image from 'next/image';
+import { SpriteImage } from './SpriteImage';
+import { serviceSprites } from '@/lib/town/scenery-art';
 import {
   ArrowRight,
   Check,
@@ -22,11 +23,6 @@ type Region = NonNullable<ReturnType<typeof getRegion>>;
 export type RegionalGoal = Region['goals'][number];
 type Work = Region['choices'][number]['kind'];
 
-const artwork = {
-  canal: 'irrigation-canal',
-  guild: 'makers-guild',
-  ferry: 'market-ferry',
-};
 const serviceCargo = {
   canal: 'water',
   guild: 'workshop supplies',
@@ -193,12 +189,12 @@ export function RegionalAtlas({
           const unit = unitName[choice.kind];
           return (
             <article className="wb-work-card" key={choice.kind}>
-              <Image
+              <SpriteImage
                 width={112}
                 height={88}
                 unoptimized
                 alt=""
-                src={`/town/life/${artwork[choice.kind]}.webp`}
+                sprite={serviceSprites[choice.kind]}
               />
               <div>
                 <h4>{choice.name}</h4>

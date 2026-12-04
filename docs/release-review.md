@@ -10,6 +10,8 @@ A fixed-camera recording caught Riverbend’s swans crossing the backwater, the 
 
 Starting again was tested in two tabs with a delivery already underway. Canceling preserved progress. Confirming returned both tabs to Bea’s opening invitation and cleared old recovery copies. A failed save write preserved the original town and its backups.
 
+After the character and scenery factory conversion, the independent critic repeated the eight criteria below and awarded 5/5 on each. The reviewer followed Bea’s crooked loaf through the handoff, journal page and wearable keepsake, then reloaded. Each habitat showed four distinct wing poses. A separate two-tab replay disabled Web Locks, completed a delivery in the fresh town, resumed an old write, and verified the delivery survived reloading both tabs.
+
 ## Following a job on the map
 
 An independent critic fixed eight criteria before the first edit. A 5 means the tested playthroughs met the criterion without a material defect. The critic replayed the same interactions at 1280 × 800, 390 × 844, 320 × 568, 667 × 375 and 568 × 320. For strategy and performance it also used the matched campaigns and the existing production phone benchmark.

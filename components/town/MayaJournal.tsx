@@ -1,6 +1,14 @@
 'use client';
 
-import Image from 'next/image';
+import { SpriteImage } from './SpriteImage';
+import {
+  ferrySprite,
+  findSprite,
+  surveyLanding,
+  uiSprite,
+} from '@/lib/town/town-art-assets';
+import { buildingSprite, gatheringSprites } from '@/lib/town/scenery';
+import type { Sprite } from '@/lib/town/sprites';
 import { useMemo, useState } from 'react';
 import {
   ArrowRight,
@@ -38,13 +46,13 @@ const emblems = {
   lantern: Lamp,
   compass: Compass,
 };
-const artwork: Record<KeepsakeId, string> = {
-  wheat: '/town/bakery.webp',
-  leaf: '/town/orchard.webp',
-  bell: '/town/dairy.webp',
-  wheel: '/town/creamery.webp',
-  lantern: '/town/life/lantern-supper.webp',
-  compass: '/town/life/ferry.webp',
+const artwork: Record<KeepsakeId, Sprite> = {
+  wheat: buildingSprite('bakery', 0),
+  leaf: buildingSprite('orchard', 0),
+  bell: buildingSprite('dairy', 0),
+  wheel: buildingSprite('creamery', 0),
+  lantern: gatheringSprites.lanterns,
+  compass: ferrySprite,
 };
 const destinations = {
   collect: 'Visit the producer',
@@ -119,12 +127,11 @@ function TrailPage({
       </div>
       {latest && (
         <figure className="mj-latest-find">
-          <Image
-            unoptimized
+          <SpriteImage
             width={74}
             height={74}
             alt=""
-            src={`/town/finds/${latest.kind}.webp`}
+            sprite={findSprite(latest.kind)}
           />
           <figcaption>
             <small>Latest find · {districtName(latest.district)}</small>
@@ -142,13 +149,12 @@ function TrailPage({
           <ul>
             {collection.map(({ kind, district }) => (
               <li key={kind}>
-                <Image
-                  unoptimized
+                <SpriteImage
                   loading="lazy"
                   width={54}
                   height={54}
                   alt=""
-                  src={`/town/finds/${kind}.webp`}
+                  sprite={findSprite(kind)}
                 />
                 <div>
                   <b>{trailFindName(kind)}</b>
@@ -197,13 +203,7 @@ export function MayaJournal({
   return (
     <div className="mj-journal">
       <header className="mj-heading">
-        <Image
-          unoptimized
-          src="/town/ui/maya.webp"
-          alt=""
-          width={62}
-          height={62}
-        />
+        <SpriteImage sprite={uiSprite('maya')} alt="" width={62} height={62} />
         <div>
           <p>Maya’s field journal</p>
           <h3>{active ? active.outing.title : 'Where shall we go?'}</h3>
@@ -219,13 +219,7 @@ export function MayaJournal({
       {journal.ferry && (
         <section className="mj-card" aria-label="Iona’s ferry">
           <div className="mj-card-heading">
-            <Image
-              unoptimized
-              width={70}
-              height={65}
-              src="/town/life/survey-landing.webp"
-              alt=""
-            />
+            <SpriteImage width={70} height={65} sprite={surveyLanding} alt="" />
             <div>
               <small>Iona’s ferry</small>
               <h4>The lost landing</h4>
@@ -346,14 +340,13 @@ export function MayaJournal({
           {journal.offers.map((outing) => (
             <article key={outing.id} className="mj-card">
               <div className="mj-card-heading">
-                <Image
-                  unoptimized
+                <SpriteImage
                   width={78}
                   height={62}
                   className={
                     outing.keepsake === 'compass' ? 'mj-ferry-frame' : undefined
                   }
-                  src={artwork[outing.keepsake]}
+                  sprite={artwork[outing.keepsake]}
                   alt=""
                 />
                 <div>

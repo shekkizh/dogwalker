@@ -1,3 +1,10 @@
+import { sprite, type Sprite } from './sprites.ts';
+import {
+  buildingSprite,
+  freightPlatform,
+  serviceSprites,
+} from './scenery-art.ts';
+import { surveyLanding } from './town-art-assets.ts';
 import { recordedInvitation } from './resident-voice.ts';
 import type { HeroActivity } from './hero-route.ts';
 import type { CommonsKind } from './commons.ts';
@@ -20,7 +27,7 @@ export interface GreenVenue {
   work: VenueWorkId;
   host: string;
   description: string;
-  art: string;
+  art: Sprite;
   invitation: string;
   welcome: string;
   together: string;
@@ -39,7 +46,7 @@ export interface GreenChapter {
   invited: string;
   join: string;
   decision: string;
-  art: string;
+  art: Sprite;
   venues: Record<CommonsKind, GreenVenue>;
 }
 
@@ -55,7 +62,7 @@ export const RIVERBEND: GreenChapter = {
   join: 'Join Bea for supper',
   decision:
     '“Pull up a chair, Maya. Nobody’s eaten together here in years. What should we keep on the green?”',
-  art: '/town/life/commons-supper.webp',
+  art: sprite('life/commons-supper', 1, 240, 147),
   venues: {
     kitchen: {
       name: 'Community kitchen',
@@ -63,7 +70,7 @@ export const RIVERBEND: GreenChapter = {
       host: 'Bea',
       description:
         'Open a kitchen with Bea. Cook with Otis or save a late supper for Alma.',
-      art: '/town/life/community-kitchen.webp',
+      art: sprite('life/community-kitchen', 1, 309, 296),
       invitation: 'Invite a neighbor',
       welcome: 'The stove is warm. Who gets the first place at the table?',
       together:
@@ -101,7 +108,7 @@ export const RIVERBEND: GreenChapter = {
       host: 'June',
       description:
         'Plant a lantern garden with June. Light the way home from the station or the market.',
-      art: '/town/life/lantern-garden.webp',
+      art: sprite('life/lantern-garden', 1, 310, 296),
       invitation: 'Choose a path to light',
       welcome: 'The lanterns are lit. Who will you and Mochi walk home?',
       together:
@@ -149,7 +156,7 @@ const riverside: GreenChapter = {
   join: 'Read the river with Iona',
   decision:
     '“Zuri knows this bank by its colors. I know it by its depth. Which shall we teach people to read?”',
-  art: '/town/life/market-ferry.webp',
+  art: serviceSprites.ferry,
   venues: {
     kitchen: {
       name: 'River dye house',
@@ -157,7 +164,7 @@ const riverside: GreenChapter = {
       host: 'Zuri',
       description:
         'Boil willow bark for cloth and print the river’s bends onto a length of linen.',
-      art: '/town/life/river-dye-house.webp',
+      art: sprite('life/river-dye-house', 1, 288),
       invitation: 'Join the dye pot',
       welcome:
         'A wet length of linen hangs over the beam. Zuri has left one end blank.',
@@ -195,7 +202,7 @@ const riverside: GreenChapter = {
       host: 'Iona',
       description:
         'Fit a gauge to the landing and mark the deep channel for the next boat.',
-      art: '/town/life/survey-landing.webp',
+      art: surveyLanding,
       invitation: 'Go down to the landing',
       welcome:
         'The ferry has left a dark tide mark on the gauge. Iona wants a reading before it dries.',
@@ -242,14 +249,14 @@ const valley: GreenChapter = {
   join: 'Count the pips with Ravi',
   decision:
     '“The hives need late blossoms, and Kit needs a clear run for her kites. Which patch shall we keep?”',
-  art: '/town/orchard.webp',
+  art: buildingSprite('orchard', 0),
   venues: {
     kitchen: {
       name: 'Honey orchard',
       work: 'hives',
       host: 'Ravi',
       description: 'Grow the next row of apple trees beside Ravi’s hives.',
-      art: '/town/life/honey-orchard.webp',
+      art: sprite('life/honey-orchard', 1, 288),
       invitation: 'Step into the orchard',
       welcome:
         'Ravi opens the gate with his elbow. He’s carrying a tray of tiny shoots.',
@@ -288,7 +295,7 @@ const valley: GreenChapter = {
       host: 'Kit',
       description:
         'Open the windward meadow for kite flights and give the hives a sheltered edge.',
-      art: '/town/life/kite-meadow.webp',
+      art: sprite('life/kite-meadow', 1, 288),
       invitation: 'Fly from the meadow',
       welcome:
         'Kit has a spool in each pocket. Ravi is watching the long grass for a gust.',
@@ -336,14 +343,14 @@ const harbor: GreenChapter = {
   join: 'Eat with the net crew',
   decision:
     '“The loft’s ours to keep. Shall we put in a kiln, or leave the whole floor free to mend sails?”',
-  art: '/town/life/market-ferry.webp',
+  art: serviceSprites.ferry,
   venues: {
     kitchen: {
       name: 'Salt kiln',
       work: 'kiln',
       host: 'Bram',
       description: 'Make salt-glazed cups for the boats that call at the quay.',
-      art: '/town/life/salt-kiln.webp',
+      art: sprite('life/salt-kiln', 1, 288),
       invitation: 'Help at the kiln',
       welcome:
         'The kiln door is open. Bram has a fresh board of clay ready to shape.',
@@ -382,7 +389,7 @@ const harbor: GreenChapter = {
       host: 'Marisol',
       description:
         'Spread the sailcloth on the loft floor and repair the launch together.',
-      art: '/town/life/sailmakers-loft.webp',
+      art: sprite('life/sailmakers-loft', 1, 288),
       invitation: 'Help mend the sail',
       welcome:
         'Daylight is shining through a tear in the sail. Marisol has circled it in chalk.',
@@ -428,7 +435,7 @@ const railway: GreenChapter = {
   join: 'Take a break with Nell',
   decision:
     '“People spend a long time on this platform. Shall we give them a tea room or a place for Finn to play?”',
-  art: '/town/life/freight-platform.webp',
+  art: freightPlatform,
   venues: {
     kitchen: {
       name: 'Whistle-stop tea room',
@@ -436,7 +443,7 @@ const railway: GreenChapter = {
       host: 'Nell',
       description:
         'Keep the kettle on between trains and pack a warm supper for the guard.',
-      art: '/town/life/whistle-stop-tea-room.webp',
+      art: sprite('life/whistle-stop-tea-room', 1, 288),
       invitation: 'Take the tea round',
       welcome:
         'Nell knows how long the water takes. The lid will rattle just as the train arrives.',
@@ -475,7 +482,7 @@ const railway: GreenChapter = {
       host: 'Finn',
       description:
         'Give the waiting passengers a concert that fits between two signals.',
-      art: '/town/life/platform-bandstand.webp',
+      art: sprite('life/platform-bandstand', 1, 288),
       invitation: 'Play the interval',
       welcome:
         'Finn lifts his bow. Across the tracks Nell is watching the clock.',
