@@ -73,6 +73,10 @@ for (const [width, height] of [
       page.locator('.wb-green-marker'),
       page.locator('.wb-hero-name'),
     );
+    await clearOf(
+      button(/^Meet Iona/).getByText('Iona', { exact: true }),
+      page.locator('.wb-hero-name'),
+    );
     await expect(page.locator('.wb-announcer')).toContainText(
       'Bea sets supper out',
     );

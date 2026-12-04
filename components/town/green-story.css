@@ -346,6 +346,13 @@
     .wb-hero-name {
     transform: none;
   }
+  .wb-map-plane[data-visitor-on-left]:has(.maya-customer)
+    .wb-hero:not([data-shift]):not([data-phase='walking'])
+    .wb-hero-name {
+    left: calc(100% + 2px);
+    top: 38%;
+    bottom: auto;
+  }
   .wb-map-plane[data-visitor-on-left] .maya-customer {
     width: 35px;
   }
