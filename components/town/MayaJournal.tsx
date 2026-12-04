@@ -11,9 +11,15 @@ import {
   Compass,
   Lamp,
   Leaf,
+  PawPrint,
   Wheat,
 } from 'lucide-react';
 import { districtName, type Good } from '@/lib/town/town-state';
+import {
+  trailCollection,
+  trailFindName,
+  type TrailRecord,
+} from '@/lib/town/mochi-trail';
 import {
   type getMayaJournal,
   KEEPSAKES,
@@ -85,6 +91,9 @@ function RoutePreview({ outing }: { outing: MayaOuting }) {
   );
 }
 interface Props {
+  trailRecord: TrailRecord;
+  trailRemaining: number;
+  onHunt: () => void;
   journal: ReturnType<typeof getMayaJournal>;
   busy: boolean;
   collectsNow: boolean;
@@ -93,8 +102,82 @@ interface Props {
   onStep: (step: MayaJournalStep) => void;
   onFerry: () => void;
 }
+
+function TrailPage({
+  trailRecord,
+  trailRemaining,
+  onHunt,
+  busy,
+}: Pick<Props, 'trailRecord' | 'trailRemaining' | 'onHunt' | 'busy'>) {
+  const latest = trailRecord.last;
+  const collection = trailCollection(trailRecord);
+  return (
+    <section className="maya-journal-trail" aria-label="Mochi’s trail">
+      <div>
+        <PawPrint size={21} />
+        <h3>Mochi’s trail</h3>
+      </div>
+      {latest && (
+        <figure className="mj-latest-find">
+          <Image
+            unoptimized
+            width={74}
+            height={74}
+            alt=""
+            src={`/town/finds/${latest.kind}.webp`}
+          />
+          <figcaption>
+            <small>Latest find · {districtName(latest.district)}</small>
+            <strong>{trailFindName(latest.kind)}</strong>
+            <span>
+              {trailRecord.finds}{' '}
+              {trailRecord.finds === 1 ? 'discovery' : 'discoveries'}
+            </span>
+          </figcaption>
+        </figure>
+      )}
+      {collection.length > 1 && (
+        <details className="mj-find-album">
+          <summary>Collected finds ({collection.length})</summary>
+          <ul>
+            {collection.map(({ kind, district }) => (
+              <li key={kind}>
+                <Image
+                  unoptimized
+                  loading="lazy"
+                  width={54}
+                  height={54}
+                  alt=""
+                  src={`/town/finds/${kind}.webp`}
+                />
+                <div>
+                  <b>{trailFindName(kind)}</b>
+                  <small>{districtName(district)}</small>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      <p>
+        {trailRemaining
+          ? `Finish ${trailRemaining} more town ${trailRemaining === 1 ? 'job' : 'jobs'} to pick up another scent.`
+          : 'Mochi’s nose is twitching. Read the clue and choose where to look.'}
+      </p>
+      {!trailRemaining && (
+        <button className="wb-primary" disabled={busy} onClick={onHunt}>
+          Follow a scent <PawPrint size={15} />
+        </button>
+      )}
+    </section>
+  );
+}
+
 export function MayaJournal({
   journal,
+  trailRecord,
+  trailRemaining,
+  onHunt,
   busy,
   collectsNow,
   needsLoaf,
@@ -107,6 +190,9 @@ export function MayaJournal({
   const earned = journal.keepsakes.filter((k) => k.count > 0);
   const charted = journal.ferry && journal.ferry !== 'invited';
   const pages = journal.completed + (charted ? 1 : 0);
+  const trailPage = (
+    <TrailPage {...{ trailRecord, trailRemaining, onHunt, busy }} />
+  );
   return (
     <div className="mj-journal">
       <header className="mj-heading">
@@ -128,6 +214,7 @@ export function MayaJournal({
           </small>
         </div>
       </header>
+      {trailRecord.last && !active && trailPage}
       {journal.ferry && (
         <section className="mj-card" aria-label="Iona’s ferry">
           <div className="mj-card-heading">
@@ -343,6 +430,7 @@ export function MayaJournal({
           ))}
         </section>
       )}
+      {(!trailRecord.last || active) && trailPage}
     </div>
   );
 }

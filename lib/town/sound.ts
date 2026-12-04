@@ -1,6 +1,7 @@
 import type { District } from './simulation';
 
 export type TownSoundCue =
+  | 'discovery'
   | 'collect'
   | 'build'
   | 'deliver'
@@ -16,6 +17,15 @@ type Phrase = {
 };
 
 const cues: Record<TownSoundCue, Phrase> = {
+  discovery: {
+    wave: 'sine',
+    volume: 0.041,
+    notes: [
+      [0, 784, 0.16],
+      [0.11, 988, 0.18],
+      [0.23, 1175, 0.32],
+    ],
+  },
   collect: {
     wave: 'sine',
     volume: 0.045,

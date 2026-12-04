@@ -1,9 +1,19 @@
 import { useMemo, useState } from 'react';
 import Image from 'next/image';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { districtName, GOODS, type District } from '@/lib/town/town-state';
+import { ChevronLeft, ChevronRight, Flag, MapPin } from 'lucide-react';
+import {
+  districtName,
+  districtSpecialty,
+  expansionCost,
+  GOODS,
+  type District,
+  type Town,
+} from '@/lib/town/town-state';
 import { terrainArt } from '@/lib/town/landscape';
 
+import { TownArt as Art } from './TownArt';
+
+const format = new Intl.NumberFormat('en-US');
 const pageSize = 8;
 
 function districtProduction(district: District, now: number) {
@@ -18,18 +28,24 @@ function districtProduction(district: District, now: number) {
 }
 
 export function DistrictDirectory({
-  districts,
-  activeDistrict,
+  town,
+  onCivic,
+  onExpand,
   disabled,
   now,
   onVisit,
 }: {
-  districts: District[];
-  activeDistrict: number;
+  town: Town;
+  onCivic: () => void;
+  onExpand: () => void;
   disabled: boolean;
   now: number;
   onVisit: (id: number) => void;
 }) {
+  const { districts, activeDistrict } = town;
+  const nextDistrict = districts.length;
+  const specialty = districtSpecialty(nextDistrict);
+  const costToExpand = expansionCost(town);
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(() => Math.floor(activeDistrict / pageSize));
   const matches = useMemo(() => {
@@ -121,6 +137,51 @@ export function DistrictDirectory({
           </button>
         </div>
       )}
+      <div className="wb-next">
+        <Image
+          unoptimized
+          loading="eager"
+          decoding="async"
+          width={280}
+          height={130}
+          alt=""
+          className="wb-next-art"
+          src={`/town/atlas/${terrainArt(nextDistrict % 4)}.webp`}
+        />
+        <div className="wb-small-label">
+          <MapPin size={12} /> Neighboring district
+        </div>
+        <h3>{districtName(nextDistrict)}</h3>
+        <p>
+          Give this neighborhood its own meeting place. It comes with an empty
+          green, six plots and a first harvest.{' '}
+          {specialty && <>{GOODS[specialty]} production is 25% faster here.</>}
+        </p>
+        <button
+          className="wb-primary"
+          disabled={disabled || town.coins < costToExpand}
+          onClick={onExpand}
+        >
+          Claim district
+          <span>
+            <Art name="coin" />
+            {format.format(costToExpand)}
+          </span>
+        </button>
+        {town.coins < costToExpand && (
+          <small>
+            Earn {format.format(costToExpand - town.coins)} more coins to claim.
+          </small>
+        )}
+      </div>
+      <button className="wb-civic-link" onClick={onCivic}>
+        <Flag size={17} />
+        <span>
+          <b>{districtName(activeDistrict)} town works</b>
+          <small>Fund a community landmark</small>
+        </span>
+        <ChevronRight size={16} />
+      </button>
     </>
   );
 }

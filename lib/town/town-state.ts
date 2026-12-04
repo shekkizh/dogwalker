@@ -1062,11 +1062,7 @@ export function decodeTown(raw: string | null): Town | null {
     migrateCrew(town.crew);
     if (!validCrew(town.crew, town)) return null;
     if (value.trail === undefined) town.trail = emptyTrail();
-    if (
-      !validTrail(town.trail) ||
-      (town.trail.last && !town.districts[town.trail.last.district])
-    )
-      return null;
+    if (!validTrail(town.trail, town.districts.length)) return null;
     if (value.journal === undefined) town.journal = emptyJournal();
     if (!validJournal(town.journal, town.districts)) return null;
     for (const order of town.orders) {

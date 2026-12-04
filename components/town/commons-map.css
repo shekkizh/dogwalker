@@ -35,6 +35,22 @@
 .wb-commons-site:is(:hover, :focus-visible) .wb-site-caption {
   opacity: 1;
 }
+.wb-green-marker {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translate(-50%, -45%);
+  padding: 3px 7px;
+  white-space: nowrap;
+  border: 1px solid #785f34;
+  border-radius: 8px;
+  color: #473c24;
+  background: #ffedb4;
+  box-shadow: 0 2px 4px #2b392b4d;
+  font:
+    750 11px/1.1 system-ui,
+    sans-serif;
+}
 .wb-commons-neighbors {
   position: absolute;
   top: 8%;

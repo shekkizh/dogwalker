@@ -211,7 +211,22 @@ test('Mochi can investigate a wrong lead and then find the keepsake on the villa
   expect(await discoveries()).toBe(0);
   await expect.poll(discoveries).toBe(1);
   expect(await ledger(page)).toEqual(before);
+  await expect(page.locator('.wb-toast img')).toHaveAttribute(
+    'src',
+    '/town/finds/green.webp',
+  );
   await page.reload();
   await expect(hero).toHaveAttribute('data-phase', 'idle');
   expect(await discoveries()).toBe(1);
+  await page.getByRole('button', { name: 'Open Maya’s field journal' }).click();
+  const entry = page.getByRole('region', { name: 'Mochi’s trail' });
+  await expect(entry).toContainText('Picnic bell');
+  await expect(entry).toContainText('Latest find · Riverbend');
+  await expect
+    .poll(() =>
+      entry
+        .locator('img')
+        .evaluate((img: HTMLImageElement) => img.naturalWidth),
+    )
+    .toBe(144);
 });

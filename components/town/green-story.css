@@ -200,9 +200,8 @@
   }
 }
 @media (max-width: 420px) and (max-height: 700px) and (orientation: portrait) {
-  .wb-game:has(.green-story) .story-waypoint {
-    top: 18%;
-    margin-top: 0;
+  .wb-game:has(.green-story) .wb-site-pin:not(.wb-pin-build) {
+    top: 12%;
   }
 }
 @media (max-width: 380px) {
@@ -225,5 +224,144 @@
 @media (min-width: 641px) and (max-width: 800px) {
   .wb-game[data-tools-open] :is(.wb-camera, .wb-place) {
     bottom: calc(var(--wb-bottom) + 76px);
+  }
+}
+
+/* Keep the chapter in the left margin of a short landscape map. The tools
+   share the right edge, leaving the field and Maya visible between them. */
+@media (orientation: landscape) and (max-height: 440px) and (max-width: 900px) {
+  .wb-game {
+    --chapter-width: clamp(174px, 31vw, 216px);
+    --landscape-tools-height: 55px;
+  }
+  .wb-game .wb-ticket {
+    width: var(--chapter-width);
+    max-height: calc(100% - 80px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .wb-ticket:has(.resident-ticket-details) {
+    display: flex;
+    flex-direction: column;
+  }
+  .wb-ticket:has(.resident-ticket-details) > :not(.wb-ticket-body) {
+    flex-shrink: 0;
+  }
+  .wb-ticket .wb-ticket-body {
+    min-height: 0;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+  .resident-ticket-details {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+  }
+  .resident-ticket-details::-webkit-scrollbar {
+    width: 5px;
+    background: #f1e5c9;
+  }
+  .resident-ticket-details::-webkit-scrollbar-thumb {
+    border-radius: 4px;
+    background: #99865e;
+  }
+  .wb-game[data-tools-open] {
+    --landscape-tools-height: 84px;
+  }
+  .wb-game[data-tools-open] .wb-ticket {
+    top: calc(max(var(--wb-gutter), env(safe-area-inset-top)) + 74px);
+    max-height: calc(100% - 96px);
+  }
+  .wb-game[data-tools-open] .wb-resources {
+    display: grid;
+    justify-items: end;
+    gap: 4px;
+  }
+  .wb-game[data-tools-open] .wb-wallet {
+    grid-row: 2;
+  }
+  .wb-game .green-folded {
+    width: max-content;
+  }
+  .wb-game .green-story-content {
+    padding: 10px 9px 8px;
+  }
+  .green-story-heading {
+    position: relative;
+    gap: 5px;
+  }
+  .green-story-heading .wb-portrait {
+    width: 30px;
+    height: 30px;
+  }
+  .wb-game .green-story h2 {
+    font-size: 16px;
+  }
+  .green-story-heading small {
+    padding-right: 23px;
+  }
+  .wb-game .green-story-heading .green-fold {
+    position: absolute;
+    right: 0;
+    top: -5px;
+    margin: 0;
+    width: 28px;
+    height: 28px;
+  }
+  .green-story p {
+    margin: 5px 0;
+    font-size: 13px;
+    line-height: 1.25;
+  }
+  .wb-game .wb-place {
+    top: max(var(--wb-gutter), env(safe-area-inset-top));
+    left: 50%;
+    transform: translateX(-50%);
+    height: max-content;
+  }
+  .wb-game .wb-tools {
+    left: auto;
+    right: max(var(--wb-gutter), env(safe-area-inset-right));
+    transform: none;
+  }
+  .wb-game .wb-tools-items button {
+    width: clamp(46px, 9vw, 60px);
+  }
+  .wb-game:has(.wb-site-pin[data-waypoint])
+    .wb-hero:not([data-shift])
+    .wb-hero-name {
+    top: 100%;
+    bottom: auto;
+  }
+  .wb-map-plane[data-visitor-on-left] .maya-customer {
+    width: 35px;
+  }
+  .wb-map-plane[data-visitor-on-left] .maya-customer-speech {
+    position: absolute;
+    right: 4px;
+    bottom: 100%;
+    width: clamp(
+      50px,
+      calc(var(--visitor-space) - var(--chapter-width) - var(--wb-gutter)),
+      116px
+    );
+  }
+  .wb-tools:not([data-expanded]) .wb-tools-toggle {
+    white-space: nowrap;
+  }
+  .wb-game .wb-announcer {
+    left: auto;
+    right: max(var(--wb-gutter), env(safe-area-inset-right));
+    bottom: calc(var(--wb-bottom) + var(--landscape-tools-height));
+    transform: none;
+    max-width: calc(100% - var(--chapter-width) - 150px);
+    margin-right: 124px;
+  }
+  .wb-game .wb-camera[aria-label] {
+    bottom: calc(var(--wb-bottom) + var(--landscape-tools-height));
+  }
+  .wb-toast[data-supper-handoff] {
+    clip-path: inset(50%);
   }
 }

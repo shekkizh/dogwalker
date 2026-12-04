@@ -2,6 +2,28 @@
 
 Independent Codex reviewers played the browser build as a new player, examined movement and web performance, and exercised the economy as a game developer. The scores describe those checks. Long-term human retention still needs observation with players.
 
+## Following a job on the map
+
+An independent critic fixed eight criteria before the first edit. A 5 means the tested playthroughs met the criterion without a material defect. The critic replayed the same interactions at 1280 × 800, 390 × 844, 320 × 568, 667 × 375 and 568 × 320. For strategy and performance it also used the matched campaigns and the existing production phone benchmark.
+
+| Criterion | Baseline | First replay | Second replay | Final replay |
+| --- | ---: | ---: | ---: | ---: |
+| First-session clarity | 4 | 5 | 5 | 5 |
+| Player agency and reliability | 4 | 5 | 5 | 5 |
+| Character and world feedback | 3 | 4 | 4 | 5 |
+| Art direction and motion | 4 | 4 | 5 | 5 |
+| Mobile controls and accessibility | 3 | 4 | 5 | 5 |
+| Strategic depth | 5 | 5 | 5 | 5 |
+| Progression and replayability | 4 | 5 | 5 | 5 |
+| Web performance | 5 | 5 | 5 | 5 |
+| Total out of 40 | **32** | **37** | **39** | **40** |
+
+- A single S press at Bea’s market took Maya along 79 map units of road in the baseline. At the same spot, the revised keypress moved her 3.5 units. A held key continued along connected roads, and opening a panel stopped it.
+- The critic harvested wheat, followed the marker to Bea, delivered in person and joined supper on the green. Iona’s marker followed her bread through the bakery to the delivery. The marker for Ravi preserved both payment choices.
+- On a fresh save, the critic found a picnic bell and a carved bird. The baseline journal could identify only the bird after reload. The revised journal displayed the illustrations and locations of both. Older saves retain their discovery count and their last recorded find.
+- The short landscape replays exposed a clipped market reply, followed by a confirmation that covered the supper marker. The final 568 × 320 replay kept Maya, Bea and the whole reply visible. Tapping the marker opened both venue choices.
+- The first production candidate transferred 205,378 bytes of opening JavaScript against the 204,800-byte limit. Loading the scent-landmark icons with the hunt brought that to 204,655 bytes. Loading the district expansion controls with the atlas left the shipping build at 204,318 bytes of opening JavaScript. The town decoded in 3.35 seconds, and the 95th-percentile pan frame took 16.8 ms.
+
 ## After Bea’s supper
 
 Three agents started with empty saves and followed the visible controls. Their first detours exposed the points where the village stopped giving them direction.

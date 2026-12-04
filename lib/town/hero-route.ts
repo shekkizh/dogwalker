@@ -75,6 +75,60 @@ export function nearestWalkPoint(
   return attach(network, target, aspect).point;
 }
 
+// A directional step follows the road under Maya's feet. A nearby parallel
+// road may look close in the painting but take a long trip to reach.
+export function walkLaneStep(
+  network: Network,
+  from: Point,
+  direction: Point,
+  aspect: number,
+): Point {
+  if (!network.lanes.length) return from;
+  const start = attach(network, from, aspect);
+  const neighbors = connections(network);
+  let point = start.point;
+  let candidates = [start.a, start.b];
+  const junction = candidates.find(
+    (id) => distance(network.points[id], point, aspect) < 0.002,
+  );
+  if (junction !== undefined) {
+    point = network.points[junction];
+    candidates = neighbors.get(junction) ?? [];
+  }
+  let remaining = 3.5;
+  while (remaining > 0) {
+    let next: number | undefined;
+    let bestAlignment = 0;
+    for (const id of candidates) {
+      const end = network.points[id];
+      const length = distance(point, end, aspect);
+      if (!length) continue;
+      const alignment =
+        ((end[0] - point[0]) * direction[0] +
+          ((end[1] - point[1]) / aspect) * direction[1]) /
+        length;
+      if (alignment > bestAlignment) {
+        next = id;
+        bestAlignment = alignment;
+      }
+    }
+    if (next === undefined) break;
+    const end = network.points[next];
+    const length = distance(point, end, aspect);
+    if (length >= remaining) {
+      const t = remaining / length;
+      return [
+        point[0] + (end[0] - point[0]) * t,
+        point[1] + (end[1] - point[1]) * t,
+      ];
+    }
+    remaining -= length;
+    point = end;
+    candidates = neighbors.get(next) ?? [];
+  }
+  return point;
+}
+
 export interface HeroRoute {
   points: Point[];
   cumulative: number[];

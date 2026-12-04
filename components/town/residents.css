@@ -122,24 +122,18 @@
   background: #fff3ce;
   color: #334b37;
 }
-.wb-game .story-waypoint {
-  position: absolute;
-  left: calc(50% + 19px);
-  transform: none;
-  top: 0;
-  bottom: auto;
-  margin-top: -21px;
-  z-index: 2;
-  width: max-content;
+.village-residents button > span[data-waypoint] {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
   border: 1px solid #785f34;
-  border-radius: 8px;
-  padding: 3px 8px;
+  padding: 2px 5px 2px 2px;
   background: #ffedb4;
   color: #473c24;
-  font-size: 11px;
-  font-weight: 750;
-  pointer-events: none;
-  box-shadow: 0 2px 4px #2b392b4d;
+}
+.village-residents button > span[data-waypoint] .wb-art {
+  width: 15px;
+  height: 15px;
 }
 @media (max-width: 420px) {
   .wb-ticket-body .resident-voice {

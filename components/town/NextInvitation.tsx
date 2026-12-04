@@ -2,7 +2,10 @@ import { ArrowRight, ChevronDown, ChevronUp, Mail } from 'lucide-react';
 import Image from 'next/image';
 import { useEffect, useMemo } from 'react';
 import { getCommons } from '@/lib/town/commons';
-import { DISTRICT_CHAPTERS } from '@/lib/town/commons-chapters';
+import {
+  DISTRICT_CHAPTERS,
+  type GreenVenue,
+} from '@/lib/town/commons-chapters';
 import { terrainArt } from '@/lib/town/landscape';
 import {
   canAfford,
@@ -12,7 +15,6 @@ import {
   type Order,
   type Town,
 } from '@/lib/town/town-state';
-import { ResidentPortrait } from './TownArt';
 import { TownSheet } from './TownSheet';
 import './next-invitation.css';
 
@@ -92,7 +94,7 @@ export default function NextInvitation({
   onJournal,
 }: {
   town: Town;
-  venue: string;
+  venue: GreenVenue;
   busy: boolean;
   folded: boolean;
   reading: boolean;
@@ -138,12 +140,18 @@ export default function NextInvitation({
         ) : (
           <div className="green-story-content">
             <div className="green-story-heading">
-              <ResidentPortrait resident={host} />
+              <Image
+                unoptimized
+                width={42}
+                height={42}
+                alt=""
+                src={venue.art}
+              />
               <div>
                 <small>
-                  {place ?? districtName(town.activeDistrict)} · {host}
+                  {districtName(town.activeDistrict)} · Both neighbors visited
                 </small>
-                <h2>{title}</h2>
+                <h2>{venue.name}</h2>
               </div>
               <button
                 className="green-fold"
@@ -155,9 +163,14 @@ export default function NextInvitation({
               </button>
             </div>
             <p>
-              {destination?.introduction ??
-                'Maya tucked a blank page into her satchel. Pick an outing and bring home a keepsake.'}
+              {venue.together}
+              {venue.gift && ` You brought home ${venue.gift.label}.`}
             </p>
+            <small className="next-letter-title">
+              <Mail size={13} aria-hidden="true" />
+              {title}
+              {place && ` · ${place}`}
+            </small>
             <button
               className="wb-primary"
               onClick={followStory}
@@ -175,7 +188,7 @@ export default function NextInvitation({
               onClick={onRevisit}
               disabled={busy}
             >
-              Visit the {venue.toLowerCase()} again
+              Visit the {venue.name.toLowerCase()} again
             </button>
           </div>
         )}
@@ -196,11 +209,8 @@ export default function NextInvitation({
               src={`/town/atlas/${terrainArt(destination.terrain)}.webp`}
             />
             <h3>{place}</h3>
-            <p>
-              {destination.owned
-                ? destination.introduction
-                : destination.chapter.ask}
-            </p>
+            <p>{destination.introduction}</p>
+            {!destination.owned && <p>{destination.chapter.ask}</p>}
             {!destination.owned && (
               <p className="letter-fare">
                 Open this district for <strong>{cost} coins</strong>. You have{' '}

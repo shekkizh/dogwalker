@@ -52,8 +52,7 @@
   padding: 6px 11px;
   background: #f3eedc;
 }
-.maya-field-note span,
-.maya-journal-trail small {
+.maya-field-note span {
   color: #4d5947;
   font-size: 11px;
 }
@@ -222,27 +221,6 @@
   line-height: 1.2;
   box-shadow: 0 2px 6px #39432945;
 }
-.maya-journal-trail {
-  margin-top: 18px;
-  padding: 14px;
-  border: 1px solid #bbc2a3;
-  border-radius: 10px;
-  background: #eaf0dc;
-}
-.maya-journal-trail > div {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-.maya-journal-trail p {
-  margin: 7px 0;
-}
-.maya-journal-trail small {
-  display: block;
-}
-.maya-journal-trail button {
-  margin-top: 8px;
-}
 @media (max-width: 640px), (max-height: 560px) {
   .wb-game .maya-portrait {
     width: 37px;
@@ -347,5 +325,28 @@
   .wb-resources .wb-wallet {
     min-height: 26px;
     padding-block: 2px;
+  }
+}
+
+@media (max-width: 640px) and (orientation: portrait) {
+  .wb-ticket[aria-label='Pinned resident order'] {
+    --order-top: calc(max(10px, env(safe-area-inset-top)) + 82px);
+    top: var(--order-top);
+    max-height: calc(100dvh - var(--order-top) - var(--wb-bottom) - 128px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #857e61 #eee4cd;
+    scroll-padding-top: 40px;
+  }
+  .wb-game:not([data-tools-open])
+    .wb-ticket[aria-label='Pinned resident order'] {
+    --order-top: calc(max(10px, env(safe-area-inset-top)) + 56px);
+    max-height: calc(100dvh - var(--order-top) - var(--wb-bottom) - 96px);
+  }
+  .wb-ticket-cap {
+    position: sticky;
+    top: 0;
+    z-index: 1;
   }
 }

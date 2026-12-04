@@ -7,9 +7,15 @@ import './commons-map.css';
 type SiteProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   location: string;
   commons: ReturnType<typeof getCommons>;
+  waypoint?: { label: string; marker: string };
 };
 
-export function CommonsSite({ location, commons, ...button }: SiteProps) {
+export function CommonsSite({
+  location,
+  commons,
+  waypoint,
+  ...button
+}: SiteProps) {
   const caption = useId();
   const { chapter, stage, place } = commons;
   const venue = place && chapter.venues[place.kind];
@@ -27,7 +33,7 @@ export function CommonsSite({ location, commons, ...button }: SiteProps) {
       className="wb-commons-site"
       data-place={place?.kind ?? stage}
       aria-label={name + ' in ' + location}
-      aria-describedby={residents ? caption : undefined}
+      aria-describedby={residents || waypoint ? caption : undefined}
     >
       <Image
         unoptimized
@@ -64,8 +70,13 @@ export function CommonsSite({ location, commons, ...button }: SiteProps) {
         </span>
       )}
       <span id={caption} className="wb-site-caption">
-        {residents ? 'Welcomes ' + residents : name}
+        {waypoint?.label ?? (residents ? 'Welcomes ' + residents : name)}
       </span>
+      {waypoint && (
+        <b className="wb-green-marker" aria-hidden="true">
+          {waypoint.marker}
+        </b>
+      )}
     </button>
   );
 }

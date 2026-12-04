@@ -234,3 +234,67 @@
 .mj-archive div {
   margin-top: 7px;
 }
+
+.maya-journal-trail {
+  padding: 14px;
+  border: 1px solid #c6b894;
+  border-radius: 12px;
+  background: #fbf4e3;
+}
+.maya-journal-trail > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.maya-journal-trail p {
+  margin: 9px 0;
+  font-size: 0.86rem;
+  line-height: 1.42;
+}
+.mj-latest-find {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0;
+  padding-block: 8px;
+  border-block: 1px solid #d8cbae;
+}
+.mj-latest-find img,
+.mj-find-album img {
+  flex: none;
+  object-fit: contain;
+}
+.mj-latest-find figcaption {
+  display: grid;
+  gap: 3px;
+}
+.mj-latest-find strong {
+  font: 700 1.2rem/1.1 var(--wb-serif);
+}
+.maya-journal-trail small,
+.mj-latest-find span {
+  display: block;
+  color: #52614d;
+  font-size: 0.74rem;
+}
+.mj-find-album summary {
+  min-height: 44px;
+  align-content: center;
+  cursor: pointer;
+  color: #37563d;
+  font-weight: 700;
+}
+.mj-find-album ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
+  gap: 6px 14px;
+  padding: 0;
+  margin: 0 0 10px;
+  list-style: none;
+}
+.mj-find-album li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 0.86rem;
+}
