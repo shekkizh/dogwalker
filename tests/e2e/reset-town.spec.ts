@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+import type { Town } from '../../lib/town/simulation';
 
 const saveKey = 'willowbrook-town-v1';
 const story = (page: Page) =>
@@ -67,7 +69,12 @@ test('a confirmed local reset clears recovery and pending work in both tabs and 
   }
   await second.clock.runFor(6000);
   await second.clock.resume();
-  const fresh = await readTown(page);
+  await page.getByRole('button', { name: 'Town settings' }).click();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export town' }).click();
+  const fresh = JSON.parse(
+    await readFile((await (await download).path())!, 'utf8'),
+  ) as Town;
   expect(fresh).toMatchObject({
     generation: before.generation + 1,
     revision: before.revision + 1,
@@ -98,13 +105,17 @@ test('a confirmed local reset clears recovery and pending work in both tabs and 
   expect(keys['willowbrook-motion']).toBe('on');
   expect(keys['willowbrook-sound']).toBe('off');
   expect(keys['other-application-data']).toBe('keep');
-  await page.getByRole('button', { name: 'Town settings' }).click();
   await expect(
     page.getByRole('button', { name: 'Review previous town' }),
   ).toHaveCount(0);
   await page.getByRole('button', { name: 'Close panel' }).click();
   await story(page).getByRole('button', { name: 'Harvest 3 wheat' }).click();
-  await expect.poll(async () => (await readTown(page)).harvests).toBe(1);
+  const handoff = story(page).getByRole('button', {
+    name: 'Bring wheat to Bea',
+  });
+  await expect(handoff).toBeEnabled();
+  await page.reload();
+  await expect(handoff).toBeEnabled();
 });
 
 test('a changed town needs a new confirmation and a failed write preserves its progress and backups', async ({
@@ -133,7 +144,7 @@ test('a changed town needs a new confirmation and a failed write preserves its p
     const set = Object.getOwnPropertyDescriptor(Storage.prototype, 'setItem')!
       .value as Storage['setItem'];
     Storage.prototype.setItem = function (name, value) {
-      if (this === localStorage && name === key)
+      if (this === localStorage && name.startsWith('willowbrook-last-reset'))
         throw new DOMException('Quota', 'QuotaExceededError');
       set.call(this, name, value);
     };
@@ -152,5 +163,84 @@ test('a changed town needs a new confirmation and a failed write preserves its p
   );
   expect(keys[saveKey + '-previous']).toBe(copy);
   expect(keys[saveKey + '-before-restore']).toBe(copy);
-  expect(keys['willowbrook-last-reset']).toBeUndefined();
+  expect(
+    Object.keys(keys).some((key) => key.startsWith('willowbrook-last-reset')),
+  ).toBe(false);
+});
+
+test('a stale harvest cannot replace progress made after a reset without Web Locks', async ({
+  page,
+  context,
+}) => {
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, 'locks', { value: undefined });
+  });
+  await page.goto('/');
+  await reviewReset(page);
+  const worker = await context.newPage();
+  await worker.goto('/');
+  await worker.evaluate((key) => {
+    const set = Object.getOwnPropertyDescriptor(Storage.prototype, 'setItem')!
+      .value as Storage['setItem'];
+    let pause = true;
+    Storage.prototype.setItem = function (name, value) {
+      // Suspend the real harvest between its save validation and publication.
+      if (pause && this === localStorage && name === key + '-previous') {
+        pause = false;
+        alert('Harvest is ready to write');
+      }
+      return set.call(this, name, value);
+    };
+  }, saveKey);
+  const pause = worker.waitForEvent('dialog');
+  await story(worker).getByRole('button', { name: 'Harvest 3 wheat' }).click();
+  const barrier = await pause;
+  let released = false;
+  async function release() {
+    if (released) return;
+    released = true;
+    await barrier.accept();
+  }
+  try {
+    await page.getByRole('button', { name: 'Erase local town' }).click();
+    const dialog = page.getByRole('dialog');
+    // A fallback lock may keep reset waiting for the harvest's transaction.
+    const resetFinished = await dialog
+      .waitFor({ state: 'hidden', timeout: 2000 })
+      .then(
+        () => true,
+        () => false,
+      );
+    if (!resetFinished) {
+      await release();
+      const changed = page.getByText(
+        'Your town changed. Review the new totals and confirm again.',
+      );
+      await expect(
+        changed.or(
+          story(page).getByRole('button', { name: 'Harvest 3 wheat' }),
+        ),
+      ).toBeVisible();
+      if (await changed.isVisible()) {
+        await page.getByRole('button', { name: 'Reset town' }).click();
+        await page.getByRole('button', { name: 'Erase local town' }).click();
+      }
+    }
+    await expect(dialog).toHaveCount(0);
+    await story(page).getByRole('button', { name: 'Harvest 3 wheat' }).click();
+    await story(page)
+      .getByRole('button', { name: 'Bring wheat to Bea' })
+      .click();
+    const invitation = (tab: Page) =>
+      story(tab).getByRole('button', { name: 'Join Bea for supper' });
+    await expect(invitation(page)).toBeVisible();
+    await release();
+    // The old tab must first leave its suspended JavaScript stack.
+    await worker.reload();
+    await page.reload();
+    await expect(invitation(page)).toBeEnabled();
+    await expect(invitation(worker)).toBeEnabled();
+  } finally {
+    await release();
+  }
 });

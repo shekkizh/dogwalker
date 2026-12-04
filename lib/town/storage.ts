@@ -1,4 +1,5 @@
-import { decodeTown, type Town } from './town-state';
+import { createTown, decodeTown, type Town } from './town-state';
+import { saveBoundary, type SaveBoundary } from './save-keys';
 
 export const SAVE_KEY = 'willowbrook-town-v1';
 export const BACKUP_KEY = SAVE_KEY + '-previous';
@@ -14,14 +15,37 @@ export function saveDiverged(base: Town | null, saved: Town | null) {
   );
 }
 
-export function readSave(storage: Storage | null) {
+export function primaryKey(epoch: number) {
+  return epoch ? SAVE_KEY + ':' + epoch : SAVE_KEY;
+}
+
+export function readPreviousTown(storage: Storage | null) {
+  if (!storage) return null;
+  const boundary = saveBoundary(storage);
+  const raw = storage.getItem(primaryKey(boundary.epoch) + '-before-restore');
+  return !boundary.epoch &&
+    boundary.generation &&
+    (decodeTown(raw)?.generation ?? -1) < boundary.generation
+    ? null
+    : raw;
+}
+
+export function readSave(storage: Storage | null, snapshot?: SaveBoundary) {
   if (!storage) return { town: null, warning: STORAGE_WARNING };
   try {
-    const raw = storage.getItem(SAVE_KEY);
-    const town = decodeTown(raw);
+    const boundary = snapshot ?? saveBoundary(storage);
+    const key = primaryKey(boundary.epoch);
+    const raw = storage.getItem(key);
+    const eligible = (value: string | null) => {
+      const town = decodeTown(value);
+      return town && (boundary.epoch || town.generation >= boundary.generation)
+        ? town
+        : null;
+    };
+    const town = eligible(raw);
     if (town) return { town, warning: '' };
-    const rolling = decodeTown(storage.getItem(BACKUP_KEY));
-    const restored = decodeTown(storage.getItem(RESTORE_BACKUP_KEY));
+    const rolling = eligible(storage.getItem(key + '-previous'));
+    const restored = eligible(storage.getItem(key + '-before-restore'));
     const backup =
       rolling && restored
         ? rolling.revision >= restored.revision
@@ -30,6 +54,17 @@ export function readSave(storage: Storage | null) {
         : (rolling ?? restored);
     if (backup)
       return { town: backup, warning: 'Restored your previous town save.' };
+    if (boundary.epoch) {
+      const fresh = createTown(boundary.openedAt);
+      fresh.generation = boundary.generation;
+      fresh.revision = boundary.revision;
+      return {
+        town: fresh,
+        warning: raw
+          ? 'The town save could not be read. A fresh town is ready.'
+          : '',
+      };
+    }
     return {
       town: null,
       warning: raw
@@ -45,6 +80,7 @@ export function replaceTownSave(
   storage: Storage | null,
   previous: Town,
   incoming: Town,
+  snapshot?: SaveBoundary,
 ): Town | null {
   if (!storage) return null;
   const next: Town = {
@@ -53,16 +89,20 @@ export function replaceTownSave(
     generation: previous.generation + 1,
   };
   try {
-    const oldBackup = storage.getItem(RESTORE_BACKUP_KEY);
+    const boundary = snapshot ?? saveBoundary(storage);
+    if (!snapshot && previous.generation < boundary.generation) return null;
+    const key = primaryKey(boundary.epoch);
+    const backupKey = key + '-before-restore';
+    const oldBackup = storage.getItem(backupKey);
     const encoded = JSON.stringify(next);
-    storage.setItem(RESTORE_BACKUP_KEY, JSON.stringify(previous));
+    storage.setItem(backupKey, JSON.stringify(previous));
     try {
-      storage.setItem(SAVE_KEY, encoded);
+      storage.setItem(key, encoded);
     } catch {
       // The primary write is atomic. Put the backup key back, too, when
       // both snapshots won't fit together.
-      if (oldBackup === null) storage.removeItem(RESTORE_BACKUP_KEY);
-      else storage.setItem(RESTORE_BACKUP_KEY, oldBackup);
+      if (oldBackup === null) storage.removeItem(backupKey);
+      else storage.setItem(backupKey, oldBackup);
       return null;
     }
     return next;
@@ -75,27 +115,37 @@ export function writeSave(
   storage: Storage | null,
   previous: Town | null,
   next: Town,
+  snapshot?: SaveBoundary,
 ) {
   if (!storage) return false;
   try {
+    const boundary = snapshot ?? saveBoundary(storage);
+    if (!snapshot && (previous ?? next).generation < boundary.generation)
+      return false;
+    const key = primaryKey(boundary.epoch);
+    const backupKey = key + '-previous';
     // Replace the primary atomically. A full quota may still allow replacing an
     // existing key, so a backup failure must not stop the primary save.
     if (previous) {
       try {
-        storage.setItem(BACKUP_KEY, JSON.stringify(previous));
+        storage.setItem(backupKey, JSON.stringify(previous));
       } catch {
         /* Primary save takes precedence when storage is nearly full. */
       }
     }
     const encoded = JSON.stringify(next);
     try {
-      storage.setItem(SAVE_KEY, encoded);
+      storage.setItem(key, encoded);
     } catch {
       // A growing town may fit by itself but not beside its backup.
       // Keep the backup if it is the only recoverable local copy.
-      if (!decodeTown(storage.getItem(SAVE_KEY))) return false;
-      storage.removeItem(BACKUP_KEY);
-      storage.setItem(SAVE_KEY, encoded);
+      const hasResetSeed =
+        boundary.epoch > 0 &&
+        previous?.revision === boundary.revision &&
+        previous.generation === boundary.generation;
+      if (!hasResetSeed && !decodeTown(storage.getItem(key))) return false;
+      storage.removeItem(backupKey);
+      storage.setItem(key, encoded);
     }
     return true;
   } catch {

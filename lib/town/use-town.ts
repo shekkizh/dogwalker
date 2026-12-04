@@ -17,13 +17,18 @@ import {
   replaceTownSave,
   writeSave,
   withSaveLock,
-  SAVE_KEY,
+  primaryKey,
   STORAGE_WARNING,
   CONFLICT_WARNING,
   saveDiverged,
 } from './storage';
 
-import { GUIDE_KEY, resetGeneration } from './save-keys';
+import {
+  GUIDE_KEY,
+  RESET_KEY,
+  POSITION_PREFIX,
+  saveBoundary,
+} from './save-keys';
 
 const CHANGED = 'willowbrook-town-saved';
 
@@ -34,14 +39,25 @@ function reopenAfterReset() {
     // The guide also checks the current save generation.
   }
   window.location.reload();
+  return { ok: false, message: 'Your local town was reset.' };
 }
 
-function newerReset(storage: Storage | null, saved: Town | null, seen: Town) {
-  return (
-    saved &&
-    saved.generation > seen.generation &&
-    resetGeneration(storage) > seen.generation
-  );
+function readSnapshot(storage: Storage | null) {
+  try {
+    const boundary = saveBoundary(storage);
+    return { ...readSave(storage, boundary), boundary };
+  } catch {
+    return { ...readSave(null), boundary: undefined };
+  }
+}
+
+function resetDuringWrite(storage: Storage | null, epoch: number | undefined) {
+  if (epoch === undefined) return false;
+  try {
+    return saveBoundary(storage).epoch !== epoch;
+  } catch {
+    return false;
+  }
 }
 
 function storageArea() {
@@ -61,6 +77,7 @@ export function useTown() {
   const unsaved = useRef(false);
   const lastDurable = useRef<Town | null>(null);
   const initialized = useRef(false);
+  const epoch = useRef(0);
 
   const updateTown = useCallback((next: Town) => {
     current.current = next;
@@ -71,10 +88,11 @@ export function useTown() {
     let mounted = true;
     const storage = storageArea();
     function reload() {
-      const saved = readSave(storage);
+      const saved = readSnapshot(storage);
       if (
         initialized.current &&
-        newerReset(storage, saved.town, current.current)
+        saved.boundary &&
+        saved.boundary.epoch !== epoch.current
       ) {
         reopenAfterReset();
         return;
@@ -102,7 +120,31 @@ export function useTown() {
       if (next !== current.current) updateTown(next);
     }
     function onStorage(event: StorageEvent) {
-      if (event.key === SAVE_KEY || event.key === null) reload();
+      const key = event.key;
+      if (
+        key === null ||
+        key === RESET_KEY ||
+        key.startsWith(RESET_KEY + ':') ||
+        key === primaryKey(epoch.current)
+      ) {
+        reload();
+      } else if (
+        epoch.current &&
+        event.newValue !== null &&
+        (key.startsWith(primaryKey(0)) || key.startsWith(POSITION_PREFIX))
+      ) {
+        void import('./reset-save')
+          .then(({ retireKey }) => {
+            if (storage)
+              retireKey(
+                storage,
+                key,
+                epoch.current,
+                saveBoundary(storage).generation,
+              );
+          })
+          .catch(() => {});
+      }
     }
     function onPageShow(event: PageTransitionEvent) {
       if (event.persisted) reload();
@@ -118,13 +160,23 @@ export function useTown() {
     function mountTown() {
       if (!mounted) return;
       const timestamp = Date.now();
-      const saved = readSave(storage);
+      const saved = readSnapshot(storage);
       const next = saved.town ?? createTown(timestamp);
-      if (!saved.town) next.generation = resetGeneration(storage);
+      epoch.current = saved.boundary?.epoch ?? 0;
+      const boundary = saved.boundary;
+      if (storage && boundary?.epoch) {
+        void import('./reset-save')
+          .then(({ retireOldSaves }) => {
+            retireOldSaves(storage, boundary.epoch, boundary.generation);
+          })
+          .catch(() => {});
+      }
+      if (!saved.town) next.generation = saved.boundary?.generation ?? 0;
       let warning = saved.warning;
       if (
         !saved.town &&
-        (saved.warning === STORAGE_WARNING || !writeSave(storage, null, next))
+        (saved.warning === STORAGE_WARNING ||
+          !writeSave(storage, null, next, saved.boundary))
       ) {
         warning = STORAGE_WARNING;
         unsaved.current = true;
@@ -181,10 +233,9 @@ export function useTown() {
         };
       const storage = storageArea();
       const transact = () => {
-        const saved = readSave(storage);
-        if (newerReset(storage, saved.town, seen)) {
-          reopenAfterReset();
-          return { ok: false, message: 'Your local town was reset.' };
+        const saved = readSnapshot(storage);
+        if (saved.boundary && saved.boundary.epoch !== epoch.current) {
+          return reopenAfterReset();
         }
         if (
           unsaved.current &&
@@ -260,7 +311,10 @@ export function useTown() {
         if (result.town !== previous) {
           const stored =
             saved.warning !== STORAGE_WARNING &&
-            writeSave(storage, previous, result.town);
+            writeSave(storage, previous, result.town, saved.boundary);
+          if (resetDuringWrite(storage, saved.boundary?.epoch)) {
+            return reopenAfterReset();
+          }
           unsaved.current = !stored;
           if (stored) lastDurable.current = result.town;
           setSaveWarning(stored ? '' : STORAGE_WARNING);
@@ -305,10 +359,9 @@ export function useTown() {
       const resetter = incoming ? null : await import('./reset-save');
       return withSaveLock(() => {
         const storage = storageArea();
-        const saved = readSave(storage);
-        if (newerReset(storage, saved.town, current.current)) {
-          reopenAfterReset();
-          return { ok: false, message: 'Your local town was reset.' };
+        const saved = readSnapshot(storage);
+        if (saved.boundary && saved.boundary.epoch !== epoch.current) {
+          return reopenAfterReset();
         }
         if (
           unsaved.current &&
@@ -339,8 +392,9 @@ export function useTown() {
           };
         }
         const next = resetter
-          ? resetter.resetTownSave(storage, previous)
-          : incoming && replaceTownSave(storage, previous, incoming);
+          ? resetter.resetTownSave(storage, previous, saved.boundary)
+          : incoming &&
+            replaceTownSave(storage, previous, incoming, saved.boundary);
         if (!next)
           return {
             ok: false,
@@ -351,6 +405,9 @@ export function useTown() {
         if (!incoming) {
           reopenAfterReset();
           return { ok: true, message: 'Your fresh Riverbend town is ready.' };
+        }
+        if (resetDuringWrite(storage, saved.boundary?.epoch)) {
+          return reopenAfterReset();
         }
         unsaved.current = false;
         lastDurable.current = next;

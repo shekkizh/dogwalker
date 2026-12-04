@@ -8,7 +8,7 @@ import {
   type ActionResult,
   type Town,
 } from '@/lib/town/town-state';
-import { RESTORE_BACKUP_KEY } from '@/lib/town/storage';
+import { readPreviousTown } from '@/lib/town/storage';
 import './save-transfer.css';
 
 interface Props {
@@ -24,7 +24,7 @@ function describe(town: Town) {
 
 function hasPreviousTown() {
   try {
-    return Boolean(localStorage.getItem(RESTORE_BACKUP_KEY));
+    return Boolean(readPreviousTown(localStorage));
   } catch {
     return false;
   }
@@ -183,7 +183,7 @@ export function SaveTransfer({ town, restore, reset }: Props) {
               disabled={busy}
               onClick={() => {
                 try {
-                  preview(window.localStorage.getItem(RESTORE_BACKUP_KEY));
+                  preview(readPreviousTown(window.localStorage));
                 } catch {
                   setNote('Your previous town could not be opened.');
                 }
