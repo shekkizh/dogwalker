@@ -65,7 +65,9 @@ The town artwork ships as local WebP assets and the town synthesizes its sound c
 
 Paint each pose on equal-sized transparent cels. Keep the feet or waterline at the same height in every cel. Pack the frames in playback order with `npm run sprite:pack -- public/town/life/my-worker.webp frame-1.png frame-2.png frame-3.png frame-4.png`. The command writes a lossless WebP strip and reports its frame count and native cel dimensions.
 
-Size a human map sprite against `--town-person-cell`. Compare the painted figure beside a standing resident at the same spot on the map. A seated adult should keep a comparable head size, and bending down should lower the head while the feet stay planted. For a paired sprite, check the companion against the person's knee in both the walk and rest poses.
+Use the original Maya and Mochi beside Riverbend’s fence and boulders as the scale reference. At the initial camera position their cel is 5.2% of the terrain width, with a 48px minimum and a 108px maximum. A 1280px-wide Riverbend map gives them a 66.6px cel. Standing Maya fills 86 of its 100 painted rows, and Mochi fills 34 in the first idle pose. Camera zoom magnifies the terrain and the cast together.
+
+Size each new full-body figure using `--town-person-cell`. Compare its painted head, shoulders, and feet with Maya in the same scene. Crouching should lower a figure’s head while keeping its head size and foot contact believable. For a group or a boat, set `personCellsWide` from the size of the people inside the painting. Check both the normal map and the zoomed view.
 
 `sprite` describes the painted strip. `defineCharacter` gives a character its poses. A spawn has a stable key and its own placement, so two characters can use the same painting and move independently. For example, both sheep in Clover Meadow share a walk cycle and graze at different stops.
 

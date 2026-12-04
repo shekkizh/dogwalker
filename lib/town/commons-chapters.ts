@@ -2,6 +2,7 @@ import { sprite, type Sprite } from './sprites.ts';
 import {
   buildingSprite,
   freightPlatform,
+  gatheringScene,
   serviceSprites,
 } from './scenery-art.ts';
 import { surveyLanding } from './town-art-assets.ts';
@@ -62,7 +63,7 @@ export const RIVERBEND: GreenChapter = {
   join: 'Join Bea for supper',
   decision:
     '“Pull up a chair, Maya. Nobody’s eaten together here in years. What should we keep on the green?”',
-  art: sprite('life/commons-supper', 1, 240, 147),
+  art: gatheringScene('commons-supper', 240, 147, 2),
   venues: {
     kitchen: {
       name: 'Community kitchen',
@@ -70,7 +71,7 @@ export const RIVERBEND: GreenChapter = {
       host: 'Bea',
       description:
         'Open a kitchen with Bea. Cook with Otis or save a late supper for Alma.',
-      art: sprite('life/community-kitchen', 1, 309, 296),
+      art: gatheringScene('community-kitchen', 309, 242, 2.05),
       invitation: 'Invite a neighbor',
       welcome: 'The stove is warm. Who gets the first place at the table?',
       together:
@@ -108,7 +109,7 @@ export const RIVERBEND: GreenChapter = {
       host: 'June',
       description:
         'Plant a lantern garden with June. Light the way home from the station or the market.',
-      art: sprite('life/lantern-garden', 1, 310, 296),
+      art: gatheringScene('lantern-garden', 310, 259, 2.1),
       invitation: 'Choose a path to light',
       welcome: 'The lanterns are lit. Who will you and Mochi walk home?',
       together:

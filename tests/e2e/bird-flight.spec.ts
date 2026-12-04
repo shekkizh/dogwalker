@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { districtPaths } from '../../lib/town/paths';
 import { applyAction, createTown } from '../../lib/town/simulation';
+import { paintedFigure } from './painted-figure';
 
 const names = [
   'riverbend',
@@ -8,6 +9,49 @@ const names = [
   'coastal-harbor',
   'heather-railway',
 ];
+
+for (const [species, relativeHeights] of [
+  ['pheasant', [0.338]],
+  ['sheep', [0.603, 0.445]],
+] as const) {
+  test(`${species} silhouettes stay in scale with Maya at the camera limits`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    if (species === 'sheep') {
+      const now = Date.now();
+      const town = applyAction(
+        { ...createTown(now), coins: 1000 },
+        { type: 'expand' },
+        now,
+      ).town;
+      await page.addInitScript(
+        (save) => localStorage.setItem('willowbrook-town-v1', save),
+        JSON.stringify(town),
+      );
+    }
+    for (const viewport of [
+      { width: 568, height: 320 },
+      { width: 2560, height: 1440 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await page.goto('/');
+      const animals = page.locator(`[data-actor="${species}"] img`);
+      await expect(animals).toHaveCount(relativeHeights.length);
+      for (const zoomed of [false, true]) {
+        if (zoomed)
+          await page
+            .getByRole('button', { name: 'Zoom in', exact: true })
+            .click();
+        const maya = await paintedFigure(page.locator('.wb-hero-frame img'));
+        for (const [index, expected] of relativeHeights.entries()) {
+          const animal = await paintedFigure(animals.nth(index));
+          expect(animal.height / maya.height).toBeCloseTo(expected, 2);
+        }
+      }
+    }
+  });
+}
 
 test('the first sighting changes across visits and repeated perch pairs get fresh flights', async ({
   page,

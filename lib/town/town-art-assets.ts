@@ -34,4 +34,5 @@ export function findSprite(kind: TrailSpot['kind']) {
 }
 
 export const surveyLanding = sprite('life/survey-landing', 1, 288);
-export const ferrySprite = sprite('life/ferry', 4, 100);
+// The exposed part of the leaning ferrykeeper is 46px high in a 100px boat cel.
+export const ferrySprite = { ...sprite('life/ferry', 4), personCellsWide: 1.5 };

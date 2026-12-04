@@ -184,15 +184,14 @@ export const ambientCharacters = {
   train,
 };
 
+// An omitted size uses the calibration on the sprite, or one person cell.
 type Placement = {
   definition: ReturnType<typeof ambientCharacter>;
+  ground: keyof (typeof districtPaths)[number];
   role?: 'oven' | 'public-work' | 'field-bird';
 } & (
-  | { ground: 'people'; width?: never }
-  | {
-      ground: Exclude<keyof (typeof districtPaths)[number], 'people'>;
-      width: number;
-    }
+  | { width: number; personCellsWide?: never }
+  | { width?: never; personCellsWide?: number }
 ) &
   ({ start: number; home?: never } | { home: Point; start?: never });
 
@@ -202,7 +201,6 @@ const casts: readonly Placement[][] = [
       definition: ferry,
       ground: 'water',
       start: 0,
-      width: 5.3,
     },
     {
       definition: ducks,
@@ -226,7 +224,7 @@ const casts: readonly Placement[][] = [
       definition: pheasant,
       ground: 'pasture',
       start: 0,
-      width: 2.65,
+      personCellsWide: 2.65 / 5.2,
     },
   ],
   [
@@ -239,13 +237,13 @@ const casts: readonly Placement[][] = [
       definition: sheep,
       ground: 'pasture',
       start: 0,
-      width: 3.8,
+      personCellsWide: 3.8 / 5.2,
     },
     {
       definition: sheep,
       ground: 'pasture',
       start: 6,
-      width: 2.8,
+      personCellsWide: 2.8 / 5.2,
     },
     { definition: swallow, ground: 'sky', start: 0, width: 2 },
   ],
