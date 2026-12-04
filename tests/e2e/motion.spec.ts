@@ -16,7 +16,7 @@ for (const viewport of [
     await expect(page.locator('.resident-tea-guest')).toBeAttached();
     const measure = () =>
       page.evaluate(async () => {
-        async function painted(selector: string, cel = 0) {
+        async function painted(selector: string, cel = 0, fromX = 0) {
           const img = document.querySelector<HTMLImageElement>(selector)!;
           await img.decode();
           const size = img.naturalHeight;
@@ -27,25 +27,28 @@ for (const viewport of [
           const pixels = ctx.getImageData(0, 0, size, size).data;
           let top = size,
             bottom = 0;
-          for (let i = 3; i < pixels.length; i += 4) {
-            if (pixels[i] < 110) continue;
-            const row = Math.floor(i / (4 * size));
-            top = Math.min(top, row);
-            bottom = Math.max(bottom, row + 1);
-          }
+          for (let y = 0; y < size; y++)
+            for (let x = Math.ceil(fromX * size); x < size; x++) {
+              if (pixels[(y * size + x) * 4 + 3] < 110) continue;
+              top = Math.min(top, y);
+              bottom = Math.max(bottom, y + 1);
+              break;
+            }
           const box = img.getBoundingClientRect();
           return {
             height: ((bottom - top) / size) * box.height,
             feet: box.top + (bottom / size) * box.height,
           };
         }
-        const [standing, bending, alma, guest] = await Promise.all([
+        const [standing, bending, mochi, alma, guest] = await Promise.all([
           painted('.wb-hero-frame img'),
           painted('.wb-hero-frame img', 2),
+          // Only Mochi occupies the rightmost third of the upright idle cel.
+          painted('.wb-hero-frame img', 0, 0.68),
           painted('.resident-at-work .resident-figure img'),
           painted('.resident-tea-guest'),
         ]);
-        return { standing, bending, alma, guest };
+        return { standing, bending, mochi, alma, guest };
       });
 
     let initialHeight = 0;
@@ -58,11 +61,13 @@ for (const viewport of [
           .poll(async () => (await measure()).alma.height)
           .toBeGreaterThan(initialHeight * 1.05);
       }
-      const { standing, bending, alma, guest } = await measure();
+      const { standing, bending, mochi, alma, guest } = await measure();
       initialHeight = alma.height;
       expect(standing.height / alma.height).toBeGreaterThan(0.85);
       expect(standing.height / alma.height).toBeLessThan(1.1);
       expect(bending.height).toBeLessThan(0.94 * standing.height);
+      expect(mochi.height / standing.height).toBeGreaterThan(0.23);
+      expect(mochi.height / standing.height).toBeLessThan(0.36);
       expect(guest.height / alma.height).toBeGreaterThan(0.65);
       expect(guest.height / alma.height).toBeLessThan(0.94);
       for (const actor of [standing, bending, guest])
