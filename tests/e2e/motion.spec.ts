@@ -1,5 +1,83 @@
 import { expect, test } from '@playwright/test';
 
+for (const viewport of [
+  { width: 390, height: 844 },
+  { width: 1280, height: 800 },
+]) {
+  test(`the tea scene keeps its painted figures in proportion at ${viewport.width}px and when zoomed`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await page.clock.setFixedTime(new Date(2026, 5, 12, 19));
+    await page.addInitScript(() => {
+      localStorage.setItem('willowbrook-maya:0:0:0', JSON.stringify([40, 80]));
+    });
+    await page.goto('/');
+    await expect(page.locator('.resident-tea-guest')).toBeAttached();
+    const measure = () =>
+      page.evaluate(async () => {
+        async function painted(selector: string, cel = 0, fromX = 0) {
+          const img = document.querySelector<HTMLImageElement>(selector)!;
+          await img.decode();
+          const size = img.naturalHeight;
+          const canvas = document.createElement('canvas');
+          canvas.width = canvas.height = size;
+          const ctx = canvas.getContext('2d')!;
+          ctx.drawImage(img, size * cel, 0, size, size, 0, 0, size, size);
+          const pixels = ctx.getImageData(0, 0, size, size).data;
+          let top = size,
+            bottom = 0;
+          for (let y = 0; y < size; y++)
+            for (let x = Math.ceil(fromX * size); x < size; x++) {
+              if (pixels[(y * size + x) * 4 + 3] < 110) continue;
+              top = Math.min(top, y);
+              bottom = Math.max(bottom, y + 1);
+              break;
+            }
+          const box = img.getBoundingClientRect();
+          return {
+            height: ((bottom - top) / size) * box.height,
+            feet: box.top + (bottom / size) * box.height,
+          };
+        }
+        const [standing, bending, mochi, alma, guest] = await Promise.all([
+          painted('.wb-hero-frame img'),
+          painted('.wb-hero-frame img', 2),
+          // Only Mochi occupies the rightmost third of the upright idle cel.
+          painted('.wb-hero-frame img', 0, 0.68),
+          painted('.resident-at-work .resident-figure img'),
+          painted('.resident-tea-guest'),
+        ]);
+        return { standing, bending, mochi, alma, guest };
+      });
+
+    let initialHeight = 0;
+    for (const zoomed of [false, true]) {
+      if (zoomed) {
+        await page
+          .getByRole('button', { name: 'Zoom in', exact: true })
+          .click();
+        await expect
+          .poll(async () => (await measure()).alma.height)
+          .toBeGreaterThan(initialHeight * 1.05);
+      }
+      const { standing, bending, mochi, alma, guest } = await measure();
+      initialHeight = alma.height;
+      expect(standing.height / alma.height).toBeGreaterThan(0.85);
+      expect(standing.height / alma.height).toBeLessThan(1.1);
+      expect(bending.height).toBeLessThan(0.94 * standing.height);
+      expect(mochi.height / standing.height).toBeGreaterThan(0.23);
+      expect(mochi.height / standing.height).toBeLessThan(0.36);
+      expect(guest.height / alma.height).toBeGreaterThan(0.65);
+      expect(guest.height / alma.height).toBeLessThan(0.94);
+      for (const actor of [standing, bending, guest])
+        expect(Math.abs(actor.feet - alma.feet)).toBeLessThan(
+          0.04 * alma.height,
+        );
+    }
+  });
+}
+
 test('Maya waits for direction, walks with six registered steps, then works at the actual plot', async ({
   page,
 }) => {

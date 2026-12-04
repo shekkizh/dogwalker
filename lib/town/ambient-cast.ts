@@ -186,10 +186,15 @@ export const ambientCharacters = {
 
 type Placement = {
   definition: ReturnType<typeof ambientCharacter>;
-  ground: keyof (typeof districtPaths)[number];
-  width: number;
   role?: 'oven' | 'public-work' | 'field-bird';
-} & ({ start: number; home?: never } | { home: Point; start?: never });
+} & (
+  | { ground: 'people'; width?: never }
+  | {
+      ground: Exclude<keyof (typeof districtPaths)[number], 'people'>;
+      width: number;
+    }
+) &
+  ({ start: number; home?: never } | { home: Point; start?: never });
 
 const casts: readonly Placement[][] = [
   [
@@ -229,7 +234,6 @@ const casts: readonly Placement[][] = [
       definition: gardener,
       ground: 'people',
       start: 0,
-      width: 4,
     },
     {
       definition: sheep,
@@ -256,13 +260,12 @@ const casts: readonly Placement[][] = [
       definition: baker,
       ground: 'people',
       start: 0,
-      width: 3.7,
     },
     { definition: gull, ground: 'sky', start: 0, width: 2.1 },
   ],
   [
     { definition: train, ground: 'rail', start: 0, width: 14 },
-    { definition: gardener, ground: 'people', home: [24, 39], width: 3.1 },
+    { definition: gardener, ground: 'people', home: [24, 39] },
     {
       definition: swallow,
       ground: 'sky',
@@ -298,7 +301,6 @@ export function spawnDistrictCast({
       ground: 'people',
       role: 'oven',
       home: bakeryDoor,
-      width: 3.5,
     });
   if (networkWork || gathering || works >= 3)
     cast.push({
@@ -309,7 +311,6 @@ export function spawnDistrictCast({
       ground: 'people',
       role: 'public-work',
       home: [55, 61],
-      width: 3.4,
     });
   cast.push({
     definition: terrain === 2 ? gull : swallow,

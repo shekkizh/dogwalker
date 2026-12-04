@@ -350,7 +350,7 @@
     .wb-hero:not([data-shift]):not([data-phase='walking'])
     .wb-hero-name {
     left: calc(100% + 2px);
-    top: 38%;
+    top: 10%;
     bottom: auto;
   }
   .wb-map-plane[data-visitor-on-left] .maya-customer {

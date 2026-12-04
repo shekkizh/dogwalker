@@ -16,6 +16,8 @@
   cursor: grabbing;
 }
 .wb-map-plane {
+  /* One 100px character cell in world space. The camera scales everyone together. */
+  --town-person-cell: clamp(32px, 3.8cqw, 96px);
   position: absolute;
   left: 50%;
   top: 50%;
