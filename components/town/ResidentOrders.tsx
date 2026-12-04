@@ -205,28 +205,33 @@ export function PinnedOrder({
       )}
       {!folded && (
         <div className="wb-ticket-body" id="wb-ticket-body">
-          <div className="wb-resident">
-            <ResidentPortrait resident={ticket.resident} />
-            <div>
-              <small>
-                {ticket.resident} · {ticketStory.role}
-              </small>
-              <h2>{ticket.title}</h2>
+          <section
+            className="resident-ticket-details"
+            aria-label={ticket.resident + '’s request details'}
+          >
+            <div className="wb-resident">
+              <ResidentPortrait resident={ticket.resident} />
+              <div>
+                <small>
+                  {ticket.resident} · {ticketStory.role}
+                </small>
+                <h2>{ticket.title}</h2>
+              </div>
             </div>
-          </div>
-          <p className="resident-voice">“{ticketStory.invitation}”</p>
-          <ResidentSpeech
-            key={ticket.id}
-            resident={ticket.resident}
-            line={ticketStory.invitation}
-            sound={sound}
-          />
-          <Ingredients needs={ticket.needs} inventory={town.inventory} />
-          <div className="wb-ticket-reward">
-            <small>Reward</small>
-            <Rewards order={ticket} />
-          </div>
-          <ParcelCredit offer={ticket} request={town.orders[ticket.slot]} />
+            <p className="resident-voice">“{ticketStory.invitation}”</p>
+            <ResidentSpeech
+              key={ticket.id}
+              resident={ticket.resident}
+              line={ticketStory.invitation}
+              sound={sound}
+            />
+            <Ingredients needs={ticket.needs} inventory={town.inventory} />
+            <div className="wb-ticket-reward">
+              <small>Reward</small>
+              <Rewards order={ticket} />
+            </div>
+            <ParcelCredit offer={ticket} request={town.orders[ticket.slot]} />
+          </section>
           <OrderAction town={town} order={ticket} controls={controls} />
         </div>
       )}

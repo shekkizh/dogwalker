@@ -170,7 +170,14 @@ test('each action and landscape has a distinct, finite sound', async (t) => {
       notes.map((n) => [n.type, n.frequency.values, n.started, n.stopped]),
     );
   };
-  const actions = ['collect', 'build', 'deliver', 'gathering', 'open'];
+  const actions = [
+    'collect',
+    'discovery',
+    'build',
+    'deliver',
+    'gathering',
+    'open',
+  ];
   const cues = actions.map((cue) => signature(() => sound.play(cue)));
   assert.equal(new Set(cues).size, actions.length);
   const calls = [0, 1, 2, 3].map((terrain) => {

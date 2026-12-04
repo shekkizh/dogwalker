@@ -1,5 +1,41 @@
 import { expect, test } from '@playwright/test';
 
+test('map waypoints lead from the field to the handoff and supper on a small phone', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  const map = page.getByRole('region', { name: 'Riverbend interactive map' });
+  const field = map.getByRole('button', { name: /^Wheat field, plot 1/ });
+  await expect(field).toHaveAccessibleDescription('For Bea');
+  const pin = field.locator('.wb-site-pin');
+  await expect(pin.locator('img')).toHaveAttribute(
+    'src',
+    '/town/ui/wheat.webp',
+  );
+  await pin.click();
+  await expect(field).toHaveAccessibleDescription(/Wheat ready in \d+s/);
+  await expect(pin.locator('.wb-cycle-time')).toHaveText(/^\d+s$/);
+
+  const bea = map.getByRole('button', { name: /Meet Bea/ });
+  await expect(bea).toHaveAccessibleDescription('Bring wheat to Bea');
+  await bea.locator('span[data-waypoint]').click();
+  const green = map.getByRole('button', { name: 'Bea’s supper in Riverbend' });
+  await expect(green).toHaveAccessibleDescription('Join Bea for supper');
+  await green.getByText('Join in').click();
+  await expect(
+    page
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Open lantern garden' }),
+  ).toBeVisible();
+  await expect(
+    page
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Open community kitchen' }),
+  ).toBeVisible();
+});
+
 test('a player short of travel money can earn the fare from the invitation and resume it', async ({
   page,
 }) => {
@@ -96,6 +132,7 @@ for (const chapter of [
       name: 'Next village story',
     });
     await expect(invitation).toContainText('The blossom count');
+    await expect(invitation).toContainText(chapter.ending);
     await page.reload();
     await invitation
       .getByRole('button', {

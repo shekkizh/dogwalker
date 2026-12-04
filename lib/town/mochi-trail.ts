@@ -59,10 +59,20 @@ const discoveries = {
   ],
 } as const;
 type FindKind = keyof typeof discoveries;
+type TrailFind = { kind: FindKind; district: number };
 export interface TrailRecord {
   finds: number;
   unlockAt: number;
-  last: { kind: FindKind; district: number } | null;
+  last: TrailFind | null;
+  /** First known location of each distinct find. Older saves kept only the latest. */
+  collection?: TrailFind[];
+}
+export function trailCollection(record: TrailRecord): TrailFind[] {
+  return record.collection ?? (record.last ? [record.last] : []);
+}
+
+export function trailFindName(kind: FindKind) {
+  return discoveries[kind][2];
 }
 export const emptyTrail = (): TrailRecord => ({
   finds: 0,
@@ -71,17 +81,29 @@ export const emptyTrail = (): TrailRecord => ({
 });
 const nonnegative = (n: unknown) =>
   typeof n === 'number' && Number.isSafeInteger(n) && n >= 0;
-export function validTrail(value: unknown): value is TrailRecord {
+export function validTrail(
+  value: unknown,
+  districtCount: number,
+): value is TrailRecord {
   if (!value || typeof value !== 'object') return false;
   const t = value as TrailRecord;
+  const validFind = (f: TrailFind | null): f is TrailFind =>
+    !!f &&
+    nonnegative(f.district) &&
+    f.district < districtCount &&
+    typeof f.kind === 'string' &&
+    Object.hasOwn(discoveries, f.kind);
   return (
     nonnegative(t.finds) &&
     nonnegative(t.unlockAt) &&
-    (t.finds === 0
-      ? t.last === null
-      : !!t.last &&
-        nonnegative(t.last.district) &&
-        Object.hasOwn(discoveries, t.last.kind))
+    (t.finds === 0 ? t.last === null : validFind(t.last)) &&
+    (t.collection === undefined ||
+      (Array.isArray(t.collection) &&
+        t.collection.length <=
+          Math.min(t.finds, Object.keys(discoveries).length) &&
+        t.collection.every(validFind) &&
+        new Set(t.collection.map((f) => f.kind)).size === t.collection.length &&
+        (!t.last || t.collection.some((f) => f.kind === t.last?.kind))))
   );
 }
 export type TrailSpot = {
@@ -126,7 +148,6 @@ export function mochiTrail(town: Town, districtId = town.activeDistrict) {
     remaining: currentScentDistrict(town) === districtId ? 0 : jobsUntilReward,
     xp: jobsUntilReward === 0 ? 3 : 0,
     clue: discoveries[correct.kind][1],
-    lastName: record.last ? discoveries[record.last.kind][2] : null,
   };
 }
 export function finishTrail(
@@ -142,13 +163,18 @@ export function finishTrail(
   )
     return null;
   const kind = trail.correct.kind;
+  const last = { kind, district: action.district };
+  const collection = trailCollection(town.trail);
   return {
     trail: {
       finds: trail.serial + 1,
       unlockAt: trail.xp
         ? town.harvests + town.delivered + town.built + 2
         : town.trail.unlockAt,
-      last: { kind, district: action.district },
+      last,
+      collection: collection.some((f) => f.kind === kind)
+        ? collection
+        : [...collection, last],
     },
     coins: 0,
     xp: trail.xp,

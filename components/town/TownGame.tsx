@@ -22,7 +22,6 @@ import {
   Flag,
   Leaf,
   LayoutGrid,
-  MapPin,
   Minus,
   PawPrint,
   Route,
@@ -45,8 +44,6 @@ import {
   GATHERINGS,
   canAfford,
   districtName,
-  districtSpecialty,
-  expansionCost,
   getOrders,
   levelProgress,
   population,
@@ -63,9 +60,8 @@ import {
 } from '@/lib/town/town-state';
 import { getResidentRequest, isIonasFerry } from '@/lib/town/resident-requests';
 import { useTown } from '@/lib/town/use-town';
-import { terrainArt } from '@/lib/town/landscape';
 import { createTownSound, type TownSoundCue } from '@/lib/town/sound';
-import TownMap from './TownMap';
+import TownMap, { type StoryWaypoint } from './TownMap';
 import { Feedback, TownSheet as Sheet } from './TownSheet';
 import type { OrderControls, OrderStep, SupplyStep } from './ResidentOrders';
 import { ResidentSpeech } from './ResidentSpeech';
@@ -202,6 +198,7 @@ const tools = [
 ] as const;
 const actionCues: Partial<Record<TownAction['type'], TownSoundCue>> = {
   collect: 'collect',
+  sniffTrail: 'discovery',
   deliver: 'deliver',
   deliverOuting: 'deliver',
   sell: 'deliver',
@@ -337,6 +334,9 @@ function TownGame() {
     message: string;
     ok: boolean;
     origin: Section | null;
+    find?: TrailSpot['kind'];
+    completedGreen?: boolean;
+    supperHandoff?: boolean;
   } | null>(null);
   const storedSound = useSyncExternalStore(
     subscribeDisplay,
@@ -426,7 +426,6 @@ function TownGame() {
       : `${gathering.progress} of ${gathering.required} preparation points`;
   const location = districtName(district.id);
   const nextDistrict = town.districts.length;
-  const costToExpand = expansionCost(town);
   const claims = orders.filter((order) =>
     canAfford(town.inventory, order.needs),
   ).length;
@@ -648,7 +647,30 @@ function TownGame() {
         if (action.type === 'deliver' && action.slot === 0)
           message = 'Bea sets supper out on the village green.';
       }
+      const completedGreen =
+        result.ok &&
+        action.type === 'visitCommons' &&
+        commons.place &&
+        !commons.place.memories[action.choice] &&
+        commons.place.memories[action.choice === 0 ? 1 : 0];
+      if (completedGreen && action.type === 'visitCommons') {
+        const venue = commons.chapter.venues[action.kind];
+        const guest = venue.choices[action.choice].resident;
+        message = venue.gift
+          ? `Both visits saved · ${venue.gift.label}`
+          : `${guest}’s visit saved.`;
+      }
       setToast((previous) => ({
+        completedGreen: Boolean(completedGreen),
+        supperHandoff:
+          result.ok &&
+          guidingSupper &&
+          action.type === 'deliver' &&
+          action.slot === 0,
+        find:
+          result.ok && action.type === 'sniffTrail'
+            ? trail.correct.kind
+            : undefined,
         id: (previous?.id ?? 0) + 1,
         origin: offerFerry ? 'ferry' : section,
         ...result,
@@ -1094,6 +1116,66 @@ function TownGame() {
   }
 
   const greenStep = greenPreparation();
+  const guidedStep = pinned ? orderStep(pinned) : greenStep;
+
+  function mapWaypoint(): StoryWaypoint | undefined {
+    if (heroCommand || mayaAssignment || hunting) return;
+    if (!pinned && journal.active && guide !== greenGuide) {
+      if (journal.active.outing.keepsake !== 'wheat' || !outingStep) return;
+      if (outingStep.kind === 'handoff' && !needsLoaf) {
+        if (outingStep.district === district.id)
+          return {
+            kind: 'resident',
+            slot: 'outing',
+            label: outingStep.label,
+            good: 'bread',
+          };
+        return;
+      }
+      const source = needsLoaf
+        ? (supplier('bread', outingStep.district) ?? supplier('bread'))
+        : outingProducer;
+      if (source?.district.id === district.id)
+        return { kind: 'plot', index: source.index, label: 'For Bea' };
+      return;
+    }
+
+    if (
+      guidedStep?.type === 'supply' &&
+      guidedStep.source?.district.id === district.id
+    )
+      return {
+        kind: 'plot',
+        index: guidedStep.source.index,
+        label: `For ${pinned?.resident ?? commons.chapter.host}`,
+      };
+    if (guidedStep?.type === 'deliver')
+      return {
+        kind: 'resident',
+        slot: guidedStep.order.slot,
+        label:
+          pinned && getResidentRequest(pinned).exchange
+            ? 'Choose your payment'
+            : guidedStep.label,
+        good: (
+          Object.keys(town.orders[guidedStep.order.slot].needs) as Good[]
+        )[0],
+      };
+    if (pinned) return;
+    if (greenStep?.type === 'join' || greenStep?.type === 'stock')
+      return {
+        kind: 'green',
+        label: greenStep.label,
+        marker: greenStep.type === 'join' ? 'Join in' : 'Bring supplies',
+      };
+    if (commons.stage === 'choose')
+      return {
+        kind: 'green',
+        label: 'Choose a meeting place',
+        marker: 'Choose a place',
+      };
+  }
+  const waypoint = mapWaypoint();
 
   function visitGoal(goal: RegionalGoal) {
     const owner = town.districts[goal.district];
@@ -1227,11 +1309,28 @@ function TownGame() {
               return;
             }
             setTrailHunt(null);
+            if (slot === 'outing') {
+              if (outingStep?.kind === 'handoff') journalStep(outingStep);
+              return;
+            }
             const order = orders[slot];
-            const site = getResidentRequest(order).site;
+            const request = getResidentRequest(order);
+            if (
+              waypoint?.kind === 'resident' &&
+              waypoint.slot === slot &&
+              guidedStep?.type === 'deliver' &&
+              (guidedStep.supper || !request.exchange)
+            ) {
+              runStep(guidedStep);
+              return;
+            }
             beginTrip(
               {
-                point: heroSitePoint(district.terrain, district.id, site),
+                point: heroSitePoint(
+                  district.terrain,
+                  district.id,
+                  request.site,
+                ),
                 activity: 'walk',
                 label: `Meeting ${order.resident}`,
                 atSite: true,
@@ -1247,7 +1346,10 @@ function TownGame() {
             }
           }}
           onSelectCivic={() => show('civic')}
-          onSelectCommons={() => show('commons')}
+          onSelectCommons={() => {
+            if (waypoint?.kind === 'green' && greenStep) runStep(greenStep);
+            else show('commons');
+          }}
           onVisitLocal={(choice) => {
             if (unavailable) return;
             if (commons.place?.memories[choice]) {
@@ -1283,20 +1385,8 @@ function TownGame() {
           zoom={zoom}
           resetViewKey={viewKey}
           reducedMotion={!motion}
-          storyPlot={
-            !heroCommand &&
-            !mayaAssignment &&
-            !journal.active &&
-            !hunting &&
-            !pinned &&
-            greenStep?.type === 'supply' &&
-            greenStep.source?.district.id === district.id
-              ? {
-                  index: greenStep.source.index,
-                  label: `For ${commons.chapter.host}`,
-                }
-              : null
-          }
+          waypoint={waypoint}
+          pinnedResidentSlot={pinned?.slot}
           focusedPlot={focusPlot}
           focusedWork={focus?.kind === 'work' ? focus.request : null}
         />
@@ -1494,7 +1584,7 @@ function TownGame() {
           >
             <NextInvitation
               town={town}
-              venue={commons.chapter.venues[commons.place.kind].name}
+              venue={commons.chapter.venues[commons.place.kind]}
               busy={unavailable}
               folded={greenFolded}
               reading={section === 'invitation'}
@@ -1957,63 +2047,13 @@ function TownGame() {
               <RegionalEntry region={region} onOpen={() => show('region')} />
             )}
             <DistrictDirectory
-              districts={town.districts}
-              activeDistrict={district.id}
+              town={town}
+              onExpand={() => void act({ type: 'expand' }, arriveInDistrict)}
+              onCivic={() => show('civic')}
               disabled={unavailable}
               now={now}
               onVisit={exploreDistrict}
             />
-            <div className="wb-next">
-              <Image
-                unoptimized
-                loading="eager"
-                decoding="async"
-                width={280}
-                height={130}
-                alt=""
-                className="wb-next-art"
-                src={`/town/atlas/${terrainArt(nextDistrict % 4)}.webp`}
-              />
-              <div className="wb-small-label">
-                <MapPin size={12} /> Neighboring district
-              </div>
-              <h3>{districtName(nextDistrict)}</h3>
-              <p>
-                Give this neighborhood its own meeting place. It comes with an
-                empty green, six plots and a first harvest.{' '}
-                {districtSpecialty(nextDistrict) && (
-                  <>
-                    {GOODS[districtSpecialty(nextDistrict)!]} production is 25%
-                    faster here.
-                  </>
-                )}
-              </p>
-              <button
-                className="wb-primary"
-                disabled={unavailable || town.coins < costToExpand}
-                onClick={() => void act({ type: 'expand' }, arriveInDistrict)}
-              >
-                Claim district
-                <span>
-                  <Art name="coin" />
-                  {format.format(costToExpand)}
-                </span>
-              </button>
-              {town.coins < costToExpand && (
-                <small>
-                  Earn {format.format(costToExpand - town.coins)} more coins to
-                  claim.
-                </small>
-              )}
-            </div>
-            <button className="wb-civic-link" onClick={() => show('civic')}>
-              <Flag size={17} />
-              <span>
-                <b>{location} town works</b>
-                <small>Fund a community landmark</small>
-              </span>
-              <ChevronRight size={16} />
-            </button>
           </Sheet>
         )}
 
@@ -2161,6 +2201,9 @@ function TownGame() {
             <Suspense fallback={<output>Opening Maya’s journal…</output>}>
               <MayaJournal
                 journal={journal}
+                trailRecord={town.trail}
+                trailRemaining={trail.remaining}
+                onHunt={startHunt}
                 collectsNow={collectsNow}
                 needsLoaf={needsLoaf}
                 busy={unavailable}
@@ -2179,28 +2222,6 @@ function TownGame() {
                 onFerry={openFerry}
               />
             </Suspense>
-            <section className="maya-journal-trail">
-              <div>
-                <PawPrint size={23} />
-                <h3>Mochi’s trail</h3>
-              </div>
-              <p>
-                {trail.remaining
-                  ? `Finish ${trail.remaining} more town ${trail.remaining === 1 ? 'job' : 'jobs'} to pick up another scent.`
-                  : 'Mochi’s nose is twitching. Read the clue and choose where to look.'}
-              </p>
-              {trail.lastName && (
-                <small>
-                  Last find · {trail.lastName} · {town.trail.finds}{' '}
-                  {town.trail.finds === 1 ? 'discovery' : 'discoveries'}
-                </small>
-              )}
-              {!trail.remaining && (
-                <button className="wb-primary" onClick={startHunt}>
-                  Follow a scent <PawPrint size={15} />
-                </button>
-              )}
-            </section>
           </Sheet>
         )}
 
@@ -2226,9 +2247,23 @@ function TownGame() {
           {!section && toast && (
             <span
               key={toast.id}
+              data-green-memory={toast.completedGreen || undefined}
+              data-supper-handoff={toast.supperHandoff || undefined}
               className={`wb-toast${toast.ok ? '' : ' wb-toast-error'}`}
             >
-              {toast.ok ? <Check size={15} /> : <Flag size={15} />}{' '}
+              {toast.find ? (
+                <Image
+                  unoptimized
+                  width={38}
+                  height={38}
+                  alt=""
+                  src={`/town/finds/${toast.find}.webp`}
+                />
+              ) : toast.ok ? (
+                <Check size={15} />
+              ) : (
+                <Flag size={15} />
+              )}{' '}
               {toast.message}
             </span>
           )}

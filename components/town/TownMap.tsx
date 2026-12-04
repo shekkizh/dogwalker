@@ -5,6 +5,8 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useId,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -14,9 +16,10 @@ import {
   type KeyboardEvent,
 } from 'react';
 import NextImage from 'next/image';
-import { Check, Clock3, Hammer, Landmark, Plus, Wheat } from 'lucide-react';
+import { Hammer, Landmark, Plus } from 'lucide-react';
 import {
   BUILDINGS,
+  GOODS,
   districtName,
   getGathering,
   GATHERINGS,
@@ -43,8 +46,13 @@ import {
   ResidentPortrait,
   ResidentFigure,
   RiverbendRoutine,
+  TownArt,
 } from './TownArt';
-import { nearestWalkPoint, type HeroCommand } from '@/lib/town/hero-route';
+import {
+  nearestWalkPoint,
+  walkLaneStep,
+  type HeroCommand,
+} from '@/lib/town/hero-route';
 import type { Point as GroundPoint } from '@/lib/town/paths';
 import { heroFootpaths, heroSitePoint } from '@/lib/town/hero-spots';
 import type { TrailSpot } from '@/lib/town/mochi-trail';
@@ -52,6 +60,13 @@ import './map.css';
 import './crew-life.css';
 
 const CrewLife = lazy(() => import('./CrewLife'));
+
+const walkingKeys: Readonly<Record<string, GroundPoint>> = {
+  w: [0, -1],
+  s: [0, 1],
+  a: [-1, 0],
+  d: [1, 0],
+};
 
 type Point = { x: number; y: number };
 type Layout = {
@@ -125,6 +140,11 @@ const landscapes: Layout[] = [
   },
 ];
 
+export type StoryWaypoint =
+  | { kind: 'plot'; index: number; label: string }
+  | { kind: 'resident'; slot: number | 'outing'; label: string; good: Good }
+  | { kind: 'green'; label: string; marker: string };
+
 interface Props {
   town: Town;
   crew: ReturnType<typeof getCrewBoard>;
@@ -141,13 +161,14 @@ interface Props {
     line: string;
     point: GroundPoint;
   } | null;
-  onMeetResident: (slot: number) => void;
+  onMeetResident: (slot: number | 'outing') => void;
   scentSpots: TrailSpot[];
   onSniff: (spot: TrailSpot) => void;
   districtIndex: number;
   now: number;
   onSelectPlot: (plotIndex: number) => void;
-  storyPlot: { index: number; label: string } | null;
+  waypoint?: StoryWaypoint;
+  pinnedResidentSlot?: number;
   focusedPlot?: number | null;
   focusedWork?: number | null;
   zoom: number;
@@ -290,7 +311,8 @@ function DistrictScene({
   now,
   onSelectPlot,
   focusedPlot,
-  storyPlot,
+  waypoint,
+  pinnedResidentSlot,
   focusedWork,
   zoom,
   resetViewKey,
@@ -308,6 +330,7 @@ function DistrictScene({
   onTerrainError,
 }: Props & { terrainUrl: string; onTerrainError: () => void }) {
   const host = useRef<HTMLElement>(null);
+  const waypointId = useId();
   const plane = useRef<HTMLDivElement>(null);
   const center = useRef<Point>({ x: 0, y: 0 });
   const drag = useRef<{
@@ -318,7 +341,8 @@ function DistrictScene({
   } | null>(null);
   const suppressClick = useRef(false);
   const cameraReleased = useRef(-1);
-  const lastHeroPosition = useRef<GroundPoint | null>(null);
+  const [heldKeys, setHeldKeys] = useState<string[]>([]);
+  const heldKey = heldKeys.at(-1);
   const lastFocusedWork = useRef<number | null>(null);
   const [view, setView] = useState({ w: 0, h: 0 });
   const district = town.districts[districtIndex];
@@ -368,7 +392,18 @@ function DistrictScene({
         ? commandHere.point
         : market;
   const recipientOffset = width * (mirrorX(recipient[0]) / 100 - 0.5);
-  const residents = mapResidents(town, districtIndex, commons);
+  let residents = mapResidents(
+    town,
+    districtIndex,
+    commons,
+    pinnedResidentSlot,
+  );
+  const personalHandoff =
+    waypoint?.kind === 'resident' && waypoint.slot === 'outing';
+  if (personalHandoff) {
+    residents = residents.filter((person) => person.resident !== 'Bea');
+    residents.push({ resident: 'Bea', topic: waypoint.label, site: 'market' });
+  }
   const residentsAtSite = new Map<
     (typeof residents)[number]['site'],
     typeof residents
@@ -408,7 +443,6 @@ function DistrictScene({
     onWalk(nearestWalkPoint(heroFootpaths[terrain], point, layout.aspect));
   }
   function followHero(point: GroundPoint) {
-    lastHeroPosition.current = point;
     if (
       !width ||
       !commandHere ||
@@ -516,6 +550,7 @@ function DistrictScene({
 
   function startDrag(event: PointerEvent<HTMLButtonElement>) {
     if (!event.isPrimary || event.button !== 0) return;
+    if (heldKey) setHeldKeys([]);
     event.currentTarget.setPointerCapture(event.pointerId);
     suppressClick.current = false;
     drag.current = {
@@ -575,6 +610,41 @@ function DistrictScene({
     : undefined;
   const civicStage = district?.civicStage ?? 0;
   const districtLabel = districtName(districtIndex);
+  function walkWithKey(key: string) {
+    const actor = plane.current?.querySelector<HTMLElement>('.wb-hero');
+    if (
+      !actor?.dataset.x ||
+      !actor.dataset.y ||
+      (commandHere && commandHere.activity !== 'walk')
+    )
+      return;
+    const from: GroundPoint = [
+      Number(actor.dataset.x),
+      Number(actor.dataset.y),
+    ];
+    const [dx, dy] = walkingKeys[key];
+    const next = walkLaneStep(
+      heroFootpaths[terrain],
+      from,
+      [mirrored ? -dx : dx, dy],
+      layout.aspect,
+    );
+    if (Math.hypot(next[0] - from[0], next[1] - from[1]) > 0.002) onWalk(next);
+  }
+  const repeatStep = useEffectEvent(walkWithKey);
+  useEffect(() => {
+    if (!heldKey) return;
+    repeatStep(heldKey);
+    const timer = window.setInterval(() => repeatStep(heldKey), 220);
+    const release = () => setHeldKeys([]);
+    window.addEventListener('blur', release);
+    document.addEventListener('visibilitychange', release);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('blur', release);
+      document.removeEventListener('visibilitychange', release);
+    };
+  }, [heldKey]);
   function panWithKeys(event: KeyboardEvent<HTMLButtonElement>) {
     const directions: Record<string, Point> = {
       ArrowLeft: { x: 80, y: 0 },
@@ -582,25 +652,12 @@ function DistrictScene({
       ArrowUp: { x: 0, y: 80 },
       ArrowDown: { x: 0, y: -80 },
     };
-    const step: Record<string, GroundPoint> = {
-      w: [0, -8],
-      s: [0, 8],
-      a: [-7, 0],
-      d: [7, 0],
-    };
-    const move = step[event.key.toLowerCase()];
-    if (move && !event.altKey && !event.ctrlKey && !event.metaKey) {
+    const key = event.key.toLowerCase();
+    if (walkingKeys[key] && !event.altKey && !event.ctrlKey && !event.metaKey) {
       event.preventDefault();
       if (event.repeat) return;
-      const actor = plane.current?.querySelector<HTMLElement>('.wb-hero');
-      const from = lastHeroPosition.current ?? [
-        Number(actor?.dataset.x ?? 50),
-        Number(actor?.dataset.y ?? 58),
-      ];
-      walkOnPath([
-        from[0] + (mirrored ? -move[0] : move[0]),
-        from[1] + move[1],
-      ]);
+      if (commandHere && commandHere.activity !== 'walk') return;
+      setHeldKeys((keys) => [...keys.filter((other) => other !== key), key]);
       return;
     }
     const direction = directions[event.key];
@@ -615,6 +672,14 @@ function DistrictScene({
     onPointerUp: endDrag,
     onPointerCancel: endDrag,
     onKeyDown: panWithKeys,
+    onKeyUp: (event: KeyboardEvent<HTMLButtonElement>) => {
+      const key = event.key.toLowerCase();
+      if (walkingKeys[key])
+        setHeldKeys((keys) => keys.filter((other) => other !== key));
+    },
+    onBlur: () => {
+      if (heldKey) setHeldKeys([]);
+    },
   };
   return (
     <section
@@ -648,6 +713,11 @@ function DistrictScene({
         data-landscape={art}
         style={width ? { width, height } : {}}
       >
+        {waypoint && (
+          <span className="wb-sr" id={waypointId}>
+            {waypoint.label}
+          </span>
+        )}
         <NextImage
           unoptimized
           width={1536}
@@ -778,25 +848,39 @@ function DistrictScene({
                     person.resident !== customer &&
                     person.resident !== greenGuest,
                 )
-                .map((person) => (
-                  <button
-                    {...mapControls}
-                    key={person.order?.id ?? person.resident}
-                    type="button"
-                    aria-label={`Meet ${person.resident} · ${person.topic}`}
-                    onFocus={(event) => focusPoint(event, mirrorX(x), y)}
-                    onClick={(event) => {
-                      if (suppressClick.current && event.detail !== 0) return;
-                      if (person.order) onMeetResident(person.order.slot);
-                      else if (person.visit !== undefined)
-                        onVisitLocal(person.visit);
-                      else onMeetHost();
-                    }}
-                  >
-                    <ResidentFigure resident={person.resident} />
-                    <span>{person.resident}</span>
-                  </button>
-                ))}
+                .map((person) => {
+                  const slot =
+                    personalHandoff && person.resident === 'Bea'
+                      ? 'outing'
+                      : person.order?.slot;
+                  const delivery =
+                    waypoint?.kind === 'resident' && waypoint.slot === slot
+                      ? waypoint
+                      : null;
+                  return (
+                    <button
+                      {...mapControls}
+                      key={person.order?.id ?? person.resident}
+                      type="button"
+                      aria-label={`Meet ${person.resident} · ${person.topic}`}
+                      aria-describedby={delivery ? waypointId : undefined}
+                      onFocus={(event) => focusPoint(event, mirrorX(x), y)}
+                      onClick={(event) => {
+                        if (suppressClick.current && event.detail !== 0) return;
+                        if (slot !== undefined) onMeetResident(slot);
+                        else if (person.visit !== undefined)
+                          onVisitLocal(person.visit);
+                        else onMeetHost();
+                      }}
+                    >
+                      <ResidentFigure resident={person.resident} />
+                      <span data-waypoint={delivery ? true : undefined}>
+                        {delivery && <TownArt name={delivery.good} />}
+                        {person.resident}
+                      </span>
+                    </button>
+                  );
+                })}
             </div>
           );
         })}
@@ -835,6 +919,20 @@ function DistrictScene({
           const p = site(index);
           const ready = plot?.readyAt != null && now >= plot.readyAt;
           const idle = plot?.readyAt === null;
+          const remaining = plot?.readyAt != null ? plot.readyAt - now : 0;
+          const growing = plot && remaining > 0;
+          const seconds = Math.ceil(remaining / 1000);
+          const progress = growing
+            ? Math.max(0, 1 - remaining / currentCycleDuration(plot, district))
+            : 0;
+          const plotMarker =
+            waypoint?.kind === 'plot' && waypoint.index === index
+              ? waypoint.label
+              : undefined;
+          const timerId = `${waypointId}-timer-${index}`;
+          const descriptionIds = [plotMarker && waypointId, growing && timerId]
+            .filter(Boolean)
+            .join(' ');
           const extra = plot && irrigationBonus(plot, now);
           const trained =
             plot && district.trainedGood === BUILDINGS[plot.kind].good
@@ -858,11 +956,13 @@ function DistrictScene({
               className={'wb-site' + (plot ? '' : ' wb-vacant')}
               data-ready={ready || undefined}
               data-chosen={focusedPlot === index || undefined}
+              aria-describedby={descriptionIds || undefined}
               style={
                 {
                   left: p.x + '%',
                   top: p.y + '%',
                   zIndex: Math.round(p.y),
+                  '--plot-offset-x': width * (p.x / 100 - 0.5) + 'px',
                 } as CSSProperties
               }
               aria-label={
@@ -889,9 +989,9 @@ function DistrictScene({
                 alt=""
                 draggable={false}
               />
-              {storyPlot?.index === index && (
-                <span className="story-waypoint" aria-hidden="true">
-                  {storyPlot.label}
+              {growing && (
+                <span id={timerId} className="wb-sr">
+                  {GOODS[BUILDINGS[plot.kind].good]} ready in {seconds}s
                 </span>
               )}
               {!!trained && (
@@ -937,25 +1037,31 @@ function DistrictScene({
                 className={
                   'wb-site-pin' +
                   (ready ? ' wb-pin-ready' : '') +
+                  (growing ? ' wb-pin-growing' : '') +
                   (extra ? ' wb-pin-irrigated' : '') +
                   (!plot ? ' wb-pin-build' : '')
                 }
                 aria-hidden="true"
+                data-waypoint={plotMarker ? true : undefined}
+                style={
+                  growing
+                    ? ({
+                        '--batch-progress': `${progress * 100}%`,
+                      } as CSSProperties)
+                    : undefined
+                }
               >
                 {!plot ? (
                   <Plus />
                 ) : ready ? (
-                  plot.kind === 'field' ? (
-                    <Wheat />
-                  ) : (
-                    <Check />
-                  )
+                  <TownArt name={BUILDINGS[plot.kind].good} />
                 ) : idle ? (
                   <Hammer />
                 ) : (
-                  <Clock3 />
+                  <span className="wb-cycle-time">{seconds}s</span>
                 )}
                 {!!extra && <small>+1</small>}
+                {plotMarker && <b>{plotMarker}</b>}
               </span>
               <span className="wb-site-caption" aria-hidden="true">
                 {name}
@@ -1069,6 +1175,7 @@ function DistrictScene({
           {...mapControls}
           location={districtLabel}
           commons={commons}
+          waypoint={waypoint?.kind === 'green' ? waypoint : undefined}
           style={{
             left: mirrorX(gatheringX) + '%',
             top: gatheringY + '%',

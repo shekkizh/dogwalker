@@ -14,6 +14,7 @@ export function mapResidents(
   town: Town,
   district: number,
   commons: ReturnType<typeof getCommons>,
+  deliverySlot?: number,
 ) {
   const visitors: Contact[] = town.orders.map((order) => ({
     resident: order.resident,
@@ -37,5 +38,14 @@ export function mapResidents(
   );
   if (travelers.length)
     locals.push(travelers[(district - 1) % travelers.length]);
+  const recipient = visitors.find(
+    (person) => person.order?.slot === deliverySlot,
+  );
+  if (recipient && !locals.includes(recipient)) {
+    return [
+      ...locals.filter((person) => person.resident !== recipient.resident),
+      recipient,
+    ];
+  }
   return locals;
 }

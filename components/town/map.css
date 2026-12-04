@@ -114,6 +114,52 @@
   height: 15px;
   stroke-width: 2.5;
 }
+.wb-site-pin > .wb-art {
+  width: 22px;
+  height: 22px;
+}
+.wb-pin-growing .wb-cycle-time {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle closest-side, #fff6dc 75%, transparent 81%),
+    conic-gradient(#41694c var(--batch-progress), #d7ccb1 0);
+  color: #354d36;
+  font:
+    700 10px/1 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.wb-site-pin[data-waypoint] {
+  /* Slide the label along its plot when the plot is at a screen edge. */
+  --pin-left: calc(-50vw - var(--map-x, 0px) - var(--plot-offset-x) + 4px);
+  --pin-right: calc(
+    50vw - var(--map-x, 0px) - var(--plot-offset-x) - 100% - 4px
+  );
+  --pin-shift: clamp(
+    -120%,
+    clamp(var(--pin-left), -50%, var(--pin-right)),
+    20%
+  );
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 7px 0 3px;
+  white-space: nowrap;
+  border-color: #795e35;
+  transform: translate(var(--pin-shift), -35%);
+}
+.wb-site-pin[data-waypoint]::after {
+  left: clamp(6px, calc(0% - var(--pin-shift) - 3px), calc(100% - 10px));
+}
+.wb-site-pin[data-waypoint] b {
+  font:
+    750 11px/1 system-ui,
+    sans-serif;
+}
 .wb-site-pin.wb-pin-ready {
   background: #ffda79;
   border-color: #7c6233;

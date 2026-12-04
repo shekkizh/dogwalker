@@ -7,6 +7,7 @@ import {
   nearestWalkPoint,
   planHeroRoute,
   sampleHeroRoute,
+  walkLaneStep,
 } from '../lib/town/hero-route.ts';
 
 const footpaths = {
@@ -74,6 +75,33 @@ test('unreachable islands do not create shortcuts through water or across blocke
   assert.deepEqual(route.points, [[0, 0]]);
   assert.equal(route.length, 0);
   assert.equal(heroTravelMs(route), 0);
+});
+
+test('steering follows the connected lane in the requested direction and stops at its end', () => {
+  near(walkLaneStep(footpaths, [8, 0], [1, 0], 1), [10, 0]);
+  near(walkLaneStep(footpaths, [10, 0], [0, 1], 1), [10, 3.5]);
+  near(walkLaneStep(footpaths, [8, 0], [-1, 0], 1), [4.5, 0]);
+  near(walkLaneStep(footpaths, [10, 10], [0, 1], 1), [10, 10]);
+  const headings = [
+    [0, 1],
+    [0, -1],
+    [1, 0],
+    [-1, 0],
+  ];
+  const aspects = [1.5, 1672 / 941, 1752 / 897, 1672 / 941];
+  for (const [i, network] of heroFootpaths.entries()) {
+    for (const from of network.points) {
+      for (const direction of headings) {
+        const to = walkLaneStep(network, from, direction, aspects[i]);
+        const route = planHeroRoute(network, from, to, aspects[i]);
+        near(route.points.at(-1), to);
+        assert.ok(
+          route.length <= 3.5001,
+          `step took ${route.length} from ${from.join(',')} to ${to.join(',')}`,
+        );
+      }
+    }
+  }
 });
 
 test('routes on all four district paintings use connected pedestrian lanes and finish on the requested foot', () => {

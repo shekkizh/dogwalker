@@ -23,3 +23,27 @@
   width: 100%;
   justify-content: space-between;
 }
+
+.next-invitation .green-story-heading > img {
+  flex: none;
+  object-fit: contain;
+}
+.next-letter-title {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  border-top: 1px solid var(--wb-rule);
+  padding: 7px 0 5px;
+  color: var(--wb-pine);
+  font-weight: 650;
+}
+@media (max-width: 640px) and (orientation: portrait) {
+  /* The completed chapter is readable on its card; leave the landmark visible. */
+  .wb-game:has(.next-invitation) .wb-toast[data-green-memory] {
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    padding: 0;
+  }
+}

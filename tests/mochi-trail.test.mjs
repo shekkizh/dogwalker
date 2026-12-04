@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { applyAction, createTown, decodeTown } from '../lib/town/simulation.ts';
-import { mochiTrail } from '../lib/town/mochi-trail.ts';
+import { mochiTrail, trailCollection } from '../lib/town/mochi-trail.ts';
 import { districtPaths } from '../lib/town/paths.ts';
 
 const start = 1700000000000;
@@ -63,4 +63,40 @@ test('a scent rewards once and two completed jobs open the next clue across visi
   assert.equal(applyAction(town, action, start + 2000).ok, false);
   town.trail.last.district = 789;
   assert.equal(decodeTown(JSON.stringify(town)), null);
+});
+
+test('older saves carry their last known find into a bounded collection', () => {
+  const town = createTown(start);
+  town.trail = { finds: 1, unlockAt: 0, last: { kind: 'green', district: 0 } };
+  const older = decodeTown(JSON.stringify(town));
+  assert.deepEqual(trailCollection(older.trail), [town.trail.last]);
+  const trail = mochiTrail(older);
+  const result = applyAction(
+    older,
+    {
+      type: 'sniffTrail',
+      district: 0,
+      serial: 1,
+      spot: trail.correct.node,
+    },
+    start + 1000,
+  );
+  assert.ok(result.ok);
+  const reloaded = decodeTown(JSON.stringify(result.town));
+  const bird = { kind: 'bench', district: 0 };
+  assert.deepEqual(trailCollection(reloaded.trail), [town.trail.last, bird]);
+  assert.deepEqual(reloaded.trail.last, bird);
+  for (const invalid of [
+    [bird, bird],
+    [bird, { kind: ['bench'], district: 0 }],
+    [{ kind: 'missing', district: 0 }],
+    [{ kind: 'green', district: 5 }],
+    [],
+  ]) {
+    const save = {
+      ...reloaded,
+      trail: { ...reloaded.trail, collection: invalid },
+    };
+    assert.equal(decodeTown(JSON.stringify(save)), null);
+  }
 });

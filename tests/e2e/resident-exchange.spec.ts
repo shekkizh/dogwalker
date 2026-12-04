@@ -27,6 +27,11 @@ for (const viewport of [
     await expect(
       ticket.getByRole('button', { name: 'Take 44 coins' }),
     ).toBeEnabled();
+    await expect(ravi).toHaveAccessibleDescription('Choose your payment');
+    await expect(ravi.locator('span[data-waypoint] img')).toHaveAttribute(
+      'src',
+      '/town/ui/apples.webp',
+    );
     await ticket
       .getByRole('button', { name: 'Trade for 1 bread + 26 coins' })
       .click();
@@ -55,5 +60,14 @@ for (const viewport of [
     expect(save.coins).toBe(266);
     expect(save.recentResidents).toEqual(['Ravi']);
     expect(save.orders[1].resident).not.toBe('Ravi');
+    const marker = page
+      .getByRole('button', { name: /^Bakery, plot 3/ })
+      .locator('.wb-site-pin');
+    await expect(marker).toHaveText('For Iona');
+    await expect(marker).toBeInViewport({ ratio: 1 });
+    await marker.click();
+    await expect(
+      page.getByRole('dialog').getByRole('button', { name: 'Make bread' }),
+    ).toBeEnabled();
   });
 }

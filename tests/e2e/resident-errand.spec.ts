@@ -20,11 +20,19 @@ test('preparing a board request tracks the neighbor through baking, reload and d
   });
   await expect(errand.getByRole('heading')).toHaveText('Bread for the ferry');
   await expect(errand).toContainText(/Bread ready in \d+s/);
+  const bakery = page.getByRole('button', { name: /^Bakery, plot 3/ });
+  await expect(bakery).toHaveAccessibleDescription(
+    /For Iona Bread ready in \d+s/,
+  );
   await page.reload();
   await expect(errand).toContainText('Iona · River cartographer');
   const collect = errand.getByRole('button', { name: 'Collect 2 bread' });
   await expect(collect).toBeVisible({ timeout: 22_000 });
-  await collect.click();
+  await expect(bakery).toHaveAccessibleDescription('For Iona');
+  await bakery.locator('.wb-site-pin').click();
+  await expect(
+    page.getByRole('button', { name: /Meet Iona/ }),
+  ).toHaveAccessibleDescription('Choose your payment');
   await errand.getByRole('button', { name: 'Take 60 coins' }).click();
   const boat = page.getByRole('dialog', { name: 'The lost landing' });
   await expect(boat).toContainText(/Delivered to Iona!.*60 coins/);
@@ -53,6 +61,9 @@ test('switching back to the village green releases a prepared resident request a
     .getByRole('dialog')
     .getByRole('button', { name: 'Close panel' })
     .click();
+  await expect(
+    page.getByRole('button', { name: /^Bakery, plot 3/ }),
+  ).toHaveAccessibleDescription('For Iona');
   await page.getByRole('button', { name: 'Back to the village green' }).click();
   await page.reload();
   await expect(
