@@ -40,8 +40,8 @@ export type CrewAction =
   | { type: 'chooseCrewPriority'; day: number; priority: CrewPriority }
   | { type: 'issueDirective'; day: number; directive: Directive };
 
-const BELLS = 5;
-const MANDATES_PER_GRANT = 3;
+export const BELLS = 5;
+export const MANDATES_PER_GRANT = 3;
 const HIRE_TRUST = [2, 5, 9];
 const OFFICE_TRUST = 16;
 const OFFICE_COUNCIL_JOBS = 3;
@@ -80,7 +80,7 @@ function roll(seed: number, day: number, stream: number) {
   return (mixed ^ (mixed >>> 16)) >>> 0;
 }
 
-function outlook(seed: number, day: number) {
+export function outlook(seed: number, day: number) {
   const system = roll(seed, day, 4) % 3;
   const arrives = roll(seed, day, 5) % 4 !== 0;
   const forecast = [
@@ -94,7 +94,7 @@ function outlook(seed: number, day: number) {
   return { forecast, weather };
 }
 
-const PROGRAMS = {
+export const PROGRAMS = {
   river: {
     name: 'River service',
     detail: 'Run the ferry links and prepare public landings.',
@@ -117,7 +117,7 @@ const emptyTerm = () => ({
   pantry: 0,
 });
 
-function dailyRequests(
+export function dailyRequests(
   seed: number,
   day: number,
   rank: number,
@@ -146,14 +146,14 @@ function dailyRequests(
   return kinds;
 }
 
-function middayRequest(seed: number, day: number): RequestId {
+export function middayRequest(seed: number, day: number): RequestId {
   const { weather } = outlook(seed, day);
   if (weather === 'Downpour') return 'shelter';
   if (weather === 'High winds') return 'ropes';
   return roll(seed, day, 8) % 2 ? 'basket' : 'chairs';
 }
 
-function category(kind: RequestId) {
+export function category(kind: RequestId) {
   if ((COUNCIL as readonly RequestId[]).includes(kind)) return 'council';
   if (
     [
@@ -168,7 +168,7 @@ function category(kind: RequestId) {
   return 'neighbor';
 }
 
-function openJob(kind: RequestId): ShiftJob {
+export function openJob(kind: RequestId): ShiftJob {
   return { kind, status: 'open', remaining: 0, worker: null };
 }
 
@@ -192,11 +192,11 @@ export function emptyCrew(seed: number): CrewState {
   };
 }
 
-function rank(crew: CrewState) {
+export function rank(crew: CrewState) {
   return crew.mayor ? 2 : crew.hired.length >= 2 ? 1 : 0;
 }
 
-function readyForOffice(crew: CrewState) {
+export function readyForOffice(crew: CrewState) {
   return (
     !crew.mayor &&
     crew.hired.length >= 2 &&
@@ -253,7 +253,7 @@ function milestone(town: Town) {
     : `Mayoral nomination · ${Math.min(crew.trust, OFFICE_TRUST)}/${OFFICE_TRUST} neighbors helped · ${Math.min(crew.councilJobs, OFFICE_COUNCIL_JOBS)}/${OFFICE_COUNCIL_JOBS} council requests led by the crew`;
 }
 
-function hireReason(town: Town, worker: WorkerId): string | null {
+export function hireReason(town: Town, worker: WorkerId): string | null {
   if (worker === 'maya' || town.crew.hired.includes(worker))
     return 'On the crew';
   const needed = HIRE_TRUST[town.crew.hired.length];
@@ -301,7 +301,7 @@ export function mayaReservedFor(town: Town, action: TownAction): string | null {
   return job ? REQUESTS[job.kind].title : null;
 }
 
-function stormAffects(crew: CrewState, req: Request) {
+export function stormAffects(crew: CrewState, req: Request) {
   if (!req.outdoor || crew.directive === 'shelter') return false;
   const weather = outlook(crew.seed, crew.day).weather;
   return (
@@ -317,7 +317,7 @@ const PERSONAL_SHIFTS = [
   [1, 4],
 ] as const;
 
-function shiftFor(crew: CrewState, worker: WorkerId) {
+export function shiftFor(crew: CrewState, worker: WorkerId) {
   if (!crew.timetable || crew.dayRank === 0 || worker === 'maya')
     return [0, BELLS] as const;
   const rotation = roll(crew.seed, crew.day, 10) % HIRES.length;
@@ -335,13 +335,13 @@ function pantrySupplies(crew: CrewState, req: Request) {
   return !!req.stock && supportLeft(crew, 'pantry') > 0;
 }
 
-function advanceReason(crew: CrewState) {
+export function advanceReason(crew: CrewState) {
   return crew.mayor && crew.bell === BELLS && !crew.term.priority
     ? 'Choose the next town priority at the mayor’s desk.'
     : null;
 }
 
-function dispatch(town: Town, job: ShiftJob, worker: WorkerId) {
+export function dispatch(town: Town, job: ShiftJob, worker: WorkerId) {
   const person = PEOPLE[worker];
   const req: Request = REQUESTS[job.kind];
   const crew = town.crew;
@@ -393,7 +393,7 @@ function dispatch(town: Town, job: ShiftJob, worker: WorkerId) {
   return { worker, duration, work, wage, reason, benefit, benefitId };
 }
 
-const DIRECTIVES = {
+export const DIRECTIVES = {
   shelter: {
     name: 'Open covered routes',
     detail: 'Keep all outdoor work moving through the noon weather.',
@@ -499,231 +499,6 @@ export function getCrewBoard(town: Town) {
     jobs,
     directives,
   };
-}
-
-type Change = { message: string; patch?: Partial<Town> };
-
-function advance(town: Town): Change {
-  const original = town.crew;
-  if (original.bell === BELLS) {
-    const reason = advanceReason(original);
-    if (reason) return { message: reason };
-    const day = original.day + 1;
-    const dayRank = rank(original);
-    const priority = original.term.priority;
-    const regional = priority !== null && original.term[priority] > 0;
-    const crew = {
-      ...original,
-      day,
-      dayRank,
-      bell: 0,
-      directive: null,
-      timetable: true,
-      term: { ...original.term, posted: priority, regional },
-      jobs: dailyRequests(
-        original.seed,
-        day,
-        dayRank,
-        true,
-        priority,
-        regional,
-      ).map(openJob),
-      bulletin: 'Fresh requests are up on the Riverbend board.',
-    };
-    return { message: `Day ${day} in Riverbend.`, patch: { crew } };
-  }
-  const crew = { ...original, bell: original.bell + 1 };
-  let earnings = 0;
-  let experience = 0;
-  const notices: string[] = [];
-  const jobs = original.jobs.map((job): ShiftJob => {
-    if (job.status !== 'open' && job.status !== 'working') return job;
-    const request: Request = REQUESTS[job.kind];
-    let remaining = job.remaining;
-    if (job.status === 'working') {
-      if (original.bell === 2 && stormAffects(original, request))
-        notices.push(`The weather held up “${request.title}”.`);
-      else remaining--;
-      if (!remaining) {
-        earnings += request.coins;
-        experience += 3;
-        crew.trust++;
-        if (
-          category(job.kind) === 'council' &&
-          (job.worker !== 'maya' || !crew.timetable)
-        )
-          crew.councilJobs++;
-        if (category(job.kind) === 'mandate') {
-          crew.mandates++;
-          const priority = crew.term.posted;
-          if (priority && priority === crew.term.priority) {
-            const progress = crew.term.progress + 1;
-            if (progress === MANDATES_PER_GRANT) {
-              crew.term = {
-                ...crew.term,
-                priority: null,
-                progress: 0,
-                [priority]: crew.term[priority] + 1,
-              };
-              notices.push(
-                `${PROGRAMS[priority].name} grant secured. ${PROGRAMS[priority].benefit}`,
-              );
-            } else crew.term = { ...crew.term, progress };
-          }
-        }
-        notices.push(
-          `${PEOPLE[job.worker!].name} finished “${request.title}” (+${request.coins} coins).`,
-        );
-        return { ...job, status: 'done', remaining };
-      }
-    }
-    if (
-      job.worker &&
-      crew.bell === shiftFor(original, job.worker)[1] &&
-      crew.bell < request.due
-    ) {
-      notices.push(
-        `${PEOPLE[job.worker].name} had to leave “${request.title}” at the end of the shift.`,
-      );
-      return { ...job, status: 'missed', remaining: 0 };
-    }
-    if (crew.bell >= request.due) {
-      notices.push(`Window closed for “${request.title}”.`);
-      return { ...job, status: 'missed', remaining: 0 };
-    }
-    return { ...job, remaining };
-  });
-  if (crew.bell === 2) {
-    const kind = middayRequest(crew.seed, crew.day);
-    jobs.push(openJob(kind));
-    const weather = outlook(crew.seed, crew.day).weather;
-    const update =
-      weather === 'Downpour'
-        ? 'Rain is pouring down.'
-        : weather === 'High winds'
-          ? 'The river wind has picked up.'
-          : 'The sky is clear.';
-    notices.push(
-      `${update} A new request came in for “${REQUESTS[kind].title}”.`,
-    );
-  }
-  if (!notices.length)
-    notices.push(
-      crew.bell === BELLS
-        ? 'The board is closed for the evening.'
-        : 'The bell rang in Riverbend.',
-    );
-  crew.jobs = jobs;
-  crew.bulletin = notices.join(' ');
-  return {
-    message: crew.bulletin,
-    patch: { crew, coins: town.coins + earnings, xp: town.xp + experience },
-  };
-}
-
-export function changeCrew(town: Town, action: CrewAction): Change {
-  const crew = town.crew;
-  if (
-    ('day' in action && action.day !== crew.day) ||
-    ('bell' in action && action.bell !== crew.bell)
-  )
-    return { message: 'The bell has already rung. Check the current board.' };
-  switch (action.type) {
-    case 'chooseCrewPriority':
-      if (
-        !crew.mayor ||
-        crew.term.priority ||
-        !Object.hasOwn(PROGRAMS, action.priority)
-      )
-        return { message: 'There is no open council term to sign.' };
-      return {
-        message: `${PROGRAMS[action.priority].name} requests start tomorrow.`,
-        patch: {
-          crew: { ...crew, term: { ...crew.term, priority: action.priority } },
-        },
-      };
-    case 'hireCrew': {
-      if (!HIRES.includes(action.worker))
-        return { message: 'Choose a neighbor on the roster.' };
-      const reason = hireReason(town, action.worker);
-      if (reason) return { message: reason };
-      return {
-        message: `${PEOPLE[action.worker].name} joined Maya’s crew.`,
-        patch: {
-          crew: { ...crew, hired: [...crew.hired, action.worker] },
-          coins: town.coins - PEOPLE[action.worker].hireCost,
-        },
-      };
-    }
-    case 'assignCrew': {
-      if (
-        !Number.isInteger(action.job) ||
-        !crew.jobs[action.job] ||
-        !WORKERS.includes(action.worker)
-      )
-        return { message: 'That request or worker is unavailable.' };
-      const job = crew.jobs[action.job];
-      const choice = dispatch(town, job, action.worker);
-      if (choice.reason) return { message: choice.reason };
-      const request: Request = REQUESTS[job.kind];
-      const inventory = { ...town.inventory };
-      for (const [good, quantity] of Object.entries(
-        choice.benefitId === 'pantry' ? {} : (request.stock ?? {}),
-      ) as [keyof Basket, number][])
-        inventory[good] -= quantity;
-      const jobs = crew.jobs.slice();
-      jobs[action.job] = {
-        ...job,
-        worker: action.worker,
-        remaining: choice.work,
-        ...(choice.benefitId ? { benefit: choice.benefitId } : {}),
-        status: 'working',
-      };
-      return {
-        message: `${PEOPLE[action.worker].name} took “${request.title}”.`,
-        patch: {
-          crew: { ...crew, jobs },
-          inventory,
-          coins: town.coins - choice.wage,
-        },
-      };
-    }
-    case 'releaseCrew': {
-      const job = crew.jobs[action.job];
-      if (
-        !Number.isInteger(action.job) ||
-        !job ||
-        job.status !== 'working' ||
-        job.worker !== action.worker
-      )
-        return { message: 'This worker is no longer on that request.' };
-      const jobs = crew.jobs.slice();
-      jobs[action.job] = { ...job, status: 'withdrawn', remaining: 0 };
-      const message = `${PEOPLE[action.worker].name} withdrew from “${REQUESTS[job.kind].title}” and is available again.`;
-      return { message, patch: { crew: { ...crew, jobs, bulletin: message } } };
-    }
-    case 'advanceCrew':
-      return advance(town);
-    case 'issueDirective':
-      if (
-        !crew.mayor ||
-        crew.bell >= BELLS ||
-        crew.directive ||
-        !Object.hasOwn(DIRECTIVES, action.directive)
-      )
-        return { message: 'This council directive is unavailable.' };
-      return {
-        message: `${DIRECTIVES[action.directive].name} approved for today.`,
-        patch: { crew: { ...crew, directive: action.directive } },
-      };
-    case 'takeOffice':
-      if (!readyForOffice(crew))
-        return { message: 'The council has not opened the nomination.' };
-      return {
-        message: 'The council welcomes Mayor Maya of Riverbend.',
-        patch: { crew: { ...crew, mayor: true } },
-      };
-  }
 }
 
 function whole(value: unknown): value is number {

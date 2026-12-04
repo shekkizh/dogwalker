@@ -33,11 +33,6 @@ export function mapResidents(
         visit: index === 0 ? 0 : 1,
       }))
     : [{ resident: chapter.host, site: 'gathering', topic: chapter.occasion }];
-  const travelers = visitors.filter(
-    (person) => !locals.some((local) => local.resident === person.resident),
-  );
-  if (travelers.length)
-    locals.push(travelers[(district - 1) % travelers.length]);
   const recipient = visitors.find(
     (person) => person.order?.slot === deliverySlot,
   );

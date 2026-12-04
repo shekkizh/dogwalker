@@ -2,6 +2,14 @@
 
 Independent Codex reviewers played the browser build as a new player, examined movement and web performance, and exercised the economy as a game developer. The scores describe those checks. Long-term human retention still needs observation with players.
 
+## District residents, wildlife and starting over
+
+On the original save, Ravi appeared on five of the first six maps, and the same order portraits led every board. The revised boards open their resident list with a signed local notice. The reviewer visited all eight working neighbors on a phone and checked the opening, notice and conversation at 320 pixels wide. Bea still takes the first wheat delivery and offers the kitchen or lantern garden at supper.
+
+A fixed-camera recording caught Riverbend’s swans crossing the backwater, the pheasant walking and pecking on the southern verge, and coastal gulls flying and landing. The review also compared ripe fields, orchards and undeveloped lots across all four landscapes.
+
+Starting again was tested in two tabs with a delivery already underway. Canceling preserved progress. Confirming returned both tabs to Bea’s opening invitation and cleared old recovery copies. A failed save write preserved the original town and its backups.
+
 ## Following a job on the map
 
 An independent critic fixed eight criteria before the first edit. A 5 means the tested playthroughs met the criterion without a material defect. The critic replayed the same interactions at 1280 × 800, 390 × 844, 320 × 568, 667 × 375 and 568 × 320. For strategy and performance it also used the matched campaigns and the existing production phone benchmark.

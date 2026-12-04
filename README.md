@@ -6,6 +6,8 @@ Tap a named resident on the map or open the **Village board** to pick a request.
 
 Each new district tells a local story. A beekeeper and kite maker share the valley, a net mender and potter work the coast, a signal keeper and fiddler meet at the railway, and a cartographer and dyer follow the river. What you choose to build changes their visits and the gift they leave when both have come.
 
+The first eight districts each have a working neighbor you can visit. Look for Etta weaving baskets in Riverbend or Davy checking his crab pot in Willow Hollow. Each signs a notice at the top of their own Village board. Requests shared across Willowbrook appear below it.
+
 ## Playing
 
 - Tap a path to walk Maya and Mochi there. Select a ripe crop or choose a job and Maya walks to the site, works, then collects or spends the goods. You can cancel a job while she’s on the way. Fields, orchards and dairies restart after collection. The bakery uses wheat and the creamery uses milk.
@@ -22,6 +24,8 @@ Each new district tells a local story. A beekeeper and kite maker share the vall
 - Drag the map or use the zoom controls. With a map control focused, **WASD** walks Maya and the arrow keys pan. Keys **1–5** open the town tools and **6** opens crew shifts. **Escape** closes a panel.
 
 The town saves to this browser after each action. In Settings, players can export a town file or sign in to keep a cloud backup. Choose **Back up this town** on the first device. On another device, sign in, select **Review cloud town**, and confirm the restore. The game keeps the previous local town under **Town save**. Signing out leaves the local town open. Farm production uses real-world time, including time spent away. A completed batch waits for collection.
+
+To start again in Riverbend, open **Settings → Town save → Reset town** and confirm **Erase local town**. This clears progress and recovery copies across open Willowbrook tabs in this browser. It preserves your account, cloud backup, exported files, and sound and motion settings.
 
 ## Running locally
 

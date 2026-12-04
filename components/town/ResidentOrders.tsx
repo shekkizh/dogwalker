@@ -1,12 +1,16 @@
 import { ArrowRight, ChevronDown, Feather, Flag, PawPrint } from 'lucide-react';
 import {
   GOODS,
+  districtName,
   type Order,
   type Good,
   type District,
   type Plot,
   type Town,
 } from '@/lib/town/town-state';
+import { districtNeighbor } from '@/lib/town/district-neighbors';
+import { getCommons } from '@/lib/town/commons';
+import { NeighborhoodNotice } from './NeighborhoodVisit';
 import { getResidentRequest } from '@/lib/town/resident-requests';
 import { Ingredients, unitOfGood } from './Ingredients';
 import { ResidentSpeech } from './ResidentSpeech';
@@ -256,18 +260,46 @@ export function ResidentRequestList({
   town,
   orders,
   sound,
+  onMeetLocal,
   onPin,
   controls,
 }: {
   town: Town;
   orders: Order[];
   sound: boolean;
+  onMeetLocal: () => void;
   onPin: (order: Order) => void;
   controls: OrderControls;
 }) {
+  const neighbor = districtNeighbor(town.activeDistrict);
+  const { chapter, place } = getCommons(town, town.activeDistrict);
+  const venue = place && chapter.venues[place.kind];
+  const localRequests =
+    town.activeDistrict === 0
+      ? orders
+      : [...orders].sort(
+          (a, b) =>
+            Number(b.resident === chapter.host) -
+            Number(a.resident === chapter.host),
+        );
   return (
     <div className="wb-order-list">
-      {orders.map((order) => {
+      <h3 className="board-location">{districtName(town.activeDistrict)}</h3>
+      {neighbor ? (
+        <NeighborhoodNotice person={neighbor} meet={onMeetLocal} />
+      ) : (
+        <div className="neighbor-notice">
+          <ResidentPortrait resident={venue?.host ?? chapter.host} />
+          <div>
+            <h3>{venue?.name ?? chapter.occasion}</h3>
+            <button className="wb-primary" onClick={onMeetLocal}>
+              Visit the village green
+            </button>
+          </div>
+        </div>
+      )}
+      <h3 className="board-location">Requests across Willowbrook</h3>
+      {localRequests.map((order) => {
         const story = getResidentRequest(order);
         return (
           <article key={order.id} className="wb-order-row">

@@ -440,11 +440,11 @@
 }
 
 .wb-map-plane[data-landscape='riverbend'] {
-  background-image: url('data:image/webp;base64,UklGRsIAAABXRUJQVlA4ILYAAAAQBQCdASoYABAAPtFUo0uoJKMhsAgBABoJbAC7MoR4MQAGeCZ9DY6dp192nMZ0TmgAAMlP/mxAd8MrfbqK/64DLNFZwLibr3wxGOpLFCPGfx2vhgh1eO8bn6BsEhi3ckPx8H9XDENyw/2PPoYzI8x0UpTWYpDZO7J7/Ql0uhQ4EXdliay5A+gxoyDaO8VNj+n3AsT2DRqyBytjwtaD/hooSVh6YX9TmdxCGJXjNCq/vbP0Id9AAA==');
+  background-image: url('data:image/webp;base64,UklGRrIAAABXRUJQVlA4IKYAAABwBACdASoYABAAPt1apkyopSOiMAgBEBuJbDuEOAIQgQMgAKeojnOutDyywAD8eaF/a+MSvrT1b/h6oL84M0xBXXaDrXdQC4agN2UMXZbrIT/Evsl7mTeoY6kqwPsejjEIN951UsCgBs91KgoVG863O9sfqvdZNiv85tgvKeTUZAwvqUZOiXiXvgAtUvh01nnDQks5hOsY1kVEdiOYyCztJqOV4AAA');
   background-size: 100% 100%;
 }
 .wb-map-plane[data-landscape='windmill-valley'] {
-  background-image: url('data:image/webp;base64,UklGRpwAAABXRUJQVlA4IJAAAABwBACdASoYAA4APtFUo0uoJKMhsAgBABoJbACdMoMljC3XGXtQLwHvppPYAADKFtQM+uI/hYP8GexOFKcB/4sOSjSYKyEtDJv+9jvtwdmqTz8Z8Ahin0D4Sz2OY5XZ/4lIYH7RIBrar4v4MdkF3gJxy0E2YngH1kIladF7hf+uH41QloWEpd6Hod7cGb0AAAA=');
+  background-image: url('data:image/webp;base64,UklGRogAAABXRUJQVlA4IHwAAADQAwCdASoYAA4APt1apkyopSOiMAgBEBuJbACdMoR3AAOrVlqEUIAAydS+RW6HGIuN5T3ntk6Y1JZ3Bnk+3BCmV1hhoqOXAEhJ38wPK1iCY+o3Uog7UF4vPZZZW6ez1m/ys6NGcP5Ch5k6ILWYbzhqeA5fFu02ASKwAAAA');
   background-size: 100% 100%;
 }
 .wb-map-plane[data-landscape='coastal-harbor'] {

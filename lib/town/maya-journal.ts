@@ -3,7 +3,6 @@ import {
   type District,
   type Good,
   type Town,
-  type TownAction,
 } from './town-state.ts';
 
 export type KeepsakeId =
@@ -71,88 +70,48 @@ export type JournalAction =
   | { type: 'claimOuting'; id: string }
   | { type: 'wearKeepsake'; id: KeepsakeId | null };
 
-const stories = {
+export const outingSeries = {
   wheat: {
-    title: 'The crooked loaf',
-    summary:
-      'Bea drew a braid of dough in the margin of her recipe. Maya wants to try it before the morning deliveries.',
-    memories: [
-      'My first loaf leaned to one side. Bea saved the crooked heel for me.',
-      'This time I knew when to pull the loaf out by its smell.',
-      'Bea let me pencil my own version into the margin.',
+    titles: [
+      'The crooked loaf',
+      'Bread on the green',
+      'A recipe in the margin',
     ],
     coins: 24,
     xp: 10,
   },
   leaf: {
-    title: 'Mochi and the windfall',
-    summary:
-      'Mochi keeps bringing Maya the same kind of leaf. She wants to find its tree and draw the way home.',
-    memories: [
-      'An apple leaf stuck to his nose all the way home. I traced it here.',
-      'Mochi stopped at the turn before I did. He remembers our route.',
-      'I can draw this path without looking. Mochi still finds something new.',
-    ],
+    titles: ['Mochi and the windfall', 'Leaf by leaf', 'Under the old tree'],
     coins: 16,
     xp: 10,
   },
   bell: {
-    title: 'Before the milk cart',
-    summary:
-      'A copper bell rings before the milk cart appears. Maya offered to help with the first neighborhood round.',
-    memories: [
-      'The bell was softer up close. I could hear the milk sloshing in the pail.',
-      'I recognized half the customers before they said hello.',
-      'They saved me the bell from the old cart. It rings on my satchel now.',
-    ],
+    titles: ['Before the milk cart', 'Following the cart', 'An extra place'],
     coins: 20,
     xp: 10,
   },
   wheel: {
-    title: 'A place at the cheese table',
-    summary:
-      'There is room at the cheesemakers’ table for one small wheel. Maya promises to bring it herself.',
-    memories: [
-      'I was nervous until someone asked for a second slice.',
-      'I remembered to turn the wheel this time. The rind came out just right.',
-      'They left a place card beside the cutting board. It had my name on it.',
+    titles: [
+      'A place at the cheese table',
+      'The second wheel',
+      'A name on the board',
     ],
     coins: 30,
     xp: 14,
   },
   lantern: {
-    title: 'The last lantern',
-    summary:
-      'A neighbor has set one lantern aside. Maya can help finish the errands and hang it before everyone gathers.',
-    memories: [
-      'I tied the last lantern low enough for the littlest neighbor to reach.',
-      'We lingered after the last song. Nobody hurried to take the lanterns down.',
-      'They handed me the lantern string before I even asked.',
-    ],
+    titles: ['The last lantern', 'After the music', 'By lantern light'],
     coins: 20,
     xp: 10,
   },
   compass: {
-    title: 'A map for the ferry',
-    summary:
-      'Someone left a blank corner on the ferry map. Maya asked Mochi to help her fill it in.',
-    memories: [
-      'I marked the place where the river first comes into view.',
-      'I added a crooked arrow for the shortcut the cart drivers use.',
-      'The ferryman pointed someone to my drawing. It got them home.',
-    ],
+    titles: ['A map for the ferry', 'The return route', 'Arrows in the margin'],
     coins: 20,
     xp: 12,
   },
 } satisfies Record<
   KeepsakeId,
-  {
-    title: string;
-    summary: string;
-    memories: string[];
-    coins: number;
-    xp: number;
-  }
+  { titles: [string, string, string]; coins: number; xp: number }
 >;
 
 export function emptyJournal(): MayaJournalState {
@@ -181,7 +140,7 @@ function sitesFor(districts: District[]) {
   }
   return sites;
 }
-function alternatives(town: Town): Plan[] {
+export function alternatives(town: Town): Plan[] {
   const sites = sitesFor(town.districts),
     chapter = town.journal.completed;
   const any = town.districts.map((d) => d.id);
@@ -222,7 +181,7 @@ function alternatives(town: Town): Plan[] {
   return [plans[first], plans[(first + offset) % plans.length]];
 }
 
-function steps(plan: Plan, rank: number): MayaJournalStep[] {
+export function steps(plan: Plan, rank: number): MayaJournalStep[] {
   const { from, to } = plan;
   const collect = (
     district: number,
@@ -349,89 +308,20 @@ function steps(plan: Plan, rank: number): MayaJournalStep[] {
     }
   }
 }
-const followups: Record<
-  KeepsakeId,
-  readonly [readonly [string, string], readonly [string, string]]
-> = {
-  wheat: [
-    [
-      'Bread on the green',
-      'Bea brought a longer table out to the green. Maya can bake the first loaf for the neighbors sitting down together.',
-    ],
-    [
-      'A recipe in the margin',
-      'Maya has a recipe of her own now. There’s time for an errand before she visits the field and puts it in the oven.',
-    ],
-  ],
-  leaf: [
-    [
-      'Leaf by leaf',
-      'Maya remembers the path this time. She and Mochi can bring home an apple and share the story on a delivery.',
-    ],
-    [
-      'Under the old tree',
-      'Maya would like the neighbors to see the tree that started her notebook. A fresh picking will make a good invitation.',
-    ],
-  ],
-  bell: [
-    [
-      'Following the cart',
-      'Mochi knows the morning bell. Maya has promised him a walk after she helps with the milk.',
-    ],
-    [
-      'An extra place',
-      'The cart driver put an extra cup on the table. Maya wants to finish an errand and take fresh milk to the gathering.',
-    ],
-  ],
-  wheel: [
-    [
-      'The second wheel',
-      'A neighbor asked for another wheel after the fair. Maya can finish it at the creamery before the delivery round.',
-    ],
-    [
-      'A name on the board',
-      'The makers have put Maya in charge of the next wheel. First she needs to finish an errand, then bring the milk herself.',
-    ],
-  ],
-  lantern: [
-    [
-      'After the music',
-      'Maya wants to hear how the village sounds when a gathering ends. Mochi is coming along for the walk home.',
-    ],
-    [
-      'By lantern light',
-      'Maya has learned the way between the houses. She and Mochi can walk it before the errands and the evening gathering.',
-    ],
-  ],
-  compass: [
-    [
-      'The return route',
-      'Maya turns her drawing around to see how the path looks on the way home. Mochi will lead before the deliveries.',
-    ],
-    [
-      'Arrows in the margin',
-      'Maya drew the route in both directions. Taking two delivery rounds with a walk between them will test her arrows.',
-    ],
-  ],
-};
-
-function offerId(chapter: number, p: Plan) {
+export function offerId(chapter: number, p: Plan) {
   return `${chapter + 1}-${p.theme}-${p.from}-${p.to}`;
 }
-function activeId(state: MayaJournalState) {
+export function activeId(state: MayaJournalState) {
   return state.active
     ? `${offerId(state.completed, state.active.plan)}@${state.active.attempt}`
     : '';
 }
-function describe(town: Town, p: Plan, id: string) {
-  const story = stories[p.theme],
+export function outingRoute(town: Town, p: Plan, id: string) {
+  const story = outingSeries[p.theme],
     rank = town.journal.ranks[p.theme];
-  const followup = followups[p.theme][(rank % 3) - 1];
   return {
     id,
-    title: followup?.[0] ?? story.title,
-    summary: followup?.[1] ?? story.summary,
-    ending: story.memories[rank % story.memories.length],
+    title: story.titles[rank % story.titles.length],
     district: p.from,
     keepsake: p.theme,
     coins: story.coins,
@@ -439,7 +329,7 @@ function describe(town: Town, p: Plan, id: string) {
     steps: steps(p, rank),
   };
 }
-export type MayaOuting = ReturnType<typeof describe>;
+export type OutingRoute = ReturnType<typeof outingRoute>;
 export function currentScentDistrict(town: Town): number | undefined {
   const active = town.journal.active;
   if (!active) return;
@@ -449,197 +339,27 @@ export function currentScentDistrict(town: Town): number | undefined {
   return step?.kind === 'scent' ? step.district : undefined;
 }
 
-export function getMayaJournal(town: Town) {
-  const s = town.journal;
-  const outing = s.active ? describe(town, s.active.plan, activeId(s)) : null;
+export function getJournalRoutes(town: Town, includeOffers: boolean) {
+  const state = town.journal;
+  const outing = state.active
+    ? outingRoute(town, state.active.plan, activeId(state))
+    : null;
   return {
-    completed: s.completed,
-    ferry: s.ferry,
-    wearing: s.wearing,
-    keepsakes: keys.map((id) => ({
-      id,
-      ...KEEPSAKES[id],
-      count: s.ranks[id],
-      memory: s.ranks[id] ? stories[id].memories[(s.ranks[id] - 1) % 3] : null,
-      pages: stories[id].memories
-        .slice(0, Math.min(s.ranks[id], 3))
-        .map((quote, index) => ({
-          title: index ? followups[id][index - 1][0] : stories[id].title,
-          quote,
-        })),
-    })),
-    offers: outing
-      ? []
-      : alternatives(town).map((p) =>
-          describe(town, p, offerId(s.completed, p)),
-        ),
     active:
-      outing && s.active
+      outing && state.active
         ? {
             outing,
-            stepIndex: s.active.step,
-            ready: s.active.step === outing.steps.length,
+            stepIndex: state.active.step,
+            ready: state.active.step === outing.steps.length,
           }
         : null,
+    offers:
+      includeOffers && !outing
+        ? alternatives(town).map((plan) =>
+            outingRoute(town, plan, offerId(state.completed, plan)),
+          )
+        : [],
   };
-}
-
-interface JournalResult {
-  ok: boolean;
-  message: string;
-  town: Town;
-}
-export function journalAction(
-  town: Town,
-  action: JournalAction,
-): JournalResult {
-  const state = town.journal;
-  const fail = (message: string) => ({ ok: false, town, message });
-  const update = (
-    journal: MayaJournalState,
-    message: string,
-    coins = 0,
-    xp = 0,
-  ) => ({
-    ok: true,
-    message,
-    town: {
-      ...town,
-      journal,
-      coins: town.coins + coins,
-      xp: town.xp + xp,
-      revision: town.revision + 1,
-    },
-  });
-  if (action.type === 'chartLanding') {
-    if (
-      state.ferry !== 'invited' ||
-      (action.mark !== 'ring' && action.mark !== 'tide')
-    )
-      return fail('Check Iona’s ferry page in Maya’s journal.');
-    return update(
-      { ...state, ferry: action.mark },
-      'Maya saved the landing chart.',
-    );
-  }
-  if (action.type === 'wearKeepsake') {
-    if (
-      action.id !== null &&
-      (!Object.hasOwn(KEEPSAKES, action.id) || !state.ranks[action.id])
-    )
-      return fail('Earn that keepsake on an outing first.');
-    if (state.wearing === action.id)
-      return { ok: true, town, message: 'Maya’s satchel is ready.' };
-    return update(
-      { ...state, wearing: action.id },
-      action.id
-        ? `Maya is wearing the ${KEEPSAKES[action.id].name.toLowerCase()}.`
-        : 'Maya tucked the keepsake away.',
-    );
-  }
-  if (action.type === 'startOuting') {
-    if (state.active) return fail('Finish or leave the current outing first.');
-    const plan = alternatives(town).find(
-      (p) => offerId(state.completed, p) === action.id,
-    );
-    if (!plan)
-      return fail(
-        'The available outings have changed. Look at Maya’s journal again.',
-      );
-    const attempt = state.attempts + 1;
-    return update(
-      { ...state, attempts: attempt, active: { plan, attempt, step: 0 } },
-      `Started “${describe(town, plan, action.id).title}”.`,
-    );
-  }
-  if (!state.active || activeId(state) !== action.id)
-    return fail('This outing has already changed.');
-  const plan = state.active.plan;
-  if (action.type === 'abandonOuting')
-    return update(
-      { ...state, active: null },
-      'Maya tucked the unfinished page away.',
-    );
-  const itinerary = steps(plan, state.ranks[plan.theme]);
-  if (action.type === 'deliverOuting') {
-    const step = itinerary[state.active.step];
-    if (step?.kind !== 'handoff' || !step.good)
-      return fail('This outing has no parcel ready for Bea.');
-    if (
-      action.district !== step.district ||
-      town.activeDistrict !== step.district
-    )
-      return fail('Visit Bea at the market in the outing district.');
-    if (town.inventory[step.good] < 1)
-      return fail('Collect a loaf from the bakery for Bea.');
-    const delivery = update(
-      { ...state, active: { ...state.active, step: state.active.step + 1 } },
-      'Delivered a loaf to Bea! Maya’s journal page is ready to save.',
-    );
-    delivery.town.inventory = {
-      ...town.inventory,
-      [step.good]: town.inventory[step.good] - 1,
-    };
-    return delivery;
-  }
-  if (state.active.step !== itinerary.length)
-    return fail('Finish the steps in this outing first.');
-  const theme = plan.theme,
-    story = stories[theme],
-    first = !state.completed;
-  return update(
-    {
-      ...state,
-      active: null,
-      completed: state.completed + 1,
-      ranks: { ...state.ranks, [theme]: state.ranks[theme] + 1 },
-      wearing: first ? theme : state.wearing,
-    },
-    `Maya saved a page. ${KEEPSAKES[theme].name} · +${story.coins} coins · +${story.xp} XP.`,
-    story.coins,
-    story.xp,
-  );
-}
-
-export function progressOuting(
-  before: Town,
-  result: JournalResult,
-  action: TownAction,
-) {
-  const active = before.journal.active;
-  if (
-    !active ||
-    !result.ok ||
-    result.town === before ||
-    !['collect', 'deliver', 'hostGathering', 'sniffTrail'].includes(action.type)
-  )
-    return;
-  const itinerary = steps(active.plan, before.journal.ranks[active.plan.theme]);
-  const step = itinerary[active.step];
-  if (!step) return;
-  const district =
-    'district' in action
-      ? (action.district ?? before.activeDistrict)
-      : before.activeDistrict;
-  let matches = false;
-  if (district === step.district) {
-    if (step.kind === 'collect' && action.type === 'collect') {
-      const plot = before.districts[district].plots[action.plot];
-      matches = !!plot && BUILDINGS[plot.kind].good === step.good;
-    } else if (step.kind === 'deliver') matches = action.type === 'deliver';
-    else if (step.kind === 'gather') matches = action.type === 'hostGathering';
-    else if (step.kind === 'scent') matches = action.type === 'sniffTrail';
-  }
-  if (!matches) return;
-  const next = active.step + 1;
-  result.town.journal = {
-    ...result.town.journal,
-    active: { ...active, step: next },
-  };
-  result.message +=
-    next === itinerary.length
-      ? ' Maya’s journal page is ready to save.'
-      : ` Journal step ${next} of ${itinerary.length} complete.`;
 }
 
 const count = (v: unknown): v is number =>

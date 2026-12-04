@@ -15,6 +15,7 @@ export const districtPaths: readonly {
   people: Network;
   water: Network;
   sky: Network;
+  fieldFlight: Network;
   pasture: Network;
   rail: Network;
 }[] = [
@@ -150,7 +151,7 @@ export const districtPaths: readonly {
       },
     },
     // Start the ferry at 0 in the eastern reach and ducks at 12 in the western
-    // pool. The bridge divides them.
+    // pool. Swans start at 24, beyond the ferry in the eastern backwater.
     water: {
       points: [
         [68.82, 26.88],
@@ -177,12 +178,24 @@ export const districtPaths: readonly {
         [25.07, 23.65],
         [23.82, 24.79],
         [21.67, 24.17],
+        [84.6, 26.7],
+        [86.2, 26.1],
+        [88.4, 25.6],
+        [90.6, 25.15],
+        [91.1, 24.7],
+        [89.1, 24.55],
+        [86.3, 24.65],
+        [84.6, 25.25],
+        [83.9, 26.0],
+        [86.0, 26.82],
       ],
       lanes: [
         [0, 1, 2, 3, 4, 5, 6, 0],
         [6, 7, 8, 9, 10, 11, 6],
         [12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 18],
         [18, 12],
+        [24, 25, 26, 27, 28, 29, 30, 31, 32, 24],
+        [26, 33, 24],
       ],
       stops: {
         2: 'bridge pool',
@@ -193,6 +206,40 @@ export const districtPaths: readonly {
         16: 'backwater',
         19: 'willow',
         21: 'east pool',
+        24: 'swan pool',
+        27: 'mill reach',
+        30: 'quiet pool',
+        33: 'willow bend',
+      },
+    },
+    // Skim above the wheat toward orchard branches and the three fences.
+    fieldFlight: {
+      points: [
+        [49, 43],
+        [44, 41],
+        [39, 45],
+        [36.4, 48.7],
+        [47, 52],
+        [45, 61],
+        [46.15, 72.4],
+        [53, 49],
+        [54.6, 53.5],
+        [54.8, 57.7],
+        [58, 40],
+        [61.4, 36.8],
+        [63.9, 35.2],
+      ],
+      lanes: [
+        [3, 2, 1, 0, 4, 5, 6],
+        [9, 8, 7, 0, 10, 11, 12],
+        [1, 7],
+        [4, 10],
+      ],
+      stops: {
+        3: 'orchard branch perch',
+        6: 'lower fence perch',
+        9: 'green fence perch',
+        12: 'upper rail perch',
       },
     },
     // The four spurs end on the oak, church, watermill and glasshouse.
@@ -239,7 +286,33 @@ export const districtPaths: readonly {
         24: 'perch',
       },
     },
-    pasture: empty,
+    // A grass verge between the lower path and the hedgerow stays clear of plots.
+    pasture: {
+      points: [
+        [70.9, 75.6],
+        [69.3, 75.6],
+        [67.9, 76.7],
+        [65.6, 76.5],
+        [64.2, 76.1],
+        [64.9, 75.3],
+        [67.1, 75.0],
+        [69.6, 76.9],
+        [72.2, 77.0],
+        [73.8, 76.3],
+        [74.3, 76.0],
+        [72.5, 75.7],
+      ],
+      lanes: [
+        [0, 1, 2, 3, 4, 5, 6, 1],
+        [1, 7, 8, 9, 10, 11, 0],
+      ],
+      stops: {
+        0: 'grass seeds',
+        4: 'verge seeds',
+        7: 'field edge',
+        10: 'short grass',
+      },
+    },
     rail: empty,
   },
   // Windmill Valley
@@ -358,6 +431,36 @@ export const districtPaths: readonly {
       },
     },
     water: empty,
+    // The west wall and the two gates sit outside the buildable fields.
+    fieldFlight: {
+      points: [
+        [44.2, 55],
+        [39, 55],
+        [32.5, 66],
+        [27.6, 86.2],
+        [48, 53],
+        [54.3, 52.7],
+        [62.85, 60.35],
+        [43.4, 45],
+        [39.4, 35],
+        [34.4, 26.9],
+        [48.6, 64],
+        [49.7, 74.8],
+        [50, 87.6],
+      ],
+      lanes: [
+        [3, 2, 1, 0, 4, 5, 6],
+        [9, 8, 7, 0, 10, 11, 12],
+        [1, 7],
+        [4, 10],
+      ],
+      stops: {
+        3: 'west wall perch',
+        6: 'meadow rail perch',
+        9: 'orchard wall perch',
+        12: 'gatepost perch',
+      },
+    },
     // The chimney stacks and the tree east of the windmill are landing sites.
     sky: {
       points: [
@@ -577,7 +680,37 @@ export const districtPaths: readonly {
         9: 'sheltered water',
       },
     },
-    // Landing spurs reach the pine, the stone boatshed and the cottage by the
+    // Sweep from the fieldstone wall toward the turf and rocks above the cove.
+    fieldFlight: {
+      points: [
+        [46, 44],
+        [43, 42],
+        [40.4, 49],
+        [40.3, 55.0],
+        [49, 41],
+        [52.7, 34.6],
+        [54.9, 37.7],
+        [52, 48],
+        [59.8, 59.3],
+        [62.4, 86.1],
+        [56.3, 39],
+        [60.2, 32.6],
+        [65.5, 35.3],
+      ],
+      lanes: [
+        [3, 2, 1, 0, 4, 5, 6],
+        [9, 8, 7, 0, 10, 11, 12],
+        [1, 7],
+        [4, 10],
+      ],
+      stops: {
+        3: 'fieldstone perch',
+        6: 'coastal turf perch',
+        9: 'south wall perch',
+        12: 'shore rock perch',
+      },
+    },
+    // Landing spurs reach two stone roofs and the cottage by the
     // lighthouse.
     sky: {
       points: [
@@ -588,9 +721,9 @@ export const districtPaths: readonly {
         [19.35, 21.52],
         [13.13, 18.28],
         [7.25, 16.61],
-        [5.37, 12.6],
+        [7.9, 7.35],
         [27.74, 13.94],
-        [28.88, 6.8],
+        [29.08, 5.24],
         [43.15, 27.98],
         [54.68, 30.43],
         [63.18, 23.75],
@@ -730,6 +863,36 @@ export const districtPaths: readonly {
       },
     },
     water: empty,
+    // Two birch stands, the gatepost and the eastern hedge hold brief landings.
+    fieldFlight: {
+      points: [
+        [44.0, 45.6],
+        [38.5, 43],
+        [35.8, 47.8],
+        [33.5, 55.4],
+        [46.3, 35.7],
+        [49.3, 29.3],
+        [52.1, 27.2],
+        [48.1, 49.9],
+        [54.4, 62.1],
+        [60.7, 83.0],
+        [52, 46.6],
+        [57, 50.2],
+        [61.2, 56.4],
+      ],
+      lanes: [
+        [3, 2, 1, 0, 4, 5, 6],
+        [9, 8, 7, 0, 10, 11, 12],
+        [1, 7],
+        [4, 10],
+      ],
+      stops: {
+        3: 'west birch perch',
+        6: 'station birch perch',
+        9: 'gatepost perch',
+        12: 'east birch perch',
+      },
+    },
     // Perches lie on the station gable, the red-door shed, the eastern cottage
     // and the western oak.
     sky: {

@@ -31,6 +31,7 @@ import {
   type Plot,
   type Town,
 } from '@/lib/town/town-state';
+import { districtNeighbor } from '@/lib/town/district-neighbors';
 import { mapResidents } from '@/lib/town/map-residents';
 import { terrainArt } from '@/lib/town/landscape';
 import { getCommons, type CommonsChoice } from '@/lib/town/commons';
@@ -179,6 +180,7 @@ interface Props {
   onSelectCommons: () => void;
   onVisitLocal: (choice: CommonsChoice) => void;
   onMeetHost: () => void;
+  onMeetNeighbor: () => void;
   onSelectTrade: () => void;
   onSelectRegion: () => void;
   harvestReward?: {
@@ -193,14 +195,19 @@ interface Props {
 
 function spriteFor(plot: Plot | null, now: number, district: District) {
   if (!plot) return 'clearing';
+  if (plot.kind !== 'field' && plot.kind !== 'orchard') return plot.kind;
+  const region = ['', 'valley', 'harbor', 'railway'][district.terrain];
+  const fieldArt = region ? `plots/${region}/` : '';
   const remaining = (plot.readyAt ?? 0) - now;
   if (remaining > 0 && plot.kind === 'field') {
-    return remaining > currentCycleDuration(plot, district) * 0.65
-      ? 'furrows'
-      : 'seedlings';
+    return (
+      fieldArt +
+      (remaining > currentCycleDuration(plot, district) * 0.65
+        ? 'furrows'
+        : 'seedlings')
+    );
   }
-  if (remaining > 0 && plot.kind === 'orchard') return 'green-orchard';
-  return plot.kind;
+  return fieldArt + (remaining > 0 ? 'green-orchard' : plot.kind);
 }
 
 function limit(value: number, bound: number) {
@@ -322,6 +329,7 @@ function DistrictScene({
   onSelectCommons,
   onVisitLocal,
   onMeetHost,
+  onMeetNeighbor,
   onMeetResident,
   onSelectTrade,
   onSelectRegion,
@@ -354,6 +362,7 @@ function DistrictScene({
   const art = terrainArt(terrain);
   const layout = landscapes[terrain];
   const commons = getCommons(town, districtIndex);
+  const neighbor = districtNeighbor(districtIndex);
   const placeKind = commons.place?.kind;
   const previousGreen = useRef({ district: districtIndex, kind: placeKind });
   const mirrored = Math.floor(districtIndex / 3) % 2 === 1;
@@ -834,6 +843,44 @@ function DistrictScene({
               </span>
             </div>
           )}
+        {neighbor && (
+          <div
+            className="village-residents district-worker"
+            style={{
+              left: mirrorX(neighbor.point[0]) + '%',
+              top: neighbor.point[1] + '%',
+            }}
+          >
+            <button
+              {...mapControls}
+              type="button"
+              aria-label={`Meet ${neighbor.name} · ${neighbor.trade}`}
+              onFocus={(event) =>
+                focusPoint(event, mirrorX(neighbor.point[0]), neighbor.point[1])
+              }
+              onClick={(event) => {
+                if (!suppressClick.current || event.detail === 0)
+                  onMeetNeighbor();
+              }}
+            >
+              <span
+                className="resident-figure resident-strip"
+                data-working
+                aria-hidden="true"
+              >
+                <NextImage
+                  unoptimized
+                  width={512}
+                  height={128}
+                  src={`/town/neighbors/${neighbor.name.toLowerCase()}.webp`}
+                  alt=""
+                  draggable={false}
+                />
+              </span>
+              <span>{neighbor.name}</span>
+            </button>
+          </div>
+        )}
         {Array.from(residentsAtSite, ([site, people]) => {
           const [x, y] = heroSitePoint(terrain, districtIndex, site);
           return (

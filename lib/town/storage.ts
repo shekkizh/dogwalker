@@ -1,7 +1,7 @@
 import { decodeTown, type Town } from './town-state';
 
 export const SAVE_KEY = 'willowbrook-town-v1';
-const BACKUP_KEY = SAVE_KEY + '-previous';
+export const BACKUP_KEY = SAVE_KEY + '-previous';
 export const RESTORE_BACKUP_KEY = SAVE_KEY + '-before-restore';
 export const STORAGE_WARNING =
   'Storage is unavailable. Export your town in Settings before leaving this page.';

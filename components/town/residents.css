@@ -1,18 +1,73 @@
-.board-faces {
+.wb-tools .board-envelope {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+}
+.board-location {
+  margin: 0;
+  font: 700 16px/1.2 var(--wb-serif);
+  color: #304738;
+}
+.neighbor-notice,
+.neighbor-conversation {
   display: flex;
   align-items: center;
-  padding-right: 2px;
+  gap: 14px;
 }
-.board-faces .wb-portrait,
-.board-faces .wb-monogram {
-  width: 27px;
-  height: 27px;
-  border: 2px solid #fff5dc;
-  box-shadow: 0 1px 3px #493f2966;
-  font-size: 15px;
+.neighbor-notice {
+  padding: 12px;
+  border: 1px solid #c7bc96;
+  border-radius: 10px;
+  background: #f6edd7;
 }
-.board-faces > * + * {
-  margin-left: -8px;
+.neighbor-notice > img {
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  border: 2px solid #b09a66;
+  background: #dcdfc2;
+  flex-shrink: 0;
+}
+.neighbor-notice h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.neighbor-notice p,
+.neighbor-conversation p {
+  color: #3e503f;
+  margin: 4px 0 9px;
+  font: 16px/1.35 var(--wb-serif);
+}
+.neighbor-notice button,
+.neighbor-conversation + button {
+  min-height: 42px;
+}
+.neighbor-conversation {
+  margin-bottom: 16px;
+}
+.neighbor-working {
+  width: clamp(78px, 19vw, 112px);
+  aspect-ratio: 1;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+.neighbor-working img {
+  display: block;
+  width: 400%;
+  max-width: none;
+  height: 100%;
+  animation: resident-work 4.8s step-end infinite;
+}
+.wb-still .neighbor-working img,
+.wb-still .district-worker img,
+.wb-map[data-sleeping] .district-worker img {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .neighbor-working img,
+  .district-worker img {
+    animation: none;
+  }
 }
 .village-board-views {
   display: flex;
@@ -252,4 +307,14 @@
   .wb-game:not([data-tools-open]) .green-story-content p {
     font-size: 12px;
   }
+}
+/* The figure's feet meet the lane. The nameplate sits below the ground anchor. */
+.village-residents.district-worker {
+  transform: translate(-50%, -95%);
+}
+.district-worker button > span:last-child {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
 }

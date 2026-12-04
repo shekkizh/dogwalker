@@ -1,5 +1,6 @@
 'use client';
 
+import { POSITION_PREFIX, wasReset } from '@/lib/town/save-keys';
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import Image from 'next/image';
 import { Bell, Compass, Flower2, Lamp, Leaf, Wheat } from 'lucide-react';
@@ -78,7 +79,7 @@ const keepsakes = {
 } satisfies Record<KeepsakeId, { color: string; Icon: typeof Wheat }>;
 const imageUrl = (name: string) => '/town/life/' + name + '.webp';
 const memoryKey = (district: number, generation: number, terrain: number) =>
-  `willowbrook-maya:${generation}:${district}:${terrain}`;
+  `${POSITION_PREFIX}${generation}:${district}:${terrain}`;
 
 /** Vary Mochi's glances and Maya's pats while keeping their feet at rest. */
 function animateRest(sprite: HTMLImageElement) {
@@ -227,7 +228,8 @@ function Character({
     latest.current.onPosition?.(point);
     const save = () => {
       try {
-        localStorage.setItem(key, JSON.stringify(ground.current));
+        if (!wasReset(localStorage, generation))
+          localStorage.setItem(key, JSON.stringify(ground.current));
       } catch {
         /* Keep the in-memory position. */
       }
@@ -237,7 +239,7 @@ function Character({
       window.removeEventListener('pagehide', save);
       save();
     };
-  }, [key, home, mirrored]);
+  }, [key, home, mirrored, generation]);
 
   useLayoutEffect(() => {
     if (commandId === null && shiftSite && element.current) {
@@ -311,7 +313,8 @@ function Character({
       if (disposed || run.finished) return;
       run.finished = true;
       try {
-        localStorage.setItem(key, JSON.stringify(ground.current));
+        if (!wasReset(localStorage, generation))
+          localStorage.setItem(key, JSON.stringify(ground.current));
       } catch {
         /* May be private browsing. */
       }
@@ -368,7 +371,7 @@ function Character({
       if (frame != null) cancelAnimationFrame(frame);
       document.removeEventListener('visibilitychange', sync);
     };
-  }, [commandId, aspect, mirrored, network, key]);
+  }, [commandId, aspect, mirrored, network, key, generation]);
 
   const task =
     pose.activity !== 'rest' && pose.activity !== 'walk'

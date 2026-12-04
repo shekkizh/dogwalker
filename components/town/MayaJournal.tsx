@@ -1,7 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   ArrowRight,
   Award,
@@ -14,19 +14,19 @@ import {
   PawPrint,
   Wheat,
 } from 'lucide-react';
-import { districtName, type Good } from '@/lib/town/town-state';
+import { getMayaJournal } from '@/lib/town/journal-pages';
+import { districtName, type Good, type Town } from '@/lib/town/town-state';
 import {
   trailCollection,
   trailFindName,
   type TrailRecord,
 } from '@/lib/town/mochi-trail';
 import {
-  type getMayaJournal,
   KEEPSAKES,
   type JournalAction,
   type KeepsakeId,
   type MayaJournalStep,
-  type MayaOuting,
+  type OutingRoute,
 } from '@/lib/town/maya-journal';
 import './maya-journal.css';
 
@@ -78,7 +78,7 @@ function Pin({ id }: { id: KeepsakeId }) {
     </span>
   );
 }
-function RoutePreview({ outing }: { outing: MayaOuting }) {
+function RoutePreview({ outing }: { outing: OutingRoute }) {
   return (
     <ol className="mj-preview">
       {outing.steps.map((s, i) => (
@@ -94,7 +94,7 @@ interface Props {
   trailRecord: TrailRecord;
   trailRemaining: number;
   onHunt: () => void;
-  journal: ReturnType<typeof getMayaJournal>;
+  town: Town;
   busy: boolean;
   collectsNow: boolean;
   needsLoaf: boolean;
@@ -174,7 +174,7 @@ function TrailPage({
 }
 
 export function MayaJournal({
-  journal,
+  town,
   trailRecord,
   trailRemaining,
   onHunt,
@@ -185,6 +185,7 @@ export function MayaJournal({
   onStep,
   onFerry,
 }: Props) {
+  const journal = useMemo(() => getMayaJournal(town), [town]);
   const [leaving, setLeaving] = useState('');
   const active = journal.active;
   const earned = journal.keepsakes.filter((k) => k.count > 0);

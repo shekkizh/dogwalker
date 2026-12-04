@@ -138,3 +138,50 @@ test('Riverbend residents and wildlife outgrow the original repeating trips', as
       .length,
   ).toBeGreaterThanOrEqual(2);
 });
+
+test('a busy harbor assigns the bakery and guild to distinct workers', async ({
+  page,
+}) => {
+  const { applyAction, createPlot, createTown } =
+    await import('../../lib/town/simulation');
+  const now = Date.now();
+  let town = { ...createTown(now), coins: 1000000 };
+  for (let id = 1; id <= 10; id++)
+    town = applyAction(town, { type: 'expand' }, now).town;
+  town.districts[10].plots[0] = createPlot('bakery', now);
+  town.inventory.wheat = 10;
+  for (const [index, goal] of town.region!.goals.entries()) {
+    goal.district = index === 0 ? 0 : 10;
+    goal.progress = goal.required;
+  }
+  const guild = applyAction(
+    town,
+    { type: 'commissionWork', kind: 'guild', chapter: 1 },
+    now,
+  );
+  expect(guild.ok, guild.message).toBe(true);
+  town = guild.town;
+  const batch = applyAction(
+    town,
+    { type: 'produce', plot: 0, district: 10 },
+    now,
+  );
+  expect(batch.ok).toBe(true);
+  await page.clock.install({ time: now });
+  await page.addInitScript(
+    (save) => localStorage.setItem('willowbrook-town-v1', save),
+    JSON.stringify(batch.town),
+  );
+  await page.goto('/');
+  const baker = page.locator('[data-actor="baker"]');
+  const gardener = page.locator('[data-actor="gardener"]');
+  await expect(baker).toHaveCount(1);
+  await expect(baker).toHaveAttribute('data-resident', '10:oven');
+  await expect(gardener).toHaveCount(1);
+  await expect(gardener).toHaveAttribute('data-resident', '10:public-work');
+  const readyAt = batch.town.districts[10].plots[0]!.readyAt!;
+  await page.clock.fastForward(readyAt - now + 1100);
+  await expect(baker).toHaveCount(1);
+  await expect(baker).toHaveAttribute('data-resident', '10:public-work');
+  await expect(gardener).toHaveCount(0);
+});

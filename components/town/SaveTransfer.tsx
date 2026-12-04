@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, useState, type ChangeEvent } from 'react';
-import { Download, Upload, Undo2 } from 'lucide-react';
+import { Download, Upload, Undo2, RotateCcw } from 'lucide-react';
 import {
   decodeTown,
   getLevel,
@@ -14,6 +14,7 @@ import './save-transfer.css';
 interface Props {
   town: Town;
   restore: (incoming: Town, expectedRevision: number) => Promise<ActionResult>;
+  reset: (expectedRevision: number) => Promise<ActionResult>;
 }
 
 function describe(town: Town) {
@@ -21,19 +22,29 @@ function describe(town: Town) {
   return `Level ${getLevel(town.xp)} · ${districts.toLocaleString()} ${districts === 1 ? 'district' : 'districts'} · ${town.coins.toLocaleString()} coins`;
 }
 
-export function SaveTransfer({ town, restore }: Props) {
+function hasPreviousTown() {
+  try {
+    return Boolean(localStorage.getItem(RESTORE_BACKUP_KEY));
+  } catch {
+    return false;
+  }
+}
+
+export function SaveTransfer({ town, restore, reset }: Props) {
   const [candidate, setCandidate] = useState<Town | null>(null);
+  const [reviewRevision, setReviewRevision] = useState<number | null>(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const importButton = useRef<HTMLButtonElement>(null);
+  const resetButton = useRef<HTMLButtonElement>(null);
   const confirmHeading = useRef<HTMLHeadingElement>(null);
   const processing = useRef(false);
   const id = useId();
 
   useEffect(() => {
-    if (candidate) confirmHeading.current?.focus();
-  }, [candidate]);
+    if (candidate || reviewRevision !== null) confirmHeading.current?.focus();
+  }, [candidate, reviewRevision]);
 
   function exportTown() {
     let url: string | undefined;
@@ -102,6 +113,31 @@ export function SaveTransfer({ town, restore }: Props) {
     }
   }
 
+  async function confirmReset() {
+    if (reviewRevision === null || processing.current) return;
+    processing.current = true;
+    setBusy(true);
+    try {
+      const result = await reset(reviewRevision);
+      setNote(result.message);
+      if (!result.ok) {
+        setReviewRevision(null);
+        requestAnimationFrame(() => resetButton.current?.focus());
+      }
+    } catch {
+      setNote('The local town could not be reset. Try again.');
+    } finally {
+      processing.current = false;
+      setBusy(false);
+    }
+  }
+
+  function cancelReset() {
+    setReviewRevision(null);
+    setNote('Reset canceled.');
+    requestAnimationFrame(() => resetButton.current?.focus());
+  }
+
   function cancel() {
     setCandidate(null);
     setNote('Restore canceled.');
@@ -111,7 +147,7 @@ export function SaveTransfer({ town, restore }: Props) {
   return (
     <section className="wb-transfer" aria-labelledby={id}>
       <h3 id={id}>Town save</h3>
-      {!candidate && (
+      {!candidate && reviewRevision === null && (
         <>
           <div className="wb-transfer-buttons">
             <button type="button" disabled={busy} onClick={exportTown}>
@@ -127,8 +163,20 @@ export function SaveTransfer({ town, restore }: Props) {
               <Upload size={15} />
               Import town
             </button>
+            <button
+              type="button"
+              ref={resetButton}
+              disabled={busy}
+              onClick={() => {
+                setNote('');
+                setReviewRevision(town.revision);
+              }}
+            >
+              <RotateCcw size={15} />
+              Reset town
+            </button>
           </div>
-          {town.generation > 0 && (
+          {hasPreviousTown() && (
             <button
               type="button"
               className="wb-previous"
@@ -182,6 +230,34 @@ export function SaveTransfer({ town, restore }: Props) {
               onClick={() => void confirm()}
             >
               Replace town
+            </button>
+          </div>
+        </div>
+      )}
+      {reviewRevision !== null && (
+        <div className="wb-transfer-confirm">
+          <h4 tabIndex={-1} ref={confirmHeading}>
+            Start over in Riverbend?
+          </h4>
+          <p>
+            This permanently erases your local town progress and recovery copies
+            across all open Willowbrook tabs in this browser.
+          </p>
+          <p className="wb-transfer-hint">
+            Your account, cloud backup, exported files, and sound and motion
+            settings are kept.
+          </p>
+          <div className="wb-transfer-buttons">
+            <button type="button" disabled={busy} onClick={cancelReset}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              className="wb-confirm-reset"
+              onClick={() => void confirmReset()}
+            >
+              Erase local town
             </button>
           </div>
         </div>

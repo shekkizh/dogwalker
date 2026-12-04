@@ -9,6 +9,7 @@ import {
   nextItinerary,
   type Traffic,
 } from '@/lib/town/ambient';
+import { districtNeighbor } from '@/lib/town/district-neighbors';
 import { districtPaths, type Network, type Point } from '@/lib/town/paths';
 
 type Ground = keyof (typeof districtPaths)[number];
@@ -19,6 +20,9 @@ type Actor =
   | 'ferry'
   | 'ducks'
   | 'swallow'
+  | 'gull'
+  | 'swan'
+  | 'pheasant'
   | 'sailboat'
   | 'train';
 type CastMember = {
@@ -27,7 +31,7 @@ type CastMember = {
   home: Point;
   width: number;
   start?: number;
-  role?: 'oven' | 'public-work';
+  role?: 'oven' | 'public-work' | 'field-bird';
 };
 type ActorProfile = {
   walk: string;
@@ -41,6 +45,9 @@ type ActorProfile = {
   cellHeight?: number;
   aspect?: number;
   anchor?: number;
+  idleAnchor?: number;
+  walkCycle?: readonly number[];
+  restCycle?: readonly number[];
 };
 
 const profiles: Record<Actor, ActorProfile> = {
@@ -99,9 +106,45 @@ const profiles: Record<Actor, ActorProfile> = {
     cadence: 0.4,
     speed: 7,
     idle: 'swallow-perch',
+    idleAnchor: 0.73,
     idlePeriod: 0.82,
     interest: 'perch',
-    pause: [2.1, 7],
+    pause: [1.2, 2.7],
+  },
+  gull: {
+    walk: 'harbor-gull',
+    frames: 4,
+    cadence: 0.68,
+    speed: 6.0,
+    idle: 'harbor-gull-perch',
+    anchor: 0.9,
+    idleAnchor: 0.9,
+    interest: 'perch',
+    pause: [1.4, 2.8],
+  },
+  swan: {
+    walk: 'swan-family',
+    frames: 4,
+    cadence: 2.2,
+    speed: 0.66,
+    idle: 'swan-family',
+    idlePeriod: 2.7,
+    anchor: 0.84,
+    interest: 'pool',
+    pause: [1.5, 3.1],
+  },
+  pheasant: {
+    walk: 'pheasant',
+    frames: 4,
+    cadence: 0.75,
+    speed: 1.04,
+    idle: 'pheasant',
+    idlePeriod: 1.8,
+    anchor: 0.92,
+    interest: 'seeds',
+    pause: [1.2, 2.9],
+    walkCycle: [0, 3],
+    restCycle: [0, 1, 2, 2, 1, 3],
   },
   sailboat: {
     walk: 'sailboat',
@@ -131,6 +174,20 @@ const casts: readonly CastMember[][] = [
     { actor: 'ferry', ground: 'water', start: 0, home: [68, 26], width: 5.3 },
     { actor: 'ducks', ground: 'water', start: 12, home: [14, 24], width: 3.3 },
     { actor: 'swallow', ground: 'sky', start: 0, home: [51, 32], width: 2.1 },
+    {
+      actor: 'swan',
+      ground: 'water',
+      start: 24,
+      home: [84.6, 26.7],
+      width: 4.65,
+    },
+    {
+      actor: 'pheasant',
+      ground: 'pasture',
+      start: 0,
+      home: [70.9, 75.6],
+      width: 2.65,
+    },
   ],
   [
     { actor: 'gardener', ground: 'people', start: 0, home: [45, 53], width: 4 },
@@ -147,11 +204,12 @@ const casts: readonly CastMember[][] = [
       width: 5.4,
     },
     { actor: 'baker', ground: 'people', start: 0, home: [45, 60], width: 3.7 },
-    { actor: 'swallow', ground: 'sky', start: 0, home: [48, 26], width: 2.4 },
+    { actor: 'gull', ground: 'sky', start: 0, home: [48, 26], width: 2.1 },
   ],
   [
     { actor: 'train', ground: 'rail', start: 0, home: [40, 27], width: 14 },
     { actor: 'gardener', ground: 'people', home: [24, 39], width: 3.1 },
+    { actor: 'swallow', ground: 'sky', start: 0, home: [45, 15], width: 1.8 },
   ],
 ];
 const water: Point[][] = [
@@ -199,22 +257,37 @@ type ActorProps = {
 function between(min: number, max: number) {
   return min + (max - min) * Math.random();
 }
-function shortenCorners(points: Point[], aspect: number): Point[] {
+function shortenCorners(
+  points: Point[],
+  aspect: number,
+  flying: boolean,
+): Point[] {
   const rounded: Point[] = [points[0]];
   for (let i = 1; i < points.length - 1; i++) {
     const a = points[i - 1],
       b = points[i],
       c = points[i + 1];
-    for (const other of [a, c]) {
-      const fraction = Math.min(
-        0.18,
-        0.38 / Math.max(0.01, distance(b, other, aspect)),
-      );
-      rounded.push([
+    const corners = [a, c].map((other): Point => {
+      const fraction = flying
+        ? 0.38
+        : Math.min(0.18, 0.38 / Math.max(0.01, distance(b, other, aspect)));
+      return [
         b[0] + (other[0] - b[0]) * fraction,
         b[1] + (other[1] - b[1]) * fraction,
-      ]);
+      ];
+    });
+    rounded.push(corners[0]);
+    // A swallow rounds a bend with its wings banked, above the road network.
+    if (flying) {
+      for (const t of [0.25, 0.5, 0.75]) {
+        const u = 1 - t;
+        rounded.push([
+          u * u * corners[0][0] + 2 * u * t * b[0] + t * t * corners[1][0],
+          u * u * corners[0][1] + 2 * u * t * b[1] + t * t * corners[1][1],
+        ]);
+      }
     }
+    rounded.push(corners[1]);
   }
   rounded.push(points[points.length - 1]);
   return rounded;
@@ -241,6 +314,7 @@ const Traveller = memo(function Traveller({
     currentActivity.current = activity;
   }, [activity]);
   const { actor, width, start } = member;
+  const flying = member.ground === 'sky' || member.ground === 'fieldFlight';
   const home = start === undefined ? member.home : network.points[start];
   const profile = profiles[actor],
     cellHeight = profile.cellHeight ?? 100,
@@ -257,6 +331,8 @@ const Traveller = memo(function Traveller({
     const memory = visits.get(id);
     let node =
       memory?.node ?? start ?? nearestStop(network, [homeX, homeY], aspect);
+    if (still && flying)
+      node = nearestStop(network, memory?.point ?? [homeX, homeY], aspect);
     const history = memory?.history.slice(-3) ?? [];
     let direction = memory?.facing ?? 1;
     // A person keeps to one side of the lane when passing a neighbor.
@@ -265,16 +341,14 @@ const Traveller = memo(function Traveller({
     const mapX = (x: number) => (mirrored ? 100 - x : x);
     const position = (p: Point) =>
       `translate3d(${mapX(p[0]) - mapX(homeX)}cqw,${p[1] - homeY}cqh,0)`;
-    let resume = memory?.point;
+    let resume = still && flying ? undefined : memory?.point;
     let itineraryNodes = [node];
     const initial = resume ?? shiftPoint(network.points[node]);
     let animations: Animation[] = [];
     let active = true;
     const put = (p: Point) => {
       element.style.transform = position(p);
-      element.style.zIndex = String(
-        actor === 'swallow' ? 91 : Math.round(p[1]) + 1,
-      );
+      element.style.zIndex = String(flying ? 91 : Math.round(p[1]) + 1);
     };
     const face = (value: number) => {
       direction = value;
@@ -308,7 +382,7 @@ const Traveller = memo(function Traveller({
     // Decode the alternate pose while approaching a stop. A slow connection
     // keeps the upright pose until the complete work strip is available.
     let alternative: HTMLImageElement | null = null;
-    if (profile.idle && !still) {
+    if (profile.idle && profile.idle !== profile.walk && !still) {
       alternative = new window.Image();
       alternative.fetchPriority = 'low';
       alternative.src = '/town/life/' + profile.idle + '.webp';
@@ -316,9 +390,11 @@ const Traveller = memo(function Traveller({
     const paint = (file: string, frames: number) => {
       element.style.setProperty(
         '--foot-anchor',
-        file === 'swallow-perch'
-          ? '-73%'
-          : -100 * (profile.anchor ?? 0.92) + '%',
+        -100 *
+          ((file === profile.idle ? profile.idleAnchor : undefined) ??
+            profile.anchor ??
+            0.92) +
+          '%',
       );
       const src = '/town/life/' + file + '.webp';
       if (painted.getAttribute('src') !== src) painted.src = src;
@@ -335,9 +411,11 @@ const Traveller = memo(function Traveller({
       backing = false,
     ) {
       if (frames === 1) return;
+      const cycle = mode === 'rest' ? profile.restCycle : profile.walkCycle;
+      const cycleLength = cycle?.length ?? frames;
       const cycles = Math.max(1, Math.round(seconds / period));
       const poses: Keyframe[] = [];
-      if (actor === 'swallow' && mode === 'rest') {
+      if (flying && mode === 'rest') {
         // Land, fold the wings, and stay perched until taking off.
         for (let i = 0; i < frames; i++)
           poses.push({
@@ -347,22 +425,25 @@ const Traveller = memo(function Traveller({
           });
       } else {
         let glide = 0;
-        for (let step = 0; step < cycles * frames; step++) {
-          let frame = step % frames;
+        let lastGlide = -cycleLength;
+        for (let step = 0; step < cycles * cycleLength; step++) {
+          let frame = cycle?.[step % cycleLength] ?? step % cycleLength;
           if (
-            actor === 'swallow' &&
-            step % frames === 0 &&
-            glide === 0 &&
-            Math.random() < 0.26
+            flying &&
+            step % cycleLength === 0 &&
+            step >= lastGlide + 3 * cycleLength &&
+            step < (cycles - 2) * cycleLength &&
+            Math.random() < (actor === 'gull' ? 0.65 : 0.3)
           )
-            glide = frames * Math.floor(between(1, 3));
+            glide = actor === 'gull' ? 2 * cycleLength : cycleLength;
           if (glide > 0) {
             frame = 1;
             glide--;
+            lastGlide = step;
           }
           if (backing) frame = (frames - frame) % frames;
           poses.push({
-            offset: step / (cycles * frames),
+            offset: step / (cycles * cycleLength),
             transform: drawPose(frame, frames),
             easing: 'step-end',
           });
@@ -379,15 +460,17 @@ const Traveller = memo(function Traveller({
       traffic.set(id, { network, destination: node });
       const place = network.stops[node] ?? '';
       const perched =
-        actor !== 'swallow' || /perch|roof|tree|mast|branch|wire/i.test(place);
+        !flying || /perch|roof|tree|mast|branch|wire/i.test(place);
       const performing =
-        !!(alternative?.complete && alternative.naturalWidth) && perched;
+        (profile.idle === profile.walk ||
+          !!(alternative?.complete && alternative.naturalWidth)) &&
+        perched;
       element.dataset.activity = performing ? 'working' : 'waiting';
       element.dataset.place = place;
       const ms = first
         ? between(0.25, 2.8)
         : between(profile.pause[0], profile.pause[1]);
-      const duration = actor === 'swallow' && !perched ? 0.12 : ms;
+      const duration = flying && !perched ? 0.12 : ms;
       paint(
         performing ? profile.idle! : profile.walk,
         performing ? 4 : profile.frames,
@@ -399,7 +482,7 @@ const Traveller = memo(function Traveller({
           (profile.idlePeriod ?? 1.8) * between(0.85, 1.25),
           'rest',
         );
-      if (actor === 'ferry' || actor === 'sailboat' || actor === 'ducks') {
+      if (member.ground === 'water') {
         motion(
           lean,
           [
@@ -450,7 +533,7 @@ const Traveller = memo(function Traveller({
       if (resume && distance(resume, rawPath[0], aspect) > 0.02)
         rawPath.unshift(resume);
       resume = undefined;
-      const path = shortenCorners(rawPath, aspect);
+      const path = shortenCorners(rawPath, aspect, flying);
       const lengths = [0];
       for (let i = 1; i < path.length; i++)
         lengths.push(lengths[i - 1] + distance(path[i - 1], path[i], aspect));
@@ -479,12 +562,14 @@ const Traveller = memo(function Traveller({
         duration: seconds * 1000,
         fill: 'forwards',
       });
-      const depths = path.map((p, i) => ({
-        offset: lengths[i] / total,
-        zIndex: actor === 'swallow' ? 91 : Math.round(p[1]) + 1,
-        easing: 'step-end',
-      }));
-      motion(element, depths, { duration: seconds * 1000, fill: 'forwards' });
+      if (!flying) {
+        const depths = path.map((p, i) => ({
+          offset: lengths[i] / total,
+          zIndex: Math.round(p[1]) + 1,
+          easing: 'step-end',
+        }));
+        motion(element, depths, { duration: seconds * 1000, fill: 'forwards' });
+      }
       const turns: Keyframe[] = [];
       for (let i = 0; i < path.length - 1; i++) {
         const dx = path[i + 1][0] - path[i][0];
@@ -515,8 +600,22 @@ const Traveller = memo(function Traveller({
         'move',
         actor === 'train' && path.at(-1)![0] < path[0][0],
       );
-      if (actor === 'swallow' || actor === 'sailboat') {
-        const angle = actor === 'swallow' ? between(3, 9) : between(2, 4);
+      if (flying) {
+        const pitch = path.map((point, i) => {
+          const next = path[Math.min(i + 1, path.length - 1)];
+          const slope = Math.atan2(
+            (next[1] - point[1]) / aspect,
+            Math.abs(next[0] - point[0]),
+          );
+          const angle = Math.max(-22, Math.min(22, (slope * 180) / Math.PI));
+          return {
+            offset: lengths[i] / total,
+            transform: `rotate(${angle}deg)`,
+          };
+        });
+        motion(lean, pitch, { duration: seconds * 1000, fill: 'forwards' });
+      } else if (actor === 'sailboat') {
+        const angle = between(2, 4);
         motion(
           lean,
           [
@@ -537,15 +636,16 @@ const Traveller = memo(function Traveller({
     if (still) {
       const posed =
         actor === 'sheep' ||
-        (actor === 'swallow' &&
+        (flying &&
           /perch|roof|tree|mast|branch|wire/i.test(network.stops[node] ?? ''));
       paint(posed ? profile.idle! : profile.walk, posed ? 4 : profile.frames);
-      if (posed && actor === 'swallow')
-        painted.style.transform = drawPose(3, 4);
+      if (posed && flying) painted.style.transform = drawPose(3, 4);
       element.dataset.activity = 'still';
+      element.dataset.place = network.stops[node] ?? '';
     } else {
       document.addEventListener('visibilitychange', sync);
-      if (!resume && (actor === 'train' || Math.random() < 0.25)) dwell(true);
+      if (!resume && (actor === 'train' || (!flying && Math.random() < 0.25)))
+        dwell(true);
       else depart();
     }
     return () => {
@@ -585,6 +685,7 @@ const Traveller = memo(function Traveller({
     start,
     member.ground,
     actor,
+    flying,
     profile,
     homeX,
     homeY,
@@ -601,6 +702,7 @@ const Traveller = memo(function Traveller({
       className="wb-traveller"
       ref={root}
       data-actor={actor}
+      data-ground={member.ground}
       data-resident={id}
       aria-hidden="true"
       style={{
@@ -666,6 +768,8 @@ export function DistrictLife({
   const [traffic] = useState<Traffic>(() => new Map());
   const [visits] = useState(() => new Map<string, Memory>());
   const cast: CastMember[] = [...casts[terrain]];
+  const hometownWorker =
+    (terrain === 2 || terrain === 3) && districtNeighbor(districtId);
   if (bakeryDoor)
     cast.push({
       actor: 'baker',
@@ -674,10 +778,10 @@ export function DistrictLife({
       home: bakeryDoor,
       width: 3.5,
     });
-  if ((networkWork || gathering || works >= 3) && cast.length < 6)
+  if (networkWork || gathering || works >= 3)
     cast.push({
       actor:
-        networkWork === 'guild' || networkWork === 'ferry'
+        !bakeryDoor && (networkWork === 'guild' || networkWork === 'ferry')
           ? 'baker'
           : 'gardener',
       ground: 'people',
@@ -685,6 +789,14 @@ export function DistrictLife({
       home: [55, 61],
       width: 3.4,
     });
+  cast.push({
+    actor: terrain === 2 ? 'gull' : 'swallow',
+    ground: 'fieldFlight',
+    role: 'field-bird',
+    start: 0,
+    home: districtPaths[terrain].fieldFlight.points[0],
+    width: 2.65,
+  });
   return (
     <>
       <div className="wb-atmosphere" aria-hidden="true">
@@ -701,6 +813,15 @@ export function DistrictLife({
         ))}
       </div>
       {cast.map((member, i) => {
+        // A commissioned worker takes the place of the same passerby. The
+        // first two harbor and railway districts also have a hometown worker.
+        if (
+          !member.role &&
+          member.ground === 'people' &&
+          (hometownWorker ||
+            cast.some((other) => other.role && other.actor === member.actor))
+        )
+          return null;
         const id = `${districtId}:${member.role ?? i}`;
         const lane =
           member.role === 'oven'

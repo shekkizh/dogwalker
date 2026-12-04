@@ -23,7 +23,6 @@ import {
   type JournalAction,
   type MayaJournalState,
 } from './maya-journal.ts';
-export { getMayaJournal } from './maya-journal.ts';
 import {
   canUseRegionalWork,
   emptyNetwork,

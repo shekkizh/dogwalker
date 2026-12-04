@@ -10,6 +10,12 @@ The town uses original artwork generated with the built-in GPT Image tool. The r
 
 > Wide panoramic illustrated handpainted isometric English countryside playable game map, whole frame terrain, consistent elevated orthographic view at 55 degrees, no horizon, no sky, absolutely no text or interface. An orchard valley village in late summer, a winding bright blue stream along the left edge curving to back upper center, a narrow timber bridge, several charming distant cottages clustered at the TOP edge below ochre hills and a beautiful old striped windmill, stone walls, weathered timber footpaths, distant hay fields and scattered poplars on the far right. A rambling branching ivory dirt lane leading across the grassy open middle, up to the village. Leave generous open mown meadow clearings for placing six farm buildings, friendly hills and blossoming trees clustered in outer edges. Premium English storybook board game diorama rendered in crisp gouache, skillful illustration with nuanced forms, grassy spring green, deep olive, mustard highlights, teal reflections, terracotta roofs. Warm sunlight, little sparrows, delicate wildflowers. No aerial blur, no writing, no labels, no interactive sites, no UI, no border. Full bleed handcrafted landscape for a highly polished town-building videogame, landscape extra wide canvas.
 
+## Riverbend and Windmill Valley wildlife cleanup
+
+The flying and swimming birds in these districts are animated in the game. The background repairs used eight 96-pixel square crops arranged in four columns. The first row shows Riverbend’s western ducks, eastern swan family, flying swallows and fence perch. The second row shows Riverbend’s pheasant, Windmill Valley’s eastern and western field birds and its stone wall. Only the affected silhouettes, reflections and cast shadows were blended back into the full-size terrain. The atlas thumbnails and loading placeholders use the repaired plates.
+
+> Remove every painted bird in these eight crops and its reflection or shadow. Keep the crops registered to their original boundaries. Continue the dark teal ripples under the ducks, swan and cygnets, retaining the lily flowers. Restore the mown grass under the flying birds and pheasant. Reconstruct the fence rail and the lichen-covered stone wall where the birds perched. Preserve the surrounding road, rocks, foliage, light direction and hand-painted gouache texture.
+
 ## Coastal harbor terrain
 
 > Playable hand-painted English seaside town game landscape. Edge-to-edge extra-wide landscape game board, orthographic 55-degree elevated view. Top third: a vibrant blue sheltered cove ringed by distant rows of whitewashed fishermen's houses, old stone quay, tiny fishing boats with russet sails, stone lighthouse on a promontory. Bottom two thirds: a gentle unbuilt common of rich green mown grass, six spacious separate grassy clearings loosely divided by softly curving sandy lanes, low windswept hedges and wildflowers. Wind-bent pines and seaside reeds and rocks only around edges. Warm honey afternoon sun, soft shadows. A luxurious handcrafted isometric board game gouache illustration, tactile beautifully detailed architecture, rich but natural color harmony, medium-high angle, same quiet storybook style as a classic British pastoral illustration. Full bleed, no sky, horizon or borders, no text, no icons, no montage, no interface elements. Must be a single coherent elevated scene. An environment asset for a cozy village building game.
@@ -67,6 +73,12 @@ The original gouache paintings were generated with the OpenAI Image API. Each re
 ## Living districts
 
 Each moving actor uses one horizontal filmstrip. Maya uses six 100-pixel square frames. The gardener, baker, sheep, ferry, swallow and ducks use four each. Walkers share a foot-contact line at 92% of the cell height. The railway shuttle uses three 192 × 64 frames with the wheels at y = 60. Its carriage and boiler hold register while the rods turn. The sailboat uses a single painted hull. On reduced motion each scene keeps its workers, transport and gathering in place.
+
+Eight district workers have a four-cel working gesture on the map and a matching board portrait. Etta weaves willow, Cora winds wool, Davy checks a crab pot and Pip lifts luggage. Fenn works a lock windlass, Mabel binds a graft, Saffron stitches sailcloth and Hal polishes a lamp. Their tools and silhouettes need to read at map scale. The board carries each worker’s own signed note.
+
+Use four-cel strips for the swan family and the pheasant in Riverbend. Register the swans at their waterline and the pheasant at its feet. Coastal gulls have separate flight and folded-wing strips. Bird routes end on features in the painting where each species can land. Reduced motion places flying birds at those perches.
+
+Keep each region recognizable through the crop cycle. The valley has stone-walled beds and trained fruit trees, the coast has driftwood and rope, and railway growers use reclaimed timber. Undeveloped plots share low survey stakes so the meadow remains visible.
 
 ### Heather Railway
 

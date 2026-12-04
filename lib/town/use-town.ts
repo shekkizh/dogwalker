@@ -23,7 +23,26 @@ import {
   saveDiverged,
 } from './storage';
 
+import { GUIDE_KEY, resetGeneration } from './save-keys';
+
 const CHANGED = 'willowbrook-town-saved';
+
+function reopenAfterReset() {
+  try {
+    sessionStorage.removeItem(GUIDE_KEY);
+  } catch {
+    // The guide also checks the current save generation.
+  }
+  window.location.reload();
+}
+
+function newerReset(storage: Storage | null, saved: Town | null, seen: Town) {
+  return (
+    saved &&
+    saved.generation > seen.generation &&
+    resetGeneration(storage) > seen.generation
+  );
+}
 
 function storageArea() {
   try {
@@ -53,6 +72,13 @@ export function useTown() {
     const storage = storageArea();
     function reload() {
       const saved = readSave(storage);
+      if (
+        initialized.current &&
+        newerReset(storage, saved.town, current.current)
+      ) {
+        reopenAfterReset();
+        return;
+      }
       if (unsaved.current) {
         if (
           saved.warning !== STORAGE_WARNING &&
@@ -78,6 +104,9 @@ export function useTown() {
     function onStorage(event: StorageEvent) {
       if (event.key === SAVE_KEY || event.key === null) reload();
     }
+    function onPageShow(event: PageTransitionEvent) {
+      if (event.persisted) reload();
+    }
     let clock: number | undefined;
     function syncClock() {
       window.clearInterval(clock);
@@ -91,6 +120,7 @@ export function useTown() {
       const timestamp = Date.now();
       const saved = readSave(storage);
       const next = saved.town ?? createTown(timestamp);
+      if (!saved.town) next.generation = resetGeneration(storage);
       let warning = saved.warning;
       if (
         !saved.town &&
@@ -107,12 +137,14 @@ export function useTown() {
     }
     void withSaveLock(mountTown);
     window.addEventListener('storage', onStorage);
+    window.addEventListener('pageshow', onPageShow);
     window.addEventListener(CHANGED, onLocalSave);
     document.addEventListener('visibilitychange', syncClock);
     syncClock();
     return () => {
       mounted = false;
       window.removeEventListener('storage', onStorage);
+      window.removeEventListener('pageshow', onPageShow);
       window.removeEventListener(CHANGED, onLocalSave);
       document.removeEventListener('visibilitychange', syncClock);
       window.clearInterval(clock);
@@ -150,6 +182,10 @@ export function useTown() {
       const storage = storageArea();
       const transact = () => {
         const saved = readSave(storage);
+        if (newerReset(storage, saved.town, seen)) {
+          reopenAfterReset();
+          return { ok: false, message: 'Your local town was reset.' };
+        }
         if (
           unsaved.current &&
           saved.warning !== STORAGE_WARNING &&
@@ -262,10 +298,18 @@ export function useTown() {
   );
 
   const restore = useCallback(
-    (incoming: Town, expectedRevision: number): Promise<ActionResult> => {
+    async (
+      incoming: Town | null,
+      expectedRevision: number,
+    ): Promise<ActionResult> => {
+      const resetter = incoming ? null : await import('./reset-save');
       return withSaveLock(() => {
         const storage = storageArea();
         const saved = readSave(storage);
+        if (newerReset(storage, saved.town, current.current)) {
+          reopenAfterReset();
+          return { ok: false, message: 'Your local town was reset.' };
+        }
         if (
           unsaved.current &&
           saved.warning !== STORAGE_WARNING &&
@@ -294,13 +338,20 @@ export function useTown() {
               'Your town changed. Review the new totals and confirm again.',
           };
         }
-        const next = replaceTownSave(storage, previous, incoming);
+        const next = resetter
+          ? resetter.resetTownSave(storage, previous)
+          : incoming && replaceTownSave(storage, previous, incoming);
         if (!next)
           return {
             ok: false,
-            message:
-              'There is not enough writable storage for both towns. Your current town is still open.',
+            message: incoming
+              ? 'There is not enough writable storage for both towns. Your current town is still open.'
+              : 'The local town could not be reset. Check your browser storage and try again.',
           };
+        if (!incoming) {
+          reopenAfterReset();
+          return { ok: true, message: 'Your fresh Riverbend town is ready.' };
+        }
         unsaved.current = false;
         lastDurable.current = next;
         updateTown(next);
@@ -316,5 +367,9 @@ export function useTown() {
     [updateTown],
   );
 
-  return { town, now, ready, perform, restore, saveWarning };
+  const reset = useCallback(
+    (revision: number) => restore(null, revision),
+    [restore],
+  );
+  return { town, now, ready, perform, restore, reset, saveWarning };
 }

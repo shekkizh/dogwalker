@@ -50,6 +50,14 @@
 .wb-transfer .wb-confirm-restore:hover:not(:disabled) {
   background: #304c38;
 }
+.wb-transfer .wb-confirm-reset {
+  background: #824b35;
+  border-color: #70402c;
+  color: white;
+}
+.wb-transfer .wb-confirm-reset:hover:not(:disabled) {
+  background: #70402c;
+}
 .wb-transfer .wb-previous {
   border: 0;
   background: transparent;
