@@ -81,8 +81,18 @@ export const serviceSprites = {
 };
 export const freightPlatform = sprite('life/freight-platform', 1, 230, 213);
 
+/** Register a gathering and its furniture to the scale of the people using it. */
+export function gatheringScene(
+  name: string,
+  width: number,
+  height: number,
+  personCellsWide: number,
+) {
+  return { ...sprite('life/' + name, 1, width, height), personCellsWide };
+}
+
 export const gatheringSprites = {
-  growers: sprite('life/growers-picnic', 1, 240, 234),
-  makers: sprite('life/makers-fair', 1, 240, 236),
-  lanterns: sprite('life/lantern-supper', 1, 240, 220),
+  growers: gatheringScene('growers-picnic', 240, 234, 2.3),
+  makers: gatheringScene('makers-fair', 240, 236, 2.3),
+  lanterns: gatheringScene('lantern-supper', 240, 220, 2.1),
 };

@@ -1,10 +1,14 @@
 import { expect, test } from '@playwright/test';
+import { paintedFigure } from './painted-figure';
 
-for (const viewport of [
-  { width: 390, height: 844 },
-  { width: 1280, height: 800 },
+// Recorded against the original Maya beside the fence and boulders in Riverbend.
+for (const { viewport, originalCell } of [
+  { viewport: { width: 568, height: 320 }, originalCell: 48 },
+  { viewport: { width: 390, height: 844 }, originalCell: 65.83 },
+  { viewport: { width: 1280, height: 800 }, originalCell: 66.55 },
+  { viewport: { width: 2560, height: 1440 }, originalCell: 108 },
 ]) {
-  test(`the tea scene keeps its painted figures in proportion at ${viewport.width}px and when zoomed`, async ({
+  test(`the tea scene keeps Maya and Mochi at scenery scale at ${viewport.width}px and when zoomed`, async ({
     page,
   }) => {
     await page.setViewportSize(viewport);
@@ -14,60 +18,39 @@ for (const viewport of [
     });
     await page.goto('/');
     await expect(page.locator('.resident-tea-guest')).toBeAttached();
-    const measure = () =>
-      page.evaluate(async () => {
-        async function painted(selector: string, cel = 0, fromX = 0) {
-          const img = document.querySelector<HTMLImageElement>(selector)!;
-          await img.decode();
-          const size = img.naturalHeight;
-          const canvas = document.createElement('canvas');
-          canvas.width = canvas.height = size;
-          const ctx = canvas.getContext('2d')!;
-          ctx.drawImage(img, size * cel, 0, size, size, 0, 0, size, size);
-          const pixels = ctx.getImageData(0, 0, size, size).data;
-          let top = size,
-            bottom = 0;
-          for (let y = 0; y < size; y++)
-            for (let x = Math.ceil(fromX * size); x < size; x++) {
-              if (pixels[(y * size + x) * 4 + 3] < 110) continue;
-              top = Math.min(top, y);
-              bottom = Math.max(bottom, y + 1);
-              break;
-            }
-          const box = img.getBoundingClientRect();
-          return {
-            height: ((bottom - top) / size) * box.height,
-            feet: box.top + (bottom / size) * box.height,
-          };
-        }
-        const [standing, bending, mochi, alma, guest] = await Promise.all([
-          painted('.wb-hero-frame img'),
-          painted('.wb-hero-frame img', 2),
-          // Only Mochi occupies the rightmost third of the upright idle cel.
-          painted('.wb-hero-frame img', 0, 0.68),
-          painted('.resident-at-work .resident-figure img'),
-          painted('.resident-tea-guest'),
-        ]);
-        return { standing, bending, mochi, alma, guest };
-      });
-
-    let initialHeight = 0;
+    const maya = page.locator('.wb-hero-frame img');
+    const terrainWidth = () =>
+      page
+        .locator('.wb-map-terrain')
+        .evaluate((terrain) => terrain.getBoundingClientRect().width);
+    let initialTerrain = 0;
     for (const zoomed of [false, true]) {
       if (zoomed) {
         await page
           .getByRole('button', { name: 'Zoom in', exact: true })
           .click();
-        await expect
-          .poll(async () => (await measure()).alma.height)
-          .toBeGreaterThan(initialHeight * 1.05);
+        await expect.poll(terrainWidth).toBeGreaterThan(initialTerrain * 1.05);
       }
-      const { standing, bending, mochi, alma, guest } = await measure();
-      initialHeight = alma.height;
+      const [standing, bending, mochi, alma, guest, width] = await Promise.all([
+        paintedFigure(maya),
+        paintedFigure(maya, 2),
+        // Only Mochi occupies the rightmost third of the upright idle cel.
+        paintedFigure(maya, 0, 0.68),
+        paintedFigure(page.locator('.resident-at-work .resident-figure img')),
+        paintedFigure(page.locator('.resident-tea-guest')),
+        terrainWidth(),
+      ]);
+      if (!zoomed) initialTerrain = width;
+      const worldCell = (originalCell * width) / initialTerrain;
+      // In the reference idle cel Maya occupies 86 of 100 painted rows and Mochi 34.
+      expect(standing.height).toBeCloseTo(0.86 * worldCell, 0);
+      expect(mochi.height).toBeCloseTo(0.34 * worldCell, 0);
+      // The leaning ferryman shares this scale inside his wider boat sprite.
+      const ferry = await page.locator('[data-actor="ferry"]').boundingBox();
+      expect(ferry!.width).toBeCloseTo(1.5 * worldCell, 0);
       expect(standing.height / alma.height).toBeGreaterThan(0.85);
       expect(standing.height / alma.height).toBeLessThan(1.1);
       expect(bending.height).toBeLessThan(0.94 * standing.height);
-      expect(mochi.height / standing.height).toBeGreaterThan(0.23);
-      expect(mochi.height / standing.height).toBeLessThan(0.36);
       expect(guest.height / alma.height).toBeGreaterThan(0.65);
       expect(guest.height / alma.height).toBeLessThan(0.94);
       for (const actor of [standing, bending, guest])

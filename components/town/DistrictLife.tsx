@@ -546,7 +546,9 @@ const Traveller = memo(function Traveller({
         left: (mirrored ? 100 - homeX : homeX) + '%',
         top: homeY + '%',
         width:
-          member.ground === 'people' ? 'var(--town-person-cell)' : width + '%',
+          typeof width === 'number'
+            ? width + '%'
+            : `calc(var(--town-person-cell) * ${member.personCellsWide ?? poses.walk.personCellsWide ?? 1})`,
       }}
     >
       <div

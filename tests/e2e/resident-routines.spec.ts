@@ -34,7 +34,10 @@ test('Riverbend neighbors work by local hour and meet Maya when they have an ord
   const meet = page.getByRole('button', {
     name: 'Meet Otis · Flour for the mill',
   });
-  const otis = meet.locator('img[src$="/resident-otis.webp"]');
+  const otis = page
+    .locator('.village-contact')
+    .filter({ has: meet })
+    .locator('img[src$="/resident-otis.webp"]');
   await expect(otis).toHaveJSProperty('naturalWidth', 400);
   await expect(routine('Hazel')).toHaveCount(0);
   await expect(routine('Otis')).toHaveCount(0);

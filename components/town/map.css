@@ -16,8 +16,11 @@
   cursor: grabbing;
 }
 .wb-map-plane {
-  /* One 100px character cell in world space. The camera scales everyone together. */
-  --town-person-cell: clamp(32px, 3.8cqw, 96px);
+  /* Maya's original framing at 1×, including its compact-screen minimum.
+     In-game zoom then magnifies her and the ground beneath her together. */
+  --town-person-cell: calc(
+    clamp(48px, 5.2cqw / var(--map-zoom, 1), 108px) * var(--map-zoom, 1)
+  );
   position: absolute;
   left: 50%;
   top: 50%;

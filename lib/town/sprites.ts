@@ -13,7 +13,10 @@ export function sprite(
   } as const;
 }
 
-export type Sprite = ReturnType<typeof sprite>;
+export type Sprite = ReturnType<typeof sprite> & {
+  /** Width in Maya-sized cells for group scenes, occupied vehicles and furniture. */
+  readonly personCellsWide?: number;
+};
 
 export type CharacterDefinition<
   Poses extends Record<string, Sprite> = Record<string, Sprite>,

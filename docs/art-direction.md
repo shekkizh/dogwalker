@@ -122,6 +122,10 @@ public/town/life/lantern-supper.webp
 
 > A single beautifully handpainted game sprite of an English village lantern supper in isometric 55-degree elevated view. A tiny outdoor communal supper table, a pair of rustic tall posts with two swooping strings of warm glowing paper lanterns, golden and peach lights, teal-and-red bunting, berry pies and small bottles on the table, three distinct tiny townsfolk happily meeting, a little copper brazier and a planter of flowers. Cohesive close vignette on a tiny soft-edged grass and cobblestone base. Rich English storybook gouache style, distinctive silhouette with lantern arch, warm twilight lighting, strong colors to read at small size. The complete vignette isolated on genuine transparent RGBA background with generous padding. No surrounding landscape or sky, no letters, signage, labels or border. This art will be both a choice illustration and an actual small game-world landmark.
 
+### Riverbend’s permanent venues
+
+The community kitchen uses a brick bread oven and an oak worktable. The lantern garden has a willow arch, a bench and a cold frame for seedlings. The map shows the visiting cast around these furnishings. Their scale is registered to Maya’s original sprite so the worktop reaches about waist height and a standing person fits beneath the arch. Both settings can share the green with a separately illustrated fair.
+
 ### Branch-line shuttle
 
 public/town/life/train.webp
