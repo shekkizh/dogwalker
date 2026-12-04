@@ -328,11 +328,14 @@
   .wb-game .wb-tools-items button {
     width: clamp(46px, 9vw, 60px);
   }
-  .wb-game:has(.wb-site-pin[data-waypoint])
+  .wb-map-plane:has(.wb-site-pin[data-waypoint], .maya-customer)
     .wb-hero:not([data-shift])
     .wb-hero-name {
     top: 100%;
     bottom: auto;
+  }
+  .wb-map-plane:has(.maya-customer) .wb-hero:not([data-shift]) .wb-hero-task {
+    top: calc(100% + 1.2em + 7px);
   }
   .wb-map-plane[data-visitor-on-left] .maya-customer {
     width: 35px;
