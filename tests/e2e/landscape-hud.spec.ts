@@ -69,6 +69,10 @@ for (const [width, height] of [
       page.locator('.maya-customer > img'),
       page.locator('.wb-hero-name'),
     );
+    await clearOf(
+      page.locator('.wb-green-marker'),
+      page.locator('.wb-hero-name'),
+    );
     await expect(page.locator('.wb-announcer')).toContainText(
       'Bea sets supper out',
     );
@@ -87,7 +91,20 @@ for (const [width, height] of [
     );
     await district.tap();
     await button('Close panel').tap();
-    await button('Zoom in').tap();
+    for (let zoom = 0; zoom < 3; zoom++) {
+      if (zoom > 0) await button('Zoom in').tap();
+      // Both world axes must scale with the map while the camera zooms.
+      const error = await page.locator('.wb-hero').evaluate((actor) => {
+        const plane = actor.closest('.wb-map-plane')!.getBoundingClientRect();
+        const feet = actor.getBoundingClientRect();
+        const { x, y } = (actor as HTMLElement).dataset;
+        return Math.hypot(
+          feet.x - (plane.x + (Number(x) / 100) * plane.width),
+          feet.y - (plane.y + (Number(y) / 100) * plane.height),
+        );
+      });
+      expect(error).toBeLessThan(1);
+    }
     await button('Center map').tap();
     await button('Storage').tap();
     await expect(

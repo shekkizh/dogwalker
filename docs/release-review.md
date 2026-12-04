@@ -22,6 +22,7 @@ An independent critic fixed eight criteria before the first edit. A 5 means the 
 - The critic harvested wheat, followed the marker to Bea, delivered in person and joined supper on the green. Iona’s marker followed her bread through the bakery to the delivery. The marker for Ravi preserved both payment choices.
 - On a fresh save, the critic found a picnic bell and a carved bird. The baseline journal could identify only the bird after reload. The revised journal displayed the illustrations and locations of both. Older saves retain their discovery count and their last recorded find.
 - The short landscape replays exposed a clipped market reply, followed by a confirmation that covered the supper marker. The final 568 × 320 replay kept Maya, Bea and the whole reply visible. Tapping the marker opened both venue choices.
+- At 1.5× zoom on a 667 × 375 screen, Maya appeared 167 pixels above her position on the road. Both movement axes now follow the map as it scales. The landscape regression measures her rendered position at 1×, 1.25× and 1.5× and allows less than one pixel of error.
 - The first production candidate transferred 205,378 bytes of opening JavaScript against the 204,800-byte limit. Loading the scent-landmark icons with the hunt brought that to 204,655 bytes. Loading the district expansion controls with the atlas left the shipping build at 204,318 bytes of opening JavaScript. The town decoded in 3.35 seconds, and the 95th-percentile pan frame took 16.8 ms.
 
 ## After Bea’s supper

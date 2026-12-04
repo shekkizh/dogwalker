@@ -328,14 +328,14 @@
   .wb-game .wb-tools-items button {
     width: clamp(46px, 9vw, 60px);
   }
-  .wb-map-plane:has(.wb-site-pin[data-waypoint], .maya-customer)
+  .wb-map-plane:has(.wb-site-pin[data-waypoint]):not(:has(.maya-customer))
     .wb-hero:not([data-shift])
+    .wb-hero-name,
+  .wb-map-plane:has(.maya-customer)
+    .wb-hero[data-phase='walking']:not([data-shift])
     .wb-hero-name {
     top: 100%;
     bottom: auto;
-  }
-  .wb-map-plane:has(.maya-customer) .wb-hero:not([data-shift]) .wb-hero-task {
-    top: calc(100% + 1.2em + 7px);
   }
   /* Keep the name on Maya's side of the exchange, regardless of text width. */
   .wb-map-plane:has(.maya-customer) .wb-hero:not([data-shift]) .wb-hero-name {
@@ -358,6 +358,19 @@
       calc(var(--visitor-space) - var(--chapter-width) - var(--wb-gutter)),
       116px
     );
+  }
+  /* On the approach, mark the meeting point above the road. Open the
+     conversation beside Maya once she reaches the resident. */
+  .wb-map-plane:has(.wb-hero[data-phase='walking']) .maya-customer {
+    width: 30px;
+    transform: translate(-50%, calc(-100% - 74px));
+  }
+  .wb-map-plane:has(.wb-hero[data-phase='walking']) .maya-customer > img {
+    width: 30px;
+    height: 30px;
+  }
+  .wb-map-plane:has(.wb-hero[data-phase='walking']) .maya-customer-speech {
+    display: none;
   }
   .wb-tools:not([data-expanded]) .wb-tools-toggle {
     white-space: nowrap;
