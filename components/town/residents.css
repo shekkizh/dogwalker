@@ -115,23 +115,46 @@
 .village-residents {
   position: absolute;
   display: flex;
-  align-items: end;
-  z-index: 81;
-  transform: translate(8px, -60%);
+  align-items: start;
+  gap: 2px;
+  width: 0;
+  margin-top: calc(-0.94 * var(--town-person-cell));
+  margin-left: max(8px, 0.65cqw);
   pointer-events: none;
+}
+.village-residents:has(> .village-contact:nth-child(2)),
+.village-residents.district-worker {
+  justify-content: center;
+  margin-left: 0;
+}
+.village-contact {
+  position: relative;
+  flex: none;
 }
 .wb-game .village-residents button {
   position: relative;
+  z-index: 82;
   display: grid;
-  place-content: end center;
+  place-content: start center;
   justify-items: center;
-  min-width: 36px;
+  min-width: max(44px, calc(0.74 * var(--town-person-cell)));
   min-height: 44px;
-  padding: 0;
+  padding: var(--town-person-cell) 0 0;
   pointer-events: auto;
   background: transparent;
   touch-action: none;
   line-height: 1;
+}
+/* Paint the figure at its road depth. Keep the contact reachable through
+   transparent margins in the larger building buttons. */
+.village-contact > :first-child {
+  position: absolute;
+  z-index: var(--resident-depth);
+  top: var(--town-person-cell);
+  left: 50%;
+  transform: translate(-50%, -100%);
+  max-width: none;
+  pointer-events: none;
 }
 .resident-figure {
   width: var(--town-person-cell);
@@ -153,6 +176,7 @@
   color: #fff6df;
   font-weight: 700;
   font-size: 10px;
+  white-space: nowrap;
 }
 .village-residents button:focus-visible > span:last-child,
 .village-residents button:hover > span:last-child {
@@ -304,14 +328,4 @@
   .wb-game:not([data-tools-open]) .green-story-content p {
     font-size: 12px;
   }
-}
-/* The figure's feet meet the lane. The nameplate sits below the ground anchor. */
-.village-residents.district-worker {
-  transform: translate(-50%, -95%);
-}
-.district-worker button > span:last-child {
-  position: absolute;
-  top: 100%;
-  left: 50%;
-  transform: translateX(-50%);
 }

@@ -64,20 +64,32 @@
   z-index: 98;
 }
 .wb-crew-name {
+  position: relative;
   list-style: none;
   display: grid;
   place-items: center;
-  min-width: 29px;
-  min-height: 25px;
+  min-width: 36px;
+  min-height: 30px;
   cursor: pointer;
   border: 1px solid #749383;
   border-radius: 5px;
   padding: 2px 4px;
   background: #284f46;
   color: #fff7df;
-  font-size: clamp(9px, 0.68cqw, 12px);
+  font-size: clamp(10px, 0.72cqw, 12px);
   line-height: 1.12;
   font-weight: 700;
+}
+@media (pointer: coarse) {
+  .wb-crew-name::before {
+    content: '';
+    position: absolute;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    left: 50%;
+    bottom: 0;
+    transform: translateX(-50%);
+  }
 }
 .wb-crew-name::-webkit-details-marker {
   display: none;

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { paintedFigure } from './painted-figure';
 import {
   applyAction,
   createTown,
@@ -42,8 +43,25 @@ test('each hometown has its own illustrated working neighbor and a local visit o
     const contact = map.getByRole('button', {
       name: new RegExp('^Meet ' + name + ' ·'),
     });
-    await expect(contact.locator('img')).toHaveJSProperty('naturalWidth', 512);
-    await expect(contact.locator('img')).toHaveCSS('animation-name', 'none');
+    const figure = map.locator('.district-worker .resident-figure img');
+    await expect(figure).toHaveJSProperty('naturalWidth', 512);
+    await expect(figure).toHaveCSS('animation-name', 'none');
+    const [worker, maya, terrainWidth] = await Promise.all([
+      paintedFigure(figure),
+      paintedFigure(map.locator('.wb-hero-frame img')),
+      map
+        .locator('.wb-map-terrain')
+        .evaluate((img) => img.getBoundingClientRect().width),
+    ]);
+    // At this camera size the original upright Maya occupies 86% of a 5.2%-wide cell.
+    expect(maya.height / terrainWidth).toBeCloseTo(0.86 * 0.052, 3);
+    if (name === 'Davy') {
+      expect(worker.height / maya.height).toBeLessThan(0.88);
+      expect(worker.height / maya.height).toBeGreaterThan(0.78);
+    } else {
+      expect(worker.height / maya.height).toBeGreaterThan(0.92);
+      expect(worker.height / maya.height).toBeLessThan(1.12);
+    }
     if (id === 2) {
       await expect(map.getByRole('button', { name: /^Meet Ravi/ })).toHaveCount(
         0,

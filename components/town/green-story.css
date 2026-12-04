@@ -337,6 +337,15 @@
     top: 100%;
     bottom: auto;
   }
+  .wb-map-plane[data-landscape='riverbend']:has(
+      .wb-site-pin[data-waypoint]
+    ):not(:has(.maya-customer))
+    .wb-hero[data-phase='idle']:not([data-shift])
+    .wb-hero-name {
+    left: calc(50% + 8px);
+    top: 22%;
+    transform: none;
+  }
   /* Keep the name on Maya's side of the exchange, regardless of text width. */
   .wb-map-plane:has(.maya-customer) .wb-hero:not([data-shift]) .wb-hero-name {
     transform: translateX(-100%);

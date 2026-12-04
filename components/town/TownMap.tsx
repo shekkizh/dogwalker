@@ -698,6 +698,9 @@ function DistrictScene({
       style: {
         left: point.x + '%',
         top: point.y + '%',
+        width:
+          art?.personCellsWide &&
+          `calc(var(--town-person-cell) * ${art.personCellsWide})`,
         zIndex: site === 'civic' ? undefined : Math.round(point.y),
       },
     };
@@ -751,7 +754,7 @@ function DistrictScene({
           gathering.active
             ? gatheringSprites[gathering.active]
             : uiSprite('orders'),
-          [layout.gathering[0] + 9.6, layout.gathering[1]],
+          [layout.gathering[0] + 12.6, layout.gathering[1] - 2.5],
           onSelectGathering,
         )
       : null;
@@ -785,7 +788,9 @@ function DistrictScene({
         ref={plane}
         className="wb-map-plane"
         data-landscape={art}
-        style={width ? { width, height } : {}}
+        style={
+          width ? ({ width, height, '--map-zoom': zoom } as CSSProperties) : {}
+        }
       >
         {waypoint && (
           <span className="wb-sr" id={waypointId}>
@@ -913,29 +918,38 @@ function DistrictScene({
           <div
             className="village-residents district-worker"
             data-spawn={neighbor.key}
-            style={{
-              left: mirrorX(neighbor.point[0]) + '%',
-              top: neighbor.point[1] + '%',
-            }}
+            style={
+              {
+                left: mirrorX(neighbor.point[0]) + '%',
+                top: neighbor.point[1] + '%',
+                '--resident-depth': Math.round(neighbor.point[1]) + 1,
+              } as CSSProperties
+            }
           >
-            <button
-              {...mapControls}
-              type="button"
-              aria-label={`Meet ${neighbor.name} · ${neighbor.trade}`}
-              onFocus={(event) =>
-                focusPoint(event, mirrorX(neighbor.point[0]), neighbor.point[1])
-              }
-              onClick={(event) => {
-                if (!suppressClick.current || event.detail === 0)
-                  onMeetNeighbor();
-              }}
-            >
+            <div className="village-contact">
               <ResidentFigure
                 resident={neighbor.name}
                 definition={neighbor.definition}
               />
-              <span>{neighbor.name}</span>
-            </button>
+              <button
+                {...mapControls}
+                type="button"
+                aria-label={`Meet ${neighbor.name} · ${neighbor.trade}`}
+                onFocus={(event) =>
+                  focusPoint(
+                    event,
+                    mirrorX(neighbor.point[0]),
+                    neighbor.point[1],
+                  )
+                }
+                onClick={(event) => {
+                  if (!suppressClick.current || event.detail === 0)
+                    onMeetNeighbor();
+                }}
+              >
+                <span>{neighbor.name}</span>
+              </button>
+            </div>
           </div>
         )}
         {Array.from(residentsAtSite, ([site, people]) => {
@@ -944,7 +958,13 @@ function DistrictScene({
             <div
               className="village-residents"
               key={site}
-              style={{ left: mirrorX(x) + '%', top: y + '%' }}
+              style={
+                {
+                  left: mirrorX(x) + '%',
+                  top: y + '%',
+                  '--resident-depth': Math.round(y) + 1,
+                } as CSSProperties
+              }
             >
               {people
                 .filter(
@@ -969,31 +989,36 @@ function DistrictScene({
                       ? waypoint
                       : null;
                   return (
-                    <button
-                      {...mapControls}
+                    <div
+                      className="village-contact"
                       key={person.key}
                       data-spawn={person.key}
-                      type="button"
-                      aria-label={`Meet ${person.resident} · ${person.topic}`}
-                      aria-describedby={delivery ? waypointId : undefined}
-                      onFocus={(event) => focusPoint(event, mirrorX(x), y)}
-                      onClick={(event) => {
-                        if (suppressClick.current && event.detail !== 0) return;
-                        if (slot !== undefined) onMeetResident(slot);
-                        else if (person.visit !== undefined)
-                          onVisitLocal(person.visit);
-                        else onMeetHost();
-                      }}
                     >
                       <ResidentFigure
                         resident={person.resident}
                         definition={person.definition}
                       />
-                      <span data-waypoint={delivery ? true : undefined}>
-                        {delivery && <TownArt name={delivery.good} />}
-                        {person.resident}
-                      </span>
-                    </button>
+                      <button
+                        {...mapControls}
+                        type="button"
+                        aria-label={`Meet ${person.resident} · ${person.topic}`}
+                        aria-describedby={delivery ? waypointId : undefined}
+                        onFocus={(event) => focusPoint(event, mirrorX(x), y)}
+                        onClick={(event) => {
+                          if (suppressClick.current && event.detail !== 0)
+                            return;
+                          if (slot !== undefined) onMeetResident(slot);
+                          else if (person.visit !== undefined)
+                            onVisitLocal(person.visit);
+                          else onMeetHost();
+                        }}
+                      >
+                        <span data-waypoint={delivery ? true : undefined}>
+                          {delivery && <TownArt name={delivery.good} />}
+                          {person.resident}
+                        </span>
+                      </button>
+                    </div>
                   );
                 })}
             </div>
