@@ -65,6 +65,10 @@ for (const [width, height] of [
     await clearOf(story, speech);
     await clearOf(speech, maya);
     await clearOf(speech, page.locator('.wb-hero-name'));
+    await clearOf(
+      page.locator('.maya-customer > img'),
+      page.locator('.wb-hero-name'),
+    );
     await expect(page.locator('.wb-announcer')).toContainText(
       'Bea sets supper out',
     );

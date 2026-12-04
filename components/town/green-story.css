@@ -337,6 +337,15 @@
   .wb-map-plane:has(.maya-customer) .wb-hero:not([data-shift]) .wb-hero-task {
     top: calc(100% + 1.2em + 7px);
   }
+  /* Keep the name on Maya's side of the exchange, regardless of text width. */
+  .wb-map-plane:has(.maya-customer) .wb-hero:not([data-shift]) .wb-hero-name {
+    transform: translateX(-100%);
+  }
+  .wb-map-plane[data-visitor-on-left]:has(.maya-customer)
+    .wb-hero:not([data-shift])
+    .wb-hero-name {
+    transform: none;
+  }
   .wb-map-plane[data-visitor-on-left] .maya-customer {
     width: 35px;
   }
