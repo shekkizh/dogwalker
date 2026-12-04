@@ -1,6 +1,7 @@
 'use client';
 
-import Image from 'next/image';
+import { SpriteImage } from './SpriteImage';
+import type { Sprite } from '@/lib/town/sprites';
 import { ArrowRight, BookOpen } from 'lucide-react';
 import {
   type CommonsChoice,
@@ -14,11 +15,11 @@ import './commons-view.css';
 const projects: readonly CommonsKind[] = ['kitchen', 'garden'];
 const choices: readonly CommonsChoice[] = [0, 1];
 
-function GreenArt({ src }: { src: string }) {
+function GreenArt({ sprite }: { sprite: Sprite }) {
   return (
-    <Image
+    <SpriteImage
       className="commons-art"
-      src={src}
+      sprite={sprite}
       width={112}
       height={105}
       unoptimized
@@ -88,7 +89,7 @@ export function CommonsView({
     return (
       <div className="commons-view">
         <section className="commons-place">
-          <GreenArt src={chapter.art} />
+          <GreenArt sprite={chapter.art} />
           <div>
             <h3>{chapter.occasion}</h3>
             <p>{chapter.invited}</p>
@@ -125,7 +126,7 @@ export function CommonsView({
             const project = chapter.venues[kind];
             return (
               <article className="commons-place" key={kind}>
-                <GreenArt src={project.art} />
+                <GreenArt sprite={project.art} />
                 <div>
                   <h3>{project.name}</h3>
                   <p>{project.description}</p>
@@ -164,7 +165,7 @@ export function CommonsView({
       {complete ? (
         <section className="commons-return" aria-label={work.title}>
           <div className="commons-place">
-            <GreenArt src={project.art} />
+            <GreenArt sprite={project.art} />
             <div>
               <h3>{work.title}</h3>
               <p>{work.detail}</p>
@@ -208,7 +209,7 @@ export function CommonsView({
             className="commons-place"
             aria-label={scene ? 'Latest visit' : 'Welcome'}
           >
-            <GreenArt src={project.art} />
+            <GreenArt sprite={project.art} />
             <div>
               <h3>{scene ? scene.label : project.host}</h3>
               <p>{scene ? scene.memory : project.welcome}</p>

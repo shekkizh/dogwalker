@@ -36,7 +36,7 @@ import {
   upgradeCost,
   workshop,
 } from './town-state.ts';
-import { journalAction, progressOuting } from './maya-journal.ts';
+import { journalAction, progressOuting } from './journal-actions.ts';
 import {
   REGIONAL_WORKS,
   WORK_STOCK,
@@ -47,9 +47,10 @@ import {
   nextRegion,
   regionalProgress,
 } from './region.ts';
-import { changeCrew, civicGrantDue, mayaReservedFor } from './crew.ts';
+import { civicGrantDue, mayaReservedFor } from './crew.ts';
+import { changeCrew } from './crew-actions.ts';
 import { getCivicProject } from './civic.ts';
-import { changeCommons } from './commons.ts';
+import { changeCommons } from './commons-actions.ts';
 import { finishTrail } from './mochi-trail.ts';
 import {
   getResidentRequest,

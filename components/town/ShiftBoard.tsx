@@ -1,7 +1,8 @@
 'use client';
 
 import { useId, useState } from 'react';
-import Image from 'next/image';
+import { crewCharacters } from '@/lib/town/characters';
+import { SpriteImage } from './SpriteImage';
 import {
   ArrowRight,
   Check,
@@ -17,6 +18,7 @@ import { getCrewBoard, type CrewAction, type WorkerId } from '@/lib/town/crew';
 import { type Good, type Town } from '@/lib/town/simulation';
 import { TownArt } from './TownArt';
 import { CrewCouncil } from './CrewCouncil';
+import { workerDescriptions, requestDescriptions } from './crew-descriptions';
 import './shift-board.css';
 
 type Board = ReturnType<typeof getCrewBoard>;
@@ -52,20 +54,14 @@ function CrewRoster({
         return (
           <article key={id} className="shift-hire" aria-label={person.name}>
             <span className="shift-sprite" aria-hidden="true">
-              <Image
-                unoptimized
-                src={`/town/life/crew-${id}.webp`}
-                width={400}
-                height={100}
-                alt=""
-              />
+              <SpriteImage sprite={crewCharacters[id].poses.walk} />
             </span>
             <div className="shift-hire-body">
               <h4>{person.name}</h4>
               <small>
                 {person.specialty} · {person.wage} coins per request
               </small>
-              <p>{person.detail}</p>
+              <p>{workerDescriptions[person.id]}</p>
               <p className="shift-availability">
                 <Clock3 size={13} />
                 Today · {person.availability}
@@ -123,7 +119,7 @@ function RequestCard({
     working = job.status === 'working';
   const estimated = option ? board.bell + option.duration : 0;
   const time = dayTimes[estimated] ?? 'after closing';
-  const required = Object.entries(job.stock);
+  const required = Object.entries(job.stock) as [Good, number][];
   return (
     <article
       className="shift-request"
@@ -148,7 +144,9 @@ function RequestCard({
           By {dayTimes[job.due]}
         </span>
       </div>
-      {(open || working) && <p className="shift-description">{job.detail}</p>}
+      {(open || working) && (
+        <p className="shift-description">{requestDescriptions[job.kind]}</p>
+      )}
       {open && (
         <>
           <div className="shift-terms" id={`${titleId}-terms`}>
@@ -167,7 +165,7 @@ function RequestCard({
               <span
                 key={good}
                 className={
-                  !job.pantryCovers && inventory[good as Good] < quantity
+                  !job.pantryCovers && inventory[good] < quantity
                     ? 'shift-short'
                     : ''
                 }
@@ -175,7 +173,7 @@ function RequestCard({
                 <TownArt name={good} />
                 {job.pantryCovers ? 'Pantry supplies' : 'Uses'} {quantity}{' '}
                 {good === 'apples' && quantity === 1 ? 'apple' : good}
-                {!job.pantryCovers && ` · ${inventory[good as Good]} in stock`}
+                {!job.pantryCovers && ` · ${inventory[good]} in stock`}
               </span>
             ))}
           </div>

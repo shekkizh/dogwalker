@@ -10,7 +10,8 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import Image from 'next/image';
+import { findSprite } from '@/lib/town/town-art-assets';
+import { SpriteImage } from './SpriteImage';
 import {
   ArrowRight,
   BookOpen,
@@ -59,13 +60,15 @@ import {
   type TradeStop,
 } from '@/lib/town/town-state';
 import { getResidentRequest, isIonasFerry } from '@/lib/town/resident-requests';
+import { districtNeighbor } from '@/lib/town/district-neighbors';
+import { GUIDE_KEY } from '@/lib/town/save-keys';
 import { useTown } from '@/lib/town/use-town';
 import { createTownSound, type TownSoundCue } from '@/lib/town/sound';
 import TownMap, { type StoryWaypoint } from './TownMap';
 import { Feedback, TownSheet as Sheet } from './TownSheet';
 import type { OrderControls, OrderStep, SupplyStep } from './ResidentOrders';
 import { ResidentSpeech } from './ResidentSpeech';
-import { GatheringArt, ResidentPortrait, TownArt as Art } from './TownArt';
+import { GatheringArt, TownArt as Art } from './TownArt';
 import { useReturnVisit } from '@/lib/town/use-return-visit';
 import type { RegionalGoal } from './RegionalAtlas';
 import { GreenStory } from './GreenStory';
@@ -75,7 +78,10 @@ import {
   type CommonsKind,
 } from '@/lib/town/commons';
 import { TrailLandmark } from './TrailLandmark';
-import { getMayaJournal, type MayaJournalStep } from '@/lib/town/maya-journal';
+import {
+  getJournalRoutes,
+  type MayaJournalStep,
+} from '@/lib/town/maya-journal';
 import { getCrewBoard, mayaReservedFor } from '@/lib/town/crew';
 import { heroJob } from '@/lib/town/hero-jobs';
 import { heroSitePoint } from '@/lib/town/hero-spots';
@@ -109,6 +115,7 @@ type Section =
   | 'invitation'
   | 'crew'
   | 'ferry'
+  | 'neighbor'
   | 'journal';
 const PinnedOrder = lazy(() =>
   import('./ResidentOrders').then(({ PinnedOrder }) => ({
@@ -182,6 +189,11 @@ const GatheringView = lazy(() =>
   })),
 );
 const TownSettings = lazy(() => import('./TownSettings'));
+const NeighborhoodVisit = lazy(() =>
+  import('./NeighborhoodVisit').then(({ NeighborhoodVisit }) => ({
+    default: NeighborhoodVisit,
+  })),
+);
 const MayaJournal = lazy(() =>
   import('./MayaJournal').then(({ MayaJournal }) => ({ default: MayaJournal })),
 );
@@ -284,11 +296,9 @@ function StepButton({
   );
 }
 
-const guideStorageKey = 'willowbrook-current-guide';
-
 function readGuide() {
   try {
-    return sessionStorage.getItem(guideStorageKey);
+    return sessionStorage.getItem(GUIDE_KEY);
   } catch {
     return null;
   }
@@ -301,7 +311,7 @@ function orderGuide(generation: number, order: Order) {
 }
 
 function TownGame() {
-  const { town, ready, now, perform, restore, saveWarning } = useTown();
+  const { town, ready, now, perform, restore, reset, saveWarning } = useTown();
   const away = useReturnVisit(ready, town.generation);
   const [section, setSection] = useState<Section | null>(null);
   const [ferryReturn, setFerryReturn] = useState<Section | null>(null);
@@ -385,9 +395,14 @@ function TownGame() {
 
   const audio = useRef<ReturnType<typeof createTownSound> | null>(null);
   const district = town.districts[town.activeDistrict];
+  const neighbor = districtNeighbor(district.id);
   const crew = useMemo(() => getCrewBoard(town), [town]);
   const mayaAssignment = crew.workers[0].assignment;
-  const journal = useMemo(() => getMayaJournal(town), [town]);
+  const showVenueOutings = section === 'commons';
+  const journal = useMemo(
+    () => getJournalRoutes(town, showVenueOutings),
+    [town, showVenueOutings],
+  );
   const trail = useMemo(() => mochiTrail(town), [town]);
   const hunting =
     trailHunt?.district === district.id &&
@@ -475,8 +490,8 @@ function TownGame() {
   useEffect(() => {
     if (!ready) return;
     try {
-      if (currentGuide) sessionStorage.setItem(guideStorageKey, currentGuide);
-      else sessionStorage.removeItem(guideStorageKey);
+      if (currentGuide) sessionStorage.setItem(GUIDE_KEY, currentGuide);
+      else sessionStorage.removeItem(GUIDE_KEY);
     } catch {
       // The in-memory selection still works when browser storage is unavailable.
     }
@@ -607,6 +622,36 @@ function TownGame() {
       current.command.district === town.activeDistrict
     )
       current.finish();
+  }
+
+  function meetNeighbor() {
+    if (neighbor)
+      beginTrip(
+        {
+          point: neighbor.point,
+          activity: 'walk',
+          label: `Meeting ${neighbor.name}`,
+          atSite: true,
+        },
+        () => show('neighbor'),
+      );
+  }
+
+  function visitGreenHost() {
+    const host = commons.place
+      ? commons.chapter.venues[commons.place.kind].host
+      : commons.chapter.host;
+    beginTrip(
+      {
+        point: heroSitePoint(district.terrain, district.id, 'gathering'),
+        activity: 'celebrate',
+        label: `Meeting ${host}`,
+        destination: commons.chapter.occasion,
+        greenGuest: host,
+        atSite: true,
+      },
+      () => show('commons'),
+    );
   }
 
   function walkTo(point: GroundPoint) {
@@ -1262,6 +1307,7 @@ function TownGame() {
 
   // A restore in another tab can withdraw a passage while its sheet is open.
   if (section === 'ferry' && !town.journal.ferry) setSection(ferryReturn);
+  if (section === 'neighbor' && !neighbor) setSection(null);
 
   if (!ready) {
     return (
@@ -1361,23 +1407,8 @@ function TownGame() {
             setGreenFolded(false);
             visitGreen(choice);
           }}
-          onMeetHost={() =>
-            beginTrip(
-              {
-                point: heroSitePoint(
-                  district.terrain,
-                  district.id,
-                  'gathering',
-                ),
-                activity: 'celebrate',
-                label: `Meeting ${commons.chapter.host}`,
-                destination: commons.chapter.occasion,
-                greenGuest: commons.chapter.host,
-                atSite: true,
-              },
-              () => show('commons'),
-            )
-          }
+          onMeetHost={visitGreenHost}
+          onMeetNeighbor={meetNeighbor}
           onSelectTrade={() => show('charter')}
           onSelectRegion={() => show('region')}
           onSelectGathering={() => show('gathering')}
@@ -1711,11 +1742,7 @@ function TownGame() {
               disabled={unavailable}
               aria-label="Village board"
             >
-              <span className="board-faces" aria-hidden="true">
-                {orders.slice(0, 2).map((order) => (
-                  <ResidentPortrait key={order.id} resident={order.resident} />
-                ))}
-              </span>
+              <Art name="orders" className="board-envelope" />
               Village board
             </button>
           )}
@@ -1939,6 +1966,7 @@ function TownGame() {
                   sound={sound}
                   onPin={pinOrder}
                   controls={orderControls}
+                  onMeetLocal={neighbor ? meetNeighbor : visitGreenHost}
                 />
                 {!tradeBoard && (
                   <CharterSummary
@@ -2191,6 +2219,16 @@ function TownGame() {
             />
           </Sheet>
         )}
+        {section === 'neighbor' && neighbor && (
+          <Suspense fallback={null}>
+            <NeighborhoodVisit
+              person={neighbor}
+              district={district.id}
+              close={close}
+              visitGreen={visitGreenHost}
+            />
+          </Suspense>
+        )}
         {section === 'journal' && (
           <Sheet
             title="Maya’s journal"
@@ -2200,7 +2238,7 @@ function TownGame() {
           >
             <Suspense fallback={<output>Opening Maya’s journal…</output>}>
               <MayaJournal
-                journal={journal}
+                town={town}
                 trailRecord={town.trail}
                 trailRemaining={trail.remaining}
                 onHunt={startHunt}
@@ -2233,6 +2271,7 @@ function TownGame() {
             close={close}
           >
             <TownSettings
+              reset={reset}
               town={town}
               restore={restore}
               sound={sound}
@@ -2252,12 +2291,11 @@ function TownGame() {
               className={`wb-toast${toast.ok ? '' : ' wb-toast-error'}`}
             >
               {toast.find ? (
-                <Image
-                  unoptimized
+                <SpriteImage
                   width={38}
                   height={38}
                   alt=""
-                  src={`/town/finds/${toast.find}.webp`}
+                  sprite={findSprite(toast.find)}
                 />
               ) : toast.ok ? (
                 <Check size={15} />

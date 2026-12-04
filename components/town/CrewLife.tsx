@@ -1,7 +1,9 @@
 'use client';
 
-import Image from 'next/image';
 import { memo, useLayoutEffect, useRef } from 'react';
+import { SpriteImage } from './SpriteImage';
+import { crewCharacters } from '@/lib/town/characters';
+import { spawnCharacter } from '@/lib/town/sprites';
 import type { getCrewBoard } from '@/lib/town/crew';
 import { crewSiteTarget } from '@/lib/town/hero-jobs';
 import { planHeroRoute, sampleHeroRoute } from '@/lib/town/hero-route';
@@ -15,6 +17,7 @@ type Assignment = ReturnType<typeof getCrewBoard>['jobs'][number];
 
 function Neighbor({
   id,
+  definition,
   name,
   job,
   target,
@@ -23,6 +26,7 @@ function Neighbor({
   still,
 }: {
   id: NeighborId;
+  definition: (typeof crewCharacters)[NeighborId];
   name: string;
   job?: Assignment;
   target: Point;
@@ -92,24 +96,14 @@ function Neighbor({
     >
       <div className="wb-crew-figure">
         <div className="wb-crew-film">
-          <Image
+          <SpriteImage
             className="wb-crew-walk"
-            unoptimized
-            src={'/town/life/crew-' + id + '.webp'}
-            alt=""
-            width={400}
-            height={100}
-            draggable={false}
+            sprite={definition.poses.walk}
           />
           {job && !job.weatherHold && (
-            <Image
+            <SpriteImage
               className="wb-crew-work"
-              unoptimized
-              src={'/town/life/crew-' + id + '-work.webp'}
-              alt=""
-              width={400}
-              height={100}
-              draggable={false}
+              sprite={definition.poses.work}
             />
           )}
         </div>
@@ -161,7 +155,14 @@ export default memo(function CrewLife({
     );
     const site = job ? crewSiteTarget(town, job.site) : homes[worker.id];
     const point = heroSitePoint(terrain, 0, site);
-    return [{ id: worker.id, name: worker.name, job, point }];
+    return [
+      spawnCharacter(crewCharacters[worker.id], worker.id, {
+        id: worker.id,
+        name: worker.name,
+        job,
+        point,
+      }),
+    ];
   });
   return cast.map((person) => {
     // Form a group at shared sites, leaving the center of the approach for Maya.
@@ -171,8 +172,9 @@ export default memo(function CrewLife({
       neighbors.length === 1 ? 2.8 : (slot - (neighbors.length - 1) / 2) * 4.6;
     return (
       <Neighbor
-        key={person.id}
+        key={person.key}
         id={person.id}
+        definition={person.definition}
         name={person.name}
         job={person.job}
         target={[

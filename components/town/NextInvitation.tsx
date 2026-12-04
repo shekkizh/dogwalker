@@ -1,12 +1,12 @@
 import { ArrowRight, ChevronDown, ChevronUp, Mail } from 'lucide-react';
-import Image from 'next/image';
 import { useEffect, useMemo } from 'react';
 import { getCommons } from '@/lib/town/commons';
 import {
   DISTRICT_CHAPTERS,
   type GreenVenue,
 } from '@/lib/town/commons-chapters';
-import { terrainArt } from '@/lib/town/landscape';
+import { SpriteImage } from './SpriteImage';
+import { terrainSprite } from '@/lib/town/landscape';
 import {
   canAfford,
   districtName,
@@ -140,12 +140,12 @@ export default function NextInvitation({
         ) : (
           <div className="green-story-content">
             <div className="green-story-heading">
-              <Image
+              <SpriteImage
                 unoptimized
                 width={42}
                 height={42}
                 alt=""
-                src={venue.art}
+                sprite={venue.art}
               />
               <div>
                 <small>
@@ -201,12 +201,11 @@ export default function NextInvitation({
           close={onClose}
         >
           <div className="village-letter">
-            <Image
+            <SpriteImage
               alt=""
               width={480}
               height={162}
-              unoptimized
-              src={`/town/atlas/${terrainArt(destination.terrain)}.webp`}
+              sprite={terrainSprite(destination.terrain, 'atlas')}
             />
             <h3>{place}</h3>
             <p>{destination.introduction}</p>

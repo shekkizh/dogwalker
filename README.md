@@ -6,6 +6,8 @@ Tap a named resident on the map or open the **Village board** to pick a request.
 
 Each new district tells a local story. A beekeeper and kite maker share the valley, a net mender and potter work the coast, a signal keeper and fiddler meet at the railway, and a cartographer and dyer follow the river. What you choose to build changes their visits and the gift they leave when both have come.
 
+The first eight districts each have a working neighbor you can visit. Look for Etta weaving baskets in Riverbend or Davy checking his crab pot in Willow Hollow. Each signs a notice at the top of their own Village board. Requests shared across Willowbrook appear below it.
+
 ## Playing
 
 - Tap a path to walk Maya and Mochi there. Select a ripe crop or choose a job and Maya walks to the site, works, then collects or spends the goods. You can cancel a job while she’s on the way. Fields, orchards and dairies restart after collection. The bakery uses wheat and the creamery uses milk.
@@ -22,6 +24,8 @@ Each new district tells a local story. A beekeeper and kite maker share the vall
 - Drag the map or use the zoom controls. With a map control focused, **WASD** walks Maya and the arrow keys pan. Keys **1–5** open the town tools and **6** opens crew shifts. **Escape** closes a panel.
 
 The town saves to this browser after each action. In Settings, players can export a town file or sign in to keep a cloud backup. Choose **Back up this town** on the first device. On another device, sign in, select **Review cloud town**, and confirm the restore. The game keeps the previous local town under **Town save**. Signing out leaves the local town open. Farm production uses real-world time, including time spent away. A completed batch waits for collection.
+
+To start again in Riverbend, open **Settings → Town save → Reset town** and confirm **Erase local town**. This clears progress and recovery copies across open Willowbrook tabs in this browser. It preserves your account, cloud backup, exported files, and sound and motion settings.
 
 ## Running locally
 
@@ -56,3 +60,23 @@ npm run test:e2e
 The unit tests cover the economy, regional campaigns, route variety and save recovery. Playwright plays through production, expansion, trade and journal outings. It checks narrow-screen controls, animation timing and conflicts between browser tabs. Set `WILLOWBROOK_E2E_PRODUCTION=1` after building to exercise the production bundle locally. Set `WILLOWBROOK_LIFE_SOAK=1` for the longer movement check and `WILLOWBROOK_PERF=1` for constrained-phone load and touch-pan measurements in Chromium. The CI workflow installs Chromium with its system dependencies on Linux.
 
 The town artwork ships as local WebP assets and the town synthesizes its sound cues in the browser. Source prompts and interface atlas specifications are in [the art notes](docs/art-direction.md).
+
+## Creating sprites and placing characters
+
+Paint each pose on equal-sized transparent cels. Keep the feet or waterline at the same height in every cel. Pack the frames in playback order with `npm run sprite:pack -- public/town/life/my-worker.webp frame-1.png frame-2.png frame-3.png frame-4.png`. The command writes a lossless WebP strip and reports its frame count and native cel dimensions.
+
+`sprite` describes the painted strip. `defineCharacter` gives a character its poses. A spawn has a stable key and its own placement, so two characters can use the same painting and move independently. For example, both sheep in Clover Meadow share a walk cycle and graze at different stops.
+
+```ts
+import { defineCharacter, spawnCharacter, sprite } from './lib/town/sprites.ts';
+
+const worker = defineCharacter('my-worker', {
+  work: sprite('life/my-worker', 4, 100, 100),
+});
+const atMarket = spawnCharacter(worker, 'market:west-stall', { point: [31, 48] });
+const atStation = spawnCharacter(worker, 'station:platform', { point: [62, 37] });
+```
+
+For a new named local, add a household to `lib/town/district-neighbors.ts`, its working strip and portrait under `public/town/neighbors`, and its signed notice and greeting in `NeighborhoodVisit.tsx`. The board and map use that same character. To place a roaming actor, add its definition and route to `lib/town/ambient-cast.ts`. The district renderer mounts each returned spawn by its key. Its controllers handle footsteps, wingbeats, perching and reduced motion. Maya and Mochi share one controllable spawn because their animations are painted together.
+
+Scenery uses the same sprite format. The building catalog supplies both the map and the building panels. A plot keeps its placement key as it changes from furrows to seedlings to ripe wheat. Terrain paintings and atlas thumbnails share a landscape definition.

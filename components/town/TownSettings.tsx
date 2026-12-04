@@ -13,6 +13,7 @@ type Props = ComponentProps<typeof SaveTransfer> & {
 export default function TownSettings({
   town,
   restore,
+  reset,
   sound,
   motion,
   preference,
@@ -52,7 +53,7 @@ export default function TownSettings({
           <i />
         </button>
       </div>
-      <SaveTransfer town={town} restore={restore} />
+      <SaveTransfer town={town} restore={restore} reset={reset} />
       <PlayerAccount town={town} restore={restore} focusOnOpen={focusAccount} />
       <div className="wb-guide">
         <h3>Playing Willowbrook</h3>

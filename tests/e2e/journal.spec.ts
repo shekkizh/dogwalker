@@ -1,5 +1,39 @@
 import { test, expect } from '@playwright/test';
 
+test('a missing satchel emblem keeps the worn keepsake and reloads its artwork', async ({
+  page,
+}) => {
+  const { createTown } = await import('../../lib/town/simulation');
+  const town = createTown(Date.now());
+  town.journal.completed = 1;
+  town.journal.attempts = 1;
+  town.journal.ranks.wheat = 1;
+  town.journal.wearing = 'wheat';
+  await page.addInitScript((raw) => {
+    if (!localStorage.getItem('willowbrook-town-v1'))
+      localStorage.setItem('willowbrook-town-v1', raw);
+  }, JSON.stringify(town));
+  const emblem = '**/KeepsakeEmblem*';
+  await page.route(emblem, (route) => route.abort('failed'));
+  const failed = page.waitForEvent('requestfailed', {
+    predicate: (request) => request.url().includes('/KeepsakeEmblem'),
+  });
+  await page.goto('/');
+  await failed;
+  const maya = page.locator('[data-actor="maya"]');
+  const charm = maya.locator('.wb-hero-charm svg');
+  await expect(maya).toHaveAccessibleName(/wearing Golden wheat pin/);
+  await expect(charm).toHaveClass(/paw-print/);
+  await page.getByRole('button', { name: 'Harvest 3 wheat' }).click();
+  await expect(
+    page.getByRole('button', { name: 'Bring wheat to Bea' }),
+  ).toBeEnabled();
+  await page.unroute(emblem);
+  await page.reload();
+  await expect(charm).toHaveClass(/wheat/);
+  await expect(maya).toHaveAttribute('data-keepsake', 'wheat');
+});
+
 test('Windfall finishes on the same town map when Mochi tracks the scent', async ({
   page,
 }) => {

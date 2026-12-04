@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-const visitKey = 'willowbrook-last-visit';
+import { VISIT_KEY, wasReset } from './save-keys';
 const hour = 60 * 60 * 1000;
 
 interface Visit {
@@ -18,8 +18,9 @@ export function useReturnVisit(ready: boolean, generation: number) {
     if (!ready) return;
     function remember() {
       try {
+        if (wasReset(localStorage, generation)) return;
         const visit: Visit = { generation, at: Date.now() };
-        localStorage.setItem(visitKey, JSON.stringify(visit));
+        localStorage.setItem(VISIT_KEY, JSON.stringify(visit));
       } catch {
         // The atlas still shows current harvests when storage is unavailable.
       }
@@ -28,7 +29,7 @@ export function useReturnVisit(ready: boolean, generation: number) {
       if (document.hidden) return;
       try {
         const previous: Visit | null = JSON.parse(
-          localStorage.getItem(visitKey) ?? 'null',
+          localStorage.getItem(VISIT_KEY) ?? 'null',
         );
         if (
           previous?.generation === generation &&

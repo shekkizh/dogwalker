@@ -12,10 +12,22 @@ import {
   useState,
   type CSSProperties,
   type FocusEvent,
+  type MouseEvent,
   type PointerEvent,
   type KeyboardEvent,
 } from 'react';
-import NextImage from 'next/image';
+import { uiSprite } from '@/lib/town/town-art-assets';
+import { spawnAsset, type Sprite } from '@/lib/town/sprites';
+import { SpriteImage } from './SpriteImage';
+import { spawnResident } from '@/lib/town/characters';
+import {
+  buildingSprite,
+  civicSprite,
+  freightPlatform,
+  gatheringSprites,
+  serviceSprites,
+  spawnPlot,
+} from '@/lib/town/scenery';
 import { Hammer, Landmark, Plus } from 'lucide-react';
 import {
   BUILDINGS,
@@ -26,13 +38,12 @@ import {
   REGIONAL_WORKS,
   currentCycleDuration,
   irrigationBonus,
-  type District,
   type Good,
-  type Plot,
   type Town,
 } from '@/lib/town/town-state';
+import { districtNeighbor } from '@/lib/town/district-neighbors';
 import { mapResidents } from '@/lib/town/map-residents';
-import { terrainArt } from '@/lib/town/landscape';
+import { terrainArt, terrainSprite } from '@/lib/town/landscape';
 import { getCommons, type CommonsChoice } from '@/lib/town/commons';
 import { CommonsSite, PathLantern } from './CommonsSite';
 import { DistrictLife } from './DistrictLife';
@@ -41,8 +52,6 @@ import { crewJobActivity, crewSiteTarget } from '@/lib/town/hero-jobs';
 import { MayaAvatar } from './MayaAvatar';
 import { TrailLandmark } from './TrailLandmark';
 import {
-  civicArt,
-  GatheringArt,
   ResidentPortrait,
   ResidentFigure,
   RiverbendRoutine,
@@ -179,6 +188,7 @@ interface Props {
   onSelectCommons: () => void;
   onVisitLocal: (choice: CommonsChoice) => void;
   onMeetHost: () => void;
+  onMeetNeighbor: () => void;
   onSelectTrade: () => void;
   onSelectRegion: () => void;
   harvestReward?: {
@@ -189,18 +199,6 @@ interface Props {
     amount: number;
     cargo?: number;
   } | null;
-}
-
-function spriteFor(plot: Plot | null, now: number, district: District) {
-  if (!plot) return 'clearing';
-  const remaining = (plot.readyAt ?? 0) - now;
-  if (remaining > 0 && plot.kind === 'field') {
-    return remaining > currentCycleDuration(plot, district) * 0.65
-      ? 'furrows'
-      : 'seedlings';
-  }
-  if (remaining > 0 && plot.kind === 'orchard') return 'green-orchard';
-  return plot.kind;
 }
 
 function limit(value: number, bound: number) {
@@ -214,19 +212,16 @@ export default function TownMap(props: Props) {
   const target = props.districtIndex;
   const sceneIndex = props.town.districts[displayed] ? displayed : target;
   const traveling = sceneIndex !== target;
-  const targetArt = terrainArt(props.town.districts[target]?.terrain ?? 0);
   const failed = failedDistrict === target;
   const [retry, setRetry] = useState({ district: -1, attempt: 0 });
-  const terrainUrl = (artName: string, id: number) =>
-    '/town/' +
-    artName +
-    '.webp' +
-    (id === retry.district ? '?retry=' + retry.attempt : '');
-  const targetUrl = terrainUrl(targetArt, target);
-  const sceneUrl = terrainUrl(
-    terrainArt(props.town.districts[sceneIndex].terrain),
-    sceneIndex,
-  );
+  const mapImage = (id: number) =>
+    terrainSprite(
+      props.town.districts[id]?.terrain ?? 0,
+      'map',
+      id === retry.district ? retry.attempt : 0,
+    );
+  const sceneImage = mapImage(sceneIndex);
+  const targetUrl = traveling ? mapImage(target).src : sceneImage.src;
   useEffect(() => {
     if (!traveling) return;
     let current = true;
@@ -259,7 +254,7 @@ export default function TownMap(props: Props) {
         <DistrictScene
           {...props}
           districtIndex={sceneIndex}
-          terrainUrl={sceneUrl}
+          terrainImage={sceneImage}
           onTerrainError={() => setFailedDistrict(sceneIndex)}
           focusedPlot={traveling ? null : props.focusedPlot}
           focusedWork={traveling ? null : props.focusedWork}
@@ -322,13 +317,14 @@ function DistrictScene({
   onSelectCommons,
   onVisitLocal,
   onMeetHost,
+  onMeetNeighbor,
   onMeetResident,
   onSelectTrade,
   onSelectRegion,
   harvestReward,
-  terrainUrl,
+  terrainImage,
   onTerrainError,
-}: Props & { terrainUrl: string; onTerrainError: () => void }) {
+}: Props & { terrainImage: Sprite; onTerrainError: () => void }) {
   const host = useRef<HTMLElement>(null);
   const waypointId = useId();
   const plane = useRef<HTMLDivElement>(null);
@@ -354,6 +350,7 @@ function DistrictScene({
   const art = terrainArt(terrain);
   const layout = landscapes[terrain];
   const commons = getCommons(town, districtIndex);
+  const neighbor = districtNeighbor(districtIndex);
   const placeKind = commons.place?.kind;
   const previousGreen = useRef({ district: districtIndex, kind: placeKind });
   const mirrored = Math.floor(districtIndex / 3) % 2 === 1;
@@ -391,6 +388,21 @@ function DistrictScene({
       : customer && commandHere
         ? commandHere.point
         : market;
+  const customerSpawn =
+    customer &&
+    (commandHere?.activity === 'deliver' || handoff?.district === districtIndex)
+      ? spawnResident(customer, districtIndex + ':handoff:' + customer, {
+          name: customer,
+          point: recipient,
+        })
+      : null;
+  const guestSpawn =
+    greenGuest && commandHere
+      ? spawnResident(greenGuest, districtIndex + ':green:' + greenGuest, {
+          name: greenGuest,
+          point: commandHere.point,
+        })
+      : null;
   const recipientOffset = width * (mirrorX(recipient[0]) / 100 - 0.5);
   let residents = mapResidents(
     town,
@@ -584,18 +596,8 @@ function DistrictScene({
       event.currentTarget.releasePointerCapture(event.pointerId);
   }
 
-  const [civicX, civicY] = layout.civic;
-  const [gatheringX, gatheringY] = layout.gathering;
-  const eventX = mirrorX(gatheringX + 9.6);
   const station = heroSitePoint(terrain, districtIndex, 'station');
-  const [platformX, platformY] = layout.platform;
-  const [worksX, worksY] = layout.works;
   const service = district.network.active;
-  const serviceArt = {
-    canal: 'irrigation-canal',
-    guild: 'makers-guild',
-    ferry: 'market-ferry',
-  };
   const gathering = getGathering(town, districtIndex);
   const bakery = district.plots.findIndex(
     (plot) =>
@@ -608,7 +610,6 @@ function DistrictScene({
         bakerySite.y + 1,
       ] as const)
     : undefined;
-  const civicStage = district?.civicStage ?? 0;
   const districtLabel = districtName(districtIndex);
   function walkWithKey(key: string) {
     const actor = plane.current?.querySelector<HTMLElement>('.wb-hero');
@@ -681,6 +682,79 @@ function DistrictScene({
       if (heldKey) setHeldKeys([]);
     },
   };
+  function spawnLandmark<Art extends Sprite | null>(
+    site: 'civic' | 'service' | 'platform' | 'green' | 'gathering',
+    art: Art,
+    [rawX, y]: GroundPoint,
+    open: () => void,
+  ) {
+    const point = { x: mirrorX(rawX), y };
+    const placement = spawnAsset(art, `${district.id}:landmark:${site}`, {
+      point,
+      open,
+    });
+    const attributes = {
+      'data-spawn': placement.key,
+      style: {
+        left: point.x + '%',
+        top: point.y + '%',
+        zIndex: site === 'civic' ? undefined : Math.round(point.y),
+      },
+    };
+    return { ...placement, attributes };
+  }
+
+  function focusLandmark(
+    event: FocusEvent<HTMLButtonElement>,
+    { x, y }: Point,
+  ) {
+    focusPoint(event, x, y);
+  }
+  function activateLandmark(
+    event: MouseEvent<HTMLButtonElement>,
+    open: () => void,
+  ) {
+    if (!suppressClick.current || event.detail === 0) open();
+  }
+  const civic = spawnLandmark(
+    'civic',
+    district.civicStage ? civicSprite(district.civicStage) : null,
+    layout.civic,
+    onSelectCivic,
+  );
+  const regional =
+    service &&
+    spawnLandmark(
+      'service',
+      serviceSprites[service],
+      layout.works,
+      onSelectRegion,
+    );
+  const platform =
+    district.platform &&
+    spawnLandmark('platform', freightPlatform, layout.platform, onSelectTrade);
+  const greenArt = commons.place
+    ? commons.chapter.venues[commons.place.kind].art
+    : commons.stage === 'invited' || commons.stage === 'choose'
+      ? commons.chapter.art
+      : buildingSprite('clearing', terrain);
+  const green = spawnLandmark(
+    'green',
+    greenArt,
+    layout.gathering,
+    onSelectCommons,
+  );
+  const eventSite =
+    gathering.ready || gathering.active
+      ? spawnLandmark(
+          'gathering',
+          gathering.active
+            ? gatheringSprites[gathering.active]
+            : uiSprite('orders'),
+          [layout.gathering[0] + 9.6, layout.gathering[1]],
+          onSelectGathering,
+        )
+      : null;
   return (
     <section
       ref={host}
@@ -718,15 +792,14 @@ function DistrictScene({
             {waypoint.label}
           </span>
         )}
-        <NextImage
-          unoptimized
+        <SpriteImage
           width={1536}
           height={1024}
           loading="eager"
-          key={terrainUrl}
+          key={terrainImage.src}
           onError={onTerrainError}
           className="wb-map-terrain"
-          src={terrainUrl}
+          sprite={terrainImage}
           alt=""
           draggable={false}
           fetchPriority="high"
@@ -811,29 +884,60 @@ function DistrictScene({
             <i />
           </span>
         )}
-        {customer &&
-          (commandHere?.activity === 'deliver' ||
-            handoff?.district === districtIndex) && (
-            <div
-              className="maya-customer"
-              style={{
-                left: mirrorX(recipient[0]) + '%',
-                top: recipient[1] + '%',
+        {customerSpawn && (
+          <div
+            className="maya-customer"
+            data-spawn={customerSpawn.key}
+            style={{
+              left: mirrorX(customerSpawn.point[0]) + '%',
+              top: customerSpawn.point[1] + '%',
+            }}
+          >
+            <ResidentPortrait
+              resident={customerSpawn.name}
+              definition={customerSpawn.definition}
+            />
+            <span className="maya-customer-speech">
+              <strong>{customerSpawn.name}</strong>
+              {handoff?.district === districtIndex
+                ? handoff.line
+                : atDestination
+                  ? 'Taking the parcel'
+                  : recipient[0] === market[0] && recipient[1] === market[1]
+                    ? 'Waiting at the market'
+                    : 'Waiting for Maya'}
+            </span>
+          </div>
+        )}
+        {neighbor && (
+          <div
+            className="village-residents district-worker"
+            data-spawn={neighbor.key}
+            style={{
+              left: mirrorX(neighbor.point[0]) + '%',
+              top: neighbor.point[1] + '%',
+            }}
+          >
+            <button
+              {...mapControls}
+              type="button"
+              aria-label={`Meet ${neighbor.name} · ${neighbor.trade}`}
+              onFocus={(event) =>
+                focusPoint(event, mirrorX(neighbor.point[0]), neighbor.point[1])
+              }
+              onClick={(event) => {
+                if (!suppressClick.current || event.detail === 0)
+                  onMeetNeighbor();
               }}
             >
-              <ResidentPortrait resident={customer} />
-              <span className="maya-customer-speech">
-                <strong>{customer}</strong>
-                {handoff?.district === districtIndex
-                  ? handoff.line
-                  : atDestination
-                    ? 'Taking the parcel'
-                    : recipient[0] === market[0] && recipient[1] === market[1]
-                      ? 'Waiting at the market'
-                      : 'Waiting for Maya'}
-              </span>
-            </div>
-          )}
+              <ResidentFigure
+                resident={neighbor.name}
+                definition={neighbor.definition}
+              />
+              <span>{neighbor.name}</span>
+            </button>
+          </div>
+        )}
         {Array.from(residentsAtSite, ([site, people]) => {
           const [x, y] = heroSitePoint(terrain, districtIndex, site);
           return (
@@ -848,7 +952,14 @@ function DistrictScene({
                     person.resident !== customer &&
                     person.resident !== greenGuest,
                 )
-                .map((person) => {
+                .map((contact) => {
+                  const person = spawnResident(
+                    contact.resident,
+                    districtIndex +
+                      ':contact:' +
+                      (contact.order?.id ?? contact.resident),
+                    contact,
+                  );
                   const slot =
                     personalHandoff && person.resident === 'Bea'
                       ? 'outing'
@@ -860,7 +971,8 @@ function DistrictScene({
                   return (
                     <button
                       {...mapControls}
-                      key={person.order?.id ?? person.resident}
+                      key={person.key}
+                      data-spawn={person.key}
                       type="button"
                       aria-label={`Meet ${person.resident} · ${person.topic}`}
                       aria-describedby={delivery ? waypointId : undefined}
@@ -873,7 +985,10 @@ function DistrictScene({
                         else onMeetHost();
                       }}
                     >
-                      <ResidentFigure resident={person.resident} />
+                      <ResidentFigure
+                        resident={person.resident}
+                        definition={person.definition}
+                      />
                       <span data-waypoint={delivery ? true : undefined}>
                         {delivery && <TownArt name={delivery.good} />}
                         {person.resident}
@@ -884,20 +999,24 @@ function DistrictScene({
             </div>
           );
         })}
-        {greenGuest && commandHere && (
+        {guestSpawn && (
           <div
             className="wb-commons-visitor"
+            data-spawn={guestSpawn.key}
             style={
               {
-                left: mirrorX(commandHere.point[0]) + '%',
-                top: commandHere.point[1] + '%',
+                left: mirrorX(guestSpawn.point[0]) + '%',
+                top: guestSpawn.point[1] + '%',
                 '--guest-offset-x':
-                  width * (mirrorX(commandHere.point[0]) / 100 - 0.5) + 'px',
+                  width * (mirrorX(guestSpawn.point[0]) / 100 - 0.5) + 'px',
               } as CSSProperties
             }
           >
-            <ResidentPortrait resident={greenGuest} />
-            <span>{greenGuest}</span>
+            <ResidentPortrait
+              resident={guestSpawn.name}
+              definition={guestSpawn.definition}
+            />
+            <span>{guestSpawn.name}</span>
           </div>
         )}
         {scentSpots.map((spot) => (
@@ -915,8 +1034,9 @@ function DistrictScene({
             <span>{spot.name}</span>
           </button>
         ))}
-        {district?.plots.map((plot, index) => {
-          const p = site(index);
+        {district.plots.map((_, index) => {
+          const placement = spawnPlot(district, index, now, site(index));
+          const { plot, point: p } = placement;
           const ready = plot?.readyAt != null && now >= plot.readyAt;
           const idle = plot?.readyAt === null;
           const remaining = plot?.readyAt != null ? plot.readyAt - now : 0;
@@ -951,7 +1071,8 @@ function DistrictScene({
           return (
             <button
               {...mapControls}
-              key={districtIndex + '-' + index}
+              key={placement.key}
+              data-spawn={placement.key}
               type="button"
               className={'wb-site' + (plot ? '' : ' wb-vacant')}
               data-ready={ready || undefined}
@@ -979,15 +1100,10 @@ function DistrictScene({
                   onSelectPlot(index);
               }}
             >
-              <NextImage
-                unoptimized
-                width={460}
-                height={460}
+              <SpriteImage
+                sprite={placement.definition}
                 loading="eager"
                 className="wb-site-sprite"
-                src={'/town/' + spriteFor(plot, now, district) + '.webp'}
-                alt=""
-                draggable={false}
               />
               {growing && (
                 <span id={timerId} className="wb-sr">
@@ -996,11 +1112,10 @@ function DistrictScene({
               )}
               {!!trained && (
                 <span className="wb-training-ribbon" aria-hidden="true">
-                  <NextImage
-                    unoptimized
+                  <SpriteImage
                     width={17}
                     height={17}
-                    src="/town/ui/star.webp"
+                    sprite={uiSprite('star')}
                     alt=""
                   />
                   {trained}
@@ -1020,9 +1135,8 @@ function DistrictScene({
                     className="wb-plot-reward"
                     aria-hidden="true"
                   >
-                    <NextImage
-                      unoptimized
-                      src={'/town/ui/' + harvestReward.good + '.webp'}
+                    <SpriteImage
+                      sprite={uiSprite(harvestReward.good)}
                       alt=""
                       width={23}
                       height={23}
@@ -1071,30 +1185,17 @@ function DistrictScene({
           );
         })}
         <button
+          key={civic.key}
           {...mapControls}
+          {...civic.attributes}
+          onFocus={(event) => focusLandmark(event, civic.point)}
+          onClick={(event) => activateLandmark(event, civic.open)}
           type="button"
           className="wb-civic-site"
-          style={{
-            left: (mirrored ? 100 - civicX : civicX) + '%',
-            top: civicY + '%',
-          }}
           aria-label={'Town works in ' + districtLabel}
-          onFocus={(event) =>
-            focusPoint(event, mirrored ? 100 - civicX : civicX, civicY)
-          }
-          onClick={(event) => {
-            if (!suppressClick.current || event.detail === 0) onSelectCivic();
-          }}
         >
-          {civicStage ? (
-            <NextImage
-              unoptimized
-              width={460}
-              height={460}
-              src={'/town/' + civicArt[(civicStage - 1) % 3] + '.webp'}
-              alt=""
-              draggable={false}
-            />
+          {civic.definition ? (
+            <SpriteImage sprite={civic.definition} />
           ) : (
             <span className="wb-civic-stake">
               <Landmark size={18} />
@@ -1104,89 +1205,50 @@ function DistrictScene({
             Town works
           </span>
         </button>
-        {service && (
+        {regional && service && (
           <button
+            key={regional.key}
             {...mapControls}
+            {...regional.attributes}
+            onFocus={(event) => focusLandmark(event, regional.point)}
+            onClick={(event) => activateLandmark(event, regional.open)}
             type="button"
             className="wb-freight-site wb-regional-landmark"
             aria-label={REGIONAL_WORKS[service].name + ' in ' + districtLabel}
-            style={{
-              left: (mirrored ? 100 - worksX : worksX) + '%',
-              top: worksY + '%',
-              zIndex: Math.round(worksY),
-            }}
-            onFocus={(event) =>
-              focusPoint(event, mirrored ? 100 - worksX : worksX, worksY)
-            }
-            onClick={(event) => {
-              if (!suppressClick.current || event.detail === 0)
-                onSelectRegion();
-            }}
           >
-            <NextImage
-              unoptimized
-              width={260}
-              height={260}
-              src={'/town/life/' + serviceArt[service] + '.webp'}
-              alt=""
-              draggable={false}
-            />
+            <SpriteImage sprite={regional.definition} />
             <span className="wb-site-caption" aria-hidden="true">
               {REGIONAL_WORKS[service].name}
             </span>
           </button>
         )}
-        {district.platform && (
+        {platform && district.platform && (
           <button
+            key={platform.key}
             {...mapControls}
+            {...platform.attributes}
+            onFocus={(event) => focusLandmark(event, platform.point)}
+            onClick={(event) => activateLandmark(event, platform.open)}
             type="button"
             className="wb-freight-site"
             aria-label={`Freight platform in ${districtLabel}, ${district.platform.mode} tier ${district.platform.tier}`}
-            style={{
-              left: (mirrored ? 100 - platformX : platformX) + '%',
-              top: platformY + '%',
-              zIndex: Math.round(platformY),
-            }}
-            onFocus={(event) =>
-              focusPoint(
-                event,
-                mirrored ? 100 - platformX : platformX,
-                platformY,
-              )
-            }
-            onClick={(event) => {
-              if (!suppressClick.current || event.detail === 0) onSelectTrade();
-            }}
           >
-            <NextImage
-              unoptimized
-              width={230}
-              height={213}
-              src="/town/life/freight-platform.webp"
-              alt=""
-              draggable={false}
-            />
+            <SpriteImage sprite={platform.definition} />
             <span className="wb-site-caption" aria-hidden="true">
               Freight platform · {district.platform.tier}
             </span>
           </button>
         )}
         <CommonsSite
+          key={green.key}
           {...mapControls}
+          {...green.attributes}
+          onFocus={(event) => focusLandmark(event, green.point)}
+          onClick={(event) => activateLandmark(event, green.open)}
+          sprite={green.definition}
           location={districtLabel}
           commons={commons}
           waypoint={waypoint?.kind === 'green' ? waypoint : undefined}
-          style={{
-            left: mirrorX(gatheringX) + '%',
-            top: gatheringY + '%',
-            zIndex: Math.round(gatheringY),
-          }}
-          onFocus={(event) =>
-            focusPoint(event, mirrorX(gatheringX), gatheringY)
-          }
-          onClick={(event) => {
-            if (!suppressClick.current || event.detail === 0) onSelectCommons();
-          }}
         />
         {commons.place?.kind === 'garden' &&
           commons.chapter.venues.garden.lanterns && (
@@ -1209,9 +1271,13 @@ function DistrictScene({
               )}
             </>
           )}
-        {(gathering.ready || gathering.active) && (
+        {eventSite && (
           <button
+            key={eventSite.key}
             {...mapControls}
+            {...eventSite.attributes}
+            onFocus={(event) => focusLandmark(event, eventSite.point)}
+            onClick={(event) => activateLandmark(event, eventSite.open)}
             type="button"
             className="wb-gathering-site"
             data-theme={gathering.active ?? 'ready'}
@@ -1220,26 +1286,19 @@ function DistrictScene({
                 ? GATHERINGS[gathering.active].name + ' in ' + districtLabel
                 : 'Choose a gathering in ' + districtLabel
             }
-            style={{
-              left: eventX + '%',
-              top: gatheringY + '%',
-              zIndex: Math.round(gatheringY),
-            }}
-            onFocus={(event) => focusPoint(event, eventX, gatheringY)}
-            onClick={(event) => {
-              if (!suppressClick.current || event.detail === 0)
-                onSelectGathering();
-            }}
           >
             {gathering.active ? (
-              <GatheringArt kind={gathering.active} />
+              <SpriteImage
+                sprite={eventSite.definition}
+                width={180}
+                height={140}
+              />
             ) : (
               <span className="wb-invite-stake" aria-hidden="true">
-                <NextImage
-                  unoptimized
+                <SpriteImage
                   width={42}
                   height={40}
-                  src="/town/ui/orders.webp"
+                  sprite={eventSite.definition}
                   alt=""
                   draggable={false}
                 />

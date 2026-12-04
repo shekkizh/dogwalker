@@ -1,10 +1,13 @@
-import Image from 'next/image';
 import { useId, type ButtonHTMLAttributes } from 'react';
 import type { getCommons } from '@/lib/town/commons';
+import { spawnAsset, sprite, type Sprite } from '@/lib/town/sprites';
+import { uiSprite } from '@/lib/town/town-art-assets';
+import { SpriteImage } from './SpriteImage';
 import { ResidentPortrait } from './TownArt';
 import './commons-map.css';
 
 type SiteProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+  sprite: Sprite;
   location: string;
   commons: ReturnType<typeof getCommons>;
   waypoint?: { label: string; marker: string };
@@ -12,6 +15,7 @@ type SiteProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 
 export function CommonsSite({
   location,
+  sprite,
   commons,
   waypoint,
   ...button
@@ -19,7 +23,6 @@ export function CommonsSite({
   const caption = useId();
   const { chapter, stage, place } = commons;
   const venue = place && chapter.venues[place.kind];
-  const supper = stage === 'invited' || stage === 'choose';
   const name =
     venue?.name ?? (stage === 'supper' ? 'Village green' : chapter.occasion);
   const guests = venue?.choices.filter((_, i) => place?.memories[i]) ?? [];
@@ -35,10 +38,10 @@ export function CommonsSite({
       aria-label={name + ' in ' + location}
       aria-describedby={residents || waypoint ? caption : undefined}
     >
-      <Image
+      <SpriteImage
         unoptimized
         className="wb-commons-landmark"
-        src={venue?.art ?? (supper ? chapter.art : '/town/clearing.webp')}
+        sprite={sprite}
         width={330}
         height={296}
         alt=""
@@ -47,10 +50,9 @@ export function CommonsSite({
       {place?.kind === 'kitchen' && !place.local && (
         <>
           {place.memories[0] && (
-            <Image
-              unoptimized
+            <SpriteImage
               className="wb-commons-loaf"
-              src="/town/ui/bread.webp"
+              sprite={uiSprite('bread')}
               width={28}
               height={28}
               alt=""
@@ -81,6 +83,7 @@ export function CommonsSite({
   );
 }
 
+const lantern = sprite('life/commons-details', 2, 75, 90);
 export function PathLantern({
   name,
   x,
@@ -90,16 +93,20 @@ export function PathLantern({
   x: number;
   y: number;
 }) {
+  const light = spawnAsset(lantern, name, { x, y });
   return (
-    <Image
-      unoptimized
-      src="/town/life/commons-details.webp"
+    <SpriteImage
+      sprite={light.definition}
       width={75}
       height={90}
+      data-spawn={light.key}
       alt={name}
-      draggable={false}
       className="wb-commons-path-light"
-      style={{ left: x + '%', top: y + '%', zIndex: Math.round(y) }}
+      style={{
+        left: light.x + '%',
+        top: light.y + '%',
+        zIndex: Math.round(light.y),
+      }}
     />
   );
 }
