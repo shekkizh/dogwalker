@@ -6,13 +6,13 @@ test('a recovering tab preserves both its exportable town and a newer durable sa
   page,
   context,
 }, info) => {
-  await page.goto('/');
+  await page.goto('/town');
   const pinned = await pinResidentOrder(page, 'The morning market');
   await expect(
     pinned.getByRole('button', { name: 'Harvest 3 wheat' }),
   ).toBeEnabled();
   const second = await context.newPage();
-  await second.goto('/');
+  await second.goto('/town');
   await expect(
     second.getByRole('button', { name: 'Town settings' }),
   ).toBeEnabled();

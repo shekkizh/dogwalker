@@ -1,4 +1,21 @@
-# Willowbrook
+# Willowbrook · The Last Ferry
+
+Mochi digs up Gran’s ferry bell with Maya’s name scratched inside. The boat is for sale tonight. Follow the clues across Riverbend, Heather Railway and Saltwind Harbor, then come home for one last crossing.
+
+## Playing the adventure
+
+- Start at `/`. Tap a stop to travel there. A distant stop previews the route before you commit. Each dotted trail costs one move. The clock waits for you.
+- Find three clues marked **!** and take them to the blue destination. Use **Fetch** to send Mochi for a neighboring clue without moving Maya. He can slip through a closed gate. Walking switches the red and green gates.
+- Visit both neighbors for an extra star. Finishing within the move target earns another. Bread gives two extra moves. You can finish even if you go over. The friends you invite turn up in the ending.
+- Solve the puzzle at the destination. Read the clues again in the journal or use a hint. The first three chapters let you pick an extra move or an extra fetch for the next map. Your last decision leads to one of two illustrated endings.
+- Open the journal to try the **Captain’s challenge**. Earn three stars in the fewest moves on each map. Replaying replaces the journey from that chapter onward and keeps your best results and unlocked endings.
+- Use Tab and Enter, **F** to fetch, **Z** to undo, **J** for the journal, **?** for help and **Esc** to cancel. Sound and motion controls are in the menu.
+
+The adventure saves in this browser under `willowbrook-crossing-v1`. It has its own sound and motion preferences. Account backups, file transfers and town resets apply only to Village life.
+
+## Village life
+
+Choose **Village life** from the menu or open `/town` to play the original farming simulation with your existing town. Select **Play The Last Ferry** in Town settings to switch back.
 
 Play Maya and her dog Mochi in a village where your neighbors give you a reason to grow, trade and build. Your first invitation comes from Bea. Harvest wheat, take it to her at the market, then meet her on the green for supper. Choose a community kitchen or a lantern garden and meet the people who use it.
 
@@ -8,7 +25,7 @@ Each new district tells a local story. A beekeeper and kite maker share the vall
 
 The first eight districts each have a working neighbor you can visit. Look for Etta weaving baskets in Riverbend or Davy checking his crab pot in Willow Hollow. Each signs a notice at the top of their own Village board. Requests shared across Willowbrook appear below it.
 
-## Playing
+### Playing Village life
 
 - Tap a path to walk Maya and Mochi there. Select a ripe crop or choose a job and Maya walks to the site, works, then collects or spends the goods. You can cancel a job while she’s on the way. Fields, orchards and dairies restart after collection. The bakery uses wheat and the creamery uses milk.
 - On the Village board, open **Crew shifts** to check the forecast, choose an available worker and advance to the next bell. Wages and supplies come from the town when you send someone. Every active worker gets the same two hours. The noon bell brings a new request, and a downpour or high winds can hold up outdoor work. If you call someone back early, the request closes for the day. The shift clock waits while you look around or close the game.
@@ -36,9 +53,9 @@ npm ci
 npm run dev
 ```
 
-Open the local address printed by the dev server. The town and its outings share the root page. For a production build, run `npm run build` followed by `npm start`.
+Open the local address printed by the dev server. The adventure opens at the root page. The farming simulation and its outings share `/town`. For a production build, run `npm run build` followed by `npm start`.
 
-Vercel serves the static town from `dist/client`. To reproduce the export, run `WILLOWBROOK_STATIC=1 npm run build`. Bookmarks for the retired city game redirect to town.
+Vercel serves the static town from `dist/client`. To reproduce the export, run `WILLOWBROOK_STATIC=1 npm run build`. Bookmarks for the retired city game redirect to the adventure.
 
 ### Optional player accounts
 
@@ -57,7 +74,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-The unit tests cover the economy, regional campaigns, route variety and save recovery. Playwright plays through production, expansion, trade and journal outings. It checks narrow-screen controls, animation timing and conflicts between browser tabs. Set `WILLOWBROOK_E2E_PRODUCTION=1` after building to exercise the production bundle locally. Set `WILLOWBROOK_LIFE_SOAK=1` for the longer movement check and `WILLOWBROOK_PERF=1` for constrained-phone load and touch-pan measurements in Chromium. The CI workflow installs Chromium with its system dependencies on Linux.
+The adventure tests check the full campaign, gate timing, shortest paths, all seven starting conditions, both endings and save recovery. Playwright also plays the Captain’s challenge via touch controls and checks switching between games. Village tests cover the economy, regional campaigns, route variety and save recovery. Playwright plays through production, expansion, trade and journal outings. It checks narrow-screen controls, animation timing and conflicts between browser tabs. Set `WILLOWBROOK_E2E_PRODUCTION=1` after building to exercise the production bundle locally. Set `WILLOWBROOK_LIFE_SOAK=1` for the longer movement check and `WILLOWBROOK_PERF=1` for constrained-phone load and touch-pan measurements in Chromium. The CI workflow installs Chromium with its system dependencies on Linux.
 
 The town artwork ships as local WebP assets and the town synthesizes its sound cues in the browser. Source prompts and interface atlas specifications are in [the art notes](docs/art-direction.md).
 

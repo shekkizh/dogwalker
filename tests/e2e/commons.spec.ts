@@ -5,7 +5,7 @@ test('map waypoints lead from the field to the handoff and supper on a small pho
 }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
+  await page.goto('/town');
   const map = page.getByRole('region', { name: 'Riverbend interactive map' });
   const field = map.getByRole('button', { name: /^Wheat field, plot 1/ });
   await expect(field).toHaveAccessibleDescription('For Bea');
@@ -52,7 +52,7 @@ test('a player short of travel money can earn the fare from the invitation and r
     if (!localStorage.getItem('willowbrook-town-v1'))
       localStorage.setItem('willowbrook-town-v1', saved);
   }, JSON.stringify(town));
-  await page.goto('/');
+  await page.goto('/town');
   const letter = page.getByRole('button', { name: 'Read Ravi’s invitation' });
   const sheet = page.getByRole('dialog');
   await letter.click();
@@ -92,7 +92,7 @@ for (const chapter of [
     page,
   }) => {
     await page.setViewportSize({ width: 360, height: 640 });
-    await page.goto('/');
+    await page.goto('/town');
     const story = page.getByRole('complementary', {
       name: 'Village green story',
     });
@@ -194,7 +194,7 @@ test('valley neighbors meet Maya at their own sites and remember the kite meadow
     if (!localStorage.getItem('willowbrook-town-v1'))
       localStorage.setItem('willowbrook-town-v1', save);
   }, JSON.stringify(expanded));
-  await page.goto('/');
+  await page.goto('/town');
   const story = page.getByRole('complementary', {
     name: 'Village green story',
   });

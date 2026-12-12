@@ -4,7 +4,7 @@ import { openTownTools, pinResidentOrder } from './town-tools';
 test('direct harvesting and a chosen gathering change the next crop payout', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/town');
   const tools = await openTownTools(page);
   const dialog = page.getByRole('dialog');
   const events = tools.getByRole('button', { name: /Gatherings/ });
@@ -57,7 +57,7 @@ test('a phone player can finish a pinned resident order from the map', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 600 });
-  await page.goto('/');
+  await page.goto('/town');
   const ticket = await pinResidentOrder(page, 'The morning market');
   await ticket.getByRole('button', { name: 'Resident order' }).click();
   await expect(ticket.getByText(/needs 1 more wheat/)).toBeVisible();
@@ -82,7 +82,7 @@ test('a phone player can finish a pinned resident order from the map', async ({
 test('a regional charter reserves local harvests and trains the chosen destination', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/town');
   const dialog = page.getByRole('dialog');
   const dock = await openTownTools(page);
   async function openCharter() {
@@ -183,7 +183,7 @@ for (const alternate of [false, true]) {
       (save) => localStorage.setItem('willowbrook-town-v1', save),
       JSON.stringify(town),
     );
-    await page.goto('/');
+    await page.goto('/town');
     const dialog = page.getByRole('dialog');
     const pinned = await pinResidentOrder(page, 'Bread for the ferry');
     if (alternate) {
@@ -230,7 +230,7 @@ test('a hungry workshop at a Makers’ fair sends the player to the missing ingr
     (save) => localStorage.setItem('willowbrook-town-v1', save),
     JSON.stringify(town),
   );
-  await page.goto('/');
+  await page.goto('/town');
   const tools = await openTownTools(page);
   await tools.getByRole('button', { name: /Gatherings/ }).click();
   const dialog = page.getByRole('dialog');
@@ -293,7 +293,7 @@ test('a mastered charter offers a payout or an investment that opens a freight d
     if (!localStorage.getItem('willowbrook-town-v1'))
       localStorage.setItem('willowbrook-town-v1', save);
   }, JSON.stringify(town));
-  await page.goto('/');
+  await page.goto('/town');
   await page.getByRole('button', { name: 'Settle charter' }).click();
   const dialog = page.getByRole('dialog');
   await expect(
@@ -327,7 +327,7 @@ test('a returning player gets a seven-day atlas recap with a route to a real har
 }) => {
   const firstVisit = new Date('2026-11-01T12:00:00Z');
   await page.clock.install({ time: firstVisit });
-  await page.goto('/');
+  await page.goto('/town');
   const tools = await openTownTools(page);
   await tools.getByRole('button', { name: 'Explore' }).click();
   await expect(page.getByRole('heading', { name: /Back after/ })).toHaveCount(
@@ -343,7 +343,7 @@ test('a returning player gets a seven-day atlas recap with a route to a real har
 
   const returning = await context.newPage();
   await returning.clock.install({ time: new Date('2026-11-08T13:00:00Z') });
-  await returning.goto('/');
+  await returning.goto('/town');
   const returningTools = await openTownTools(returning);
   await returningTools.getByRole('button', { name: 'Explore' }).click();
   const recap = returning.getByRole('region', { name: 'Back after 7 days' });
@@ -404,7 +404,7 @@ test('two local chapter goals open a guild, advance the atlas and supply a works
       localStorage.setItem('willowbrook-town-v1', save);
   }, JSON.stringify(town));
   await page.setViewportSize({ width: 375, height: 667 });
-  await page.goto('/');
+  await page.goto('/town');
   const tools = await openTownTools(page);
   const dialog = page.getByRole('dialog');
   async function openAtlas() {
@@ -497,7 +497,7 @@ test('a full farming district can choose a market ferry and use its parcel for a
       localStorage.setItem('willowbrook-town-v1', save);
   }, JSON.stringify(town));
   await page.setViewportSize({ width: 320, height: 600 });
-  await page.goto('/');
+  await page.goto('/town');
   const dock = await openTownTools(page);
   const dialog = page.getByRole('dialog');
   await dock.getByRole('button', { name: 'Explore' }).click();
@@ -540,7 +540,7 @@ test('a watered orchard keeps its extra apple for a player returning a week late
     if (!localStorage.getItem('willowbrook-town-v1'))
       localStorage.setItem('willowbrook-town-v1', save);
   }, JSON.stringify(town));
-  await page.goto('/');
+  await page.goto('/town');
   const tools = await openTownTools(page);
   const dialog = page.getByRole('dialog');
   await tools.getByRole('button', { name: 'Explore' }).click();
@@ -568,7 +568,7 @@ test('a watered orchard keeps its extra apple for a player returning a week late
 
   const returning = await context.newPage();
   await returning.clock.install({ time: new Date('2026-11-08T13:00:00Z') });
-  await returning.goto('/');
+  await returning.goto('/town');
   const nav = await openTownTools(returning);
   await nav.getByRole('button', { name: 'Explore' }).click();
   const report = returning.getByRole('region', { name: 'Back after 7 days' });

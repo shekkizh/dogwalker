@@ -35,7 +35,7 @@ for (const [species, relativeHeights] of [
       { width: 2560, height: 1440 },
     ]) {
       await page.setViewportSize(viewport);
-      await page.goto('/');
+      await page.goto('/town');
       const animals = page.locator(`[data-actor="${species}"] img`);
       await expect(animals).toHaveCount(relativeHeights.length);
       for (const zoomed of [false, true]) {
@@ -72,7 +72,7 @@ test('the first sighting changes across visits and repeated perch pairs get fres
       return (animation.effect as KeyframeEffect).getKeyframes()[0].transform;
     });
   };
-  await page.goto('/');
+  await page.goto('/town');
   const first = await opening();
   await page.evaluate(() =>
     sessionStorage.setItem('wildlife-test-seed', '8128'),
@@ -131,7 +131,7 @@ for (const [terrain, name] of names.entries()) {
       (save) => localStorage.setItem('willowbrook-town-v1', save),
       JSON.stringify(town),
     );
-    await page.goto('/');
+    await page.goto('/town');
     const plane = page.locator(`.wb-map-plane[data-landscape="${name}"]`);
     const low = plane.locator('[data-ground="fieldFlight"]');
     const high = plane.locator('[data-ground="sky"]');
@@ -255,7 +255,7 @@ test('the swan family swims in open water and the pheasant walks and pecks along
 }) => {
   await page.setViewportSize({ width: 1360, height: 900 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await page.goto('/');
+  await page.goto('/town');
   const swan = page.locator('[data-actor="swan"]');
   const pheasant = page.locator('[data-actor="pheasant"]');
   for (const [bird, file, expectedPoses, bounds] of [

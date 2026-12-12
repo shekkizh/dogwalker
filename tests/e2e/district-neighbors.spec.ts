@@ -36,7 +36,7 @@ test('each hometown has its own illustrated working neighbor and a local visit o
       (raw) => localStorage.setItem('willowbrook-town-v1', raw),
       JSON.stringify(town),
     );
-    await page.goto('/');
+    await page.goto('/town');
     const map = page.getByRole('region', {
       name: districtName(id) + ' interactive map',
     });

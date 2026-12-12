@@ -18,9 +18,9 @@ test('story panels follow district travel and a pre-ticket restore in another ta
   await page.addInitScript((save) => {
     localStorage.setItem('willowbrook-town-v1', save);
   }, JSON.stringify(delivery.town));
-  await page.goto('/');
+  await page.goto('/town');
   const other = await context.newPage();
-  await other.goto('/');
+  await other.goto('/town');
 
   await page.getByRole('button', { name: 'Read Ravi’s invitation' }).click();
   await other.getByRole('button', { name: 'Read Ravi’s invitation' }).click();

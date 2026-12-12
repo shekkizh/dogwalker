@@ -1,5 +1,21 @@
 # Willowbrook play and release review
 
+## The Last Ferry
+
+Three independent agent reviewers played the adventure in Chromium. Each scored their own criteria out of five, then played again after changes. These are reviews of a short campaign. They do not measure enjoyment or retention among human players.
+
+| Review | First play | Replay | What changed |
+| --- | ---: | ---: | --- |
+| Gameplay | 23/25 | 25/25 | The railway and finale originally shared an optimal route. Fresh gates, a new stop layout and an interactive balance puzzle now test different plans. The journal records three-star personal bests. |
+| Story | 27/30 | 30/30 | The buyer’s decision now follows from the hospital story. The last scene explains the inscription on the bell. Each invited friend contributes a memory, and Iona’s farewell depends on the invitation. |
+| Usability | 20/25 | 25/25 | Portrait paintings replaced stretched maps. The smallest phone now shows all dock choices. Keyboard shortcuts work after Undo loses focus. The objective tracks clues and invitations. |
+
+The gameplay review covered agency, strategy, progression, replay motivation and fairness. The reviewer invited all eight friends in 6, 6, 5 and 7 moves, tested an unbalanced load, then replayed the finale in eight moves. The faster record remained. The story review covered hook, coherence, characters, puzzle integration, player impact and payoff. The reviewer played both endings, including a trip without Iona. The usability review covered onboarding, controls, art, phone play and keyboard operation. It included touch play from the start into chapter two at 320 × 568, 390 × 844, 568 × 320 and 915 × 412, plus a keyboard replay at 1280 × 800.
+
+Run `node --experimental-strip-types --test tests/crossing.test.mjs` to check the routes independently of the interface. Run `npm run test:e2e -- crossing.spec.ts` to play the campaign, test both endings and check travel between games.
+
+## Village life at /town
+
 Independent Codex reviewers played the browser build as a new player, examined movement and web performance, and exercised the economy as a game developer. The scores describe those checks. Long-term human retention still needs observation with players.
 
 ## District residents, wildlife and starting over

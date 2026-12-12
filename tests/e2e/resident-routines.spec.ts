@@ -19,7 +19,7 @@ test('Riverbend neighbors work by local hour and meet Maya when they have an ord
 
   await page.clock.setFixedTime(morning);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await page.goto('/');
+  await page.goto('/town');
   const routine = (resident: string) =>
     page.getByRole('figure', { name: new RegExp('^' + resident + ' ') });
   const hazel = routine('Hazel').locator('img[src$="/resident-hazel.webp"]');

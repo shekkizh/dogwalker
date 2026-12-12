@@ -53,7 +53,7 @@ test('a 320px market handoff faces the recipient and keeps their reply and walle
   await page.setViewportSize({ width: 320, height: 600 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.clock.install();
-  await page.goto('/');
+  await page.goto('/town');
   await openTownTools(page);
   const story = page.getByRole('complementary', {
     name: 'Village green story',

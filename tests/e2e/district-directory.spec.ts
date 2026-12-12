@@ -21,7 +21,7 @@ test('a mature town can find distant districts on a phone', async ({
       localStorage.setItem('willowbrook-town-v1', save);
   }, JSON.stringify(town));
   await page.setViewportSize({ width: 320, height: 640 });
-  await page.goto('/');
+  await page.goto('/town');
   await expect(
     page.getByRole('button', { name: 'Town tools', exact: true }),
   ).toHaveAttribute('aria-expanded', 'false');

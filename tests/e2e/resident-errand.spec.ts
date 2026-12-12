@@ -4,7 +4,7 @@ test('preparing a board request tracks the neighbor through baking, reload and d
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
+  await page.goto('/town');
   await page
     .getByRole('button', { name: 'Village board', exact: true })
     .click();
@@ -49,7 +49,7 @@ test('preparing a board request tracks the neighbor through baking, reload and d
 test('switching back to the village green releases a prepared resident request across reload', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/town');
   await page
     .getByRole('button', { name: 'Village board', exact: true })
     .click();

@@ -8,7 +8,7 @@ test('a resident delivery funds a new district and its buildings survive reload'
 }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.goto('/');
+  await page.goto('/town');
   const pinned = await pinResidentOrder(page, 'The morning market');
   await pinned.getByRole('button', { name: 'Harvest 3 wheat' }).click();
   await pinned.getByRole('button', { name: 'Deliver order' }).click();
@@ -78,7 +78,7 @@ test('a compact screen keeps the toolbar, settings and harvest reachable', async
 }) => {
   await page.setViewportSize({ width: 320, height: 600 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
+  await page.goto('/town');
   await expect(
     page.getByRole('heading', { name: 'Willowbrook' }),
   ).toBeVisible();

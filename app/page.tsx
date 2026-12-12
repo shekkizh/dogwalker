@@ -1,5 +1,5 @@
-import TownGame from '@/components/town/TownGame';
+import Adventure from '@/components/crossing/Adventure';
 
 export default function Home() {
-  return <TownGame />;
+  return <Adventure />;
 }

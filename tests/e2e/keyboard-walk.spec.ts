@@ -4,7 +4,7 @@ test('a direction held during a harvest does not interrupt the job or queue a wa
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await page.goto('/');
+  await page.goto('/town');
   const field = page.getByRole('button', {
     name: /Wheat field, plot 1, Ready/,
   });
@@ -26,7 +26,7 @@ for (const motion of ['no-preference', 'reduce'] as const) {
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: motion });
-    await page.goto('/');
+    await page.goto('/town');
     const ground = page.getByRole('button', { name: /Walk Maya with WASD/ });
     const maya = page.locator('.wb-hero');
     const x = async () => Number(await maya.getAttribute('data-x'));

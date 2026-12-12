@@ -23,7 +23,7 @@ test('a returning player can inspect work at the site and see an outdoor shift p
   }, JSON.stringify(town));
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
+  await page.goto('/town');
   const theo = page.locator('.wb-crew-neighbor[data-worker="theo"]');
   const maya = page.locator('.wb-hero');
   const chip = theo.locator('summary');

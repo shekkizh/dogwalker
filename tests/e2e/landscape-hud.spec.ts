@@ -41,7 +41,7 @@ for (const [width, height] of [
     await page.addInitScript(() =>
       localStorage.setItem('willowbrook-sound', 'on'),
     );
-    await page.goto('/');
+    await page.goto('/town');
     const button = (name: string | RegExp) =>
       page.getByRole('button', { name, exact: typeof name === 'string' });
     const story = page.getByRole('complementary', {
@@ -121,7 +121,7 @@ test('the expanded landscape request keeps its supply action visible while readi
   page,
 }) => {
   await page.setViewportSize({ width: 667, height: 375 });
-  await page.goto('/');
+  await page.goto('/town');
   await page.getByRole('button', { name: 'Village board', exact: true }).tap();
   await page.getByRole('button', { name: 'Pin Bread for the ferry' }).tap();
   const ticket = page.getByRole('complementary', {

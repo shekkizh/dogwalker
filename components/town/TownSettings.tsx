@@ -1,5 +1,13 @@
 import type { ComponentProps } from 'react';
-import { Flag, Hand, Headphones, Leaf, Sprout } from 'lucide-react';
+import {
+  ChevronRight,
+  Flag,
+  Hand,
+  Headphones,
+  Leaf,
+  Sailboat,
+  Sprout,
+} from 'lucide-react';
 import { SaveTransfer } from './SaveTransfer';
 import { PlayerAccount } from './PlayerAccount';
 
@@ -53,6 +61,15 @@ export default function TownSettings({
           <i />
         </button>
       </div>
+      {/* oxlint-disable-next-line next/no-html-link-for-pages -- vinext Link fails on production navigation between the two games. */}
+      <a className="wb-setting-row" href="/">
+        <Sailboat size={20} />
+        <span>
+          <b>Play The Last Ferry</b>
+          <small>Your town and adventure save separately.</small>
+        </span>
+        <ChevronRight size={18} style={{ marginLeft: 'auto' }} />
+      </a>
       <SaveTransfer town={town} restore={restore} reset={reset} />
       <PlayerAccount town={town} restore={restore} focusOnOpen={focusAccount} />
       <div className="wb-guide">

@@ -18,7 +18,7 @@ test('a missing satchel emblem keeps the worn keepsake and reloads its artwork',
   const failed = page.waitForEvent('requestfailed', {
     predicate: (request) => request.url().includes('/KeepsakeEmblem'),
   });
-  await page.goto('/');
+  await page.goto('/town');
   await failed;
   const maya = page.locator('[data-actor="maya"]');
   const charm = maya.locator('.wb-hero-charm svg');
@@ -37,7 +37,7 @@ test('a missing satchel emblem keeps the worn keepsake and reloads its artwork',
 test('Windfall finishes on the same town map when Mochi tracks the scent', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/town');
   const sheet = page.getByRole('dialog');
   const pinned = page.getByRole('complementary', {
     name: 'Pinned Maya outing',
@@ -58,7 +58,7 @@ test('Windfall finishes on the same town map when Mochi tracks the scent', async
   await expect(
     sheet.getByRole('button', { name: 'Put away Pressed leaf' }),
   ).toBeVisible();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/town$/);
 });
 
 test('Maya chooses an outing, bakes for her neighbors, saves the journal page and wears its keepsake after returning', async ({
@@ -67,7 +67,7 @@ test('Maya chooses an outing, bakes for her neighbors, saves the journal page an
   test.setTimeout(120000);
   page.setDefaultTimeout(18000);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
+  await page.goto('/town');
   const open = page.getByRole('button', { name: 'Open Maya’s field journal' });
   const sheet = page.getByRole('dialog');
   const pinned = page.getByRole('complementary', {
@@ -159,7 +159,7 @@ test('Maya’s cross-district journal directions open the destination order boar
     if (!localStorage.getItem('willowbrook-town-v1'))
       localStorage.setItem('willowbrook-town-v1', raw);
   }, JSON.stringify(town));
-  await page.goto('/');
+  await page.goto('/town');
   const sheet = page.getByRole('dialog');
   await page.getByRole('button', { name: 'Open Maya’s field journal' }).click();
   await sheet.getByRole('button', { name: 'Start The last lantern' }).click();
@@ -216,7 +216,7 @@ for (const supperDelivered of [false, true]) {
       if (!localStorage.getItem('willowbrook-town-v1'))
         localStorage.setItem('willowbrook-town-v1', save);
     }, JSON.stringify(town));
-    await page.goto('/');
+    await page.goto('/town');
     const map = page.getByRole('region', { name: 'Riverbend interactive map' });
     const bea = map.getByRole('button', {
       name: 'Meet Bea · Bring a loaf to Bea',

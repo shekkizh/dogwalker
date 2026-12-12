@@ -13,7 +13,7 @@ test('an interrupted first map load can be retried using only the keyboard', asy
   await page.route('**/town/riverbend.webp*', (route) =>
     failTerrain ? route.abort('failed') : route.continue(),
   );
-  await page.goto('/');
+  await page.goto('/town');
   const retry = page.getByRole('button', { name: /retry|try again/i });
   await expect(retry).toBeVisible();
   for (let presses = 0; presses < 40; presses++) {
@@ -46,7 +46,7 @@ test('a failed district image retains the old map and retries without another pu
   await page.route('**/town/windmill-valley.webp*', (route) =>
     allowTerrain ? route.continue() : route.abort('failed'),
   );
-  await page.goto('/');
+  await page.goto('/town');
   const nav = await openTownTools(page);
   const panel = page.getByRole('dialog');
   await nav.getByRole('button', { name: 'Village board', exact: true }).click();
@@ -131,7 +131,7 @@ test.describe('constrained mobile production measurements', () => {
       }
       requestAnimationFrame(checkReady);
     });
-    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await page.goto('/town', { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(
       () => performance.getEntriesByName('critic-town-ready').length > 0,
     );

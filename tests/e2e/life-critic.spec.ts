@@ -27,7 +27,7 @@ test('a gathering worker keeps their journey when the bakery finishes', async ({
   await page.addInitScript((save) => {
     localStorage.setItem('willowbrook-town-v1', save);
   }, JSON.stringify(town));
-  await page.goto('/');
+  await page.goto('/town');
   const baker = page.locator('[data-actor="baker"]');
   const gardener = page.locator('[data-actor="gardener"]');
   await expect(baker).toHaveCount(1);
@@ -56,7 +56,7 @@ test('Riverbend residents and wildlife outgrow the original repeating trips', as
     (save) => localStorage.setItem('willowbrook-town-v1', save),
     JSON.stringify(town),
   );
-  await page.goto('/');
+  await page.goto('/town');
   await expect(
     page.getByRole('button', { name: 'Town settings' }),
   ).toBeEnabled();
@@ -172,7 +172,7 @@ test('a busy harbor assigns the bakery and guild to distinct workers', async ({
     (save) => localStorage.setItem('willowbrook-town-v1', save),
     JSON.stringify(batch.town),
   );
-  await page.goto('/');
+  await page.goto('/town');
   const baker = page.locator('[data-actor="baker"]');
   const gardener = page.locator('[data-actor="gardener"]');
   await expect(baker).toHaveCount(1);

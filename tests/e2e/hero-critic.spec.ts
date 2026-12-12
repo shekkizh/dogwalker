@@ -18,7 +18,7 @@ test('a real trip and visible work at the wheat field precede the saved reward',
   page,
 }, info) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await page.goto('/');
+  await page.goto('/town');
   const maya = page.locator('.wb-hero[data-actor="maya"]');
   const field = page.getByRole('button', {
     name: /Wheat field, plot 1, Ready to collect/,
@@ -131,7 +131,7 @@ test('Maya waits for the player and canceling a walk to work leaves the crop ava
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await page.goto('/');
+  await page.goto('/town');
   const maya = page.locator('.wb-hero[data-actor="maya"]');
   const field = page.getByRole('button', {
     name: /Wheat field, plot 1, Ready to collect/,
@@ -165,7 +165,7 @@ test('Mochi can investigate a wrong lead and then find the keepsake on the villa
 }) => {
   await page.setViewportSize({ width: 320, height: 600 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await page.goto('/');
+  await page.goto('/town');
   const hero = page.locator('.wb-hero[data-actor="maya"]');
   await expect(hero).toHaveAttribute('data-phase', 'idle');
   const before = await ledger(page);

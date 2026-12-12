@@ -20,7 +20,7 @@ test('a confirmed local reset clears recovery and pending work in both tabs and 
   page,
   context,
 }) => {
-  await page.goto('/');
+  await page.goto('/town');
   await story(page).getByRole('button', { name: 'Harvest 3 wheat' }).click();
   await expect(
     story(page).getByRole('button', { name: 'Bring wheat to Bea' }),
@@ -44,7 +44,7 @@ test('a confirmed local reset clears recovery and pending work in both tabs and 
   ).toBeVisible();
 
   const second = await context.newPage();
-  await second.goto('/');
+  await second.goto('/town');
   const deliver = story(second).getByRole('button', {
     name: 'Bring wheat to Bea',
   });
@@ -122,10 +122,10 @@ test('a changed town needs a new confirmation and a failed write preserves its p
   page,
   context,
 }) => {
-  await page.goto('/');
+  await page.goto('/town');
   await reviewReset(page);
   const second = await context.newPage();
-  await second.goto('/');
+  await second.goto('/town');
   await story(second).getByRole('button', { name: 'Harvest 3 wheat' }).click();
   await expect(
     story(second).getByRole('button', { name: 'Bring wheat to Bea' }),
@@ -175,10 +175,10 @@ test('a stale harvest cannot replace progress made after a reset without Web Loc
   await context.addInitScript(() => {
     Object.defineProperty(navigator, 'locks', { value: undefined });
   });
-  await page.goto('/');
+  await page.goto('/town');
   await reviewReset(page);
   const worker = await context.newPage();
-  await worker.goto('/');
+  await worker.goto('/town');
   await worker.evaluate((key) => {
     const set = Object.getOwnPropertyDescriptor(Storage.prototype, 'setItem')!
       .value as Storage['setItem'];
@@ -235,7 +235,9 @@ test('a stale harvest cannot replace progress made after a reset without Web Loc
       story(tab).getByRole('button', { name: 'Join Bea for supper' });
     await expect(invitation(page)).toBeVisible();
     await release();
-    // The old tab must first leave its suspended JavaScript stack.
+    // The stale write triggers its own reload when it notices the reset.
+    // Wait for that navigation before testing a second, manual reload.
+    await expect(invitation(worker)).toBeEnabled({ timeout: 10000 });
     await worker.reload();
     await page.reload();
     await expect(invitation(page)).toBeEnabled();

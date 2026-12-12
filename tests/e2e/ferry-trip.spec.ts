@@ -5,7 +5,7 @@ test('a board delivery saves Iona’s passage for another day and her chart for 
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
+  await page.goto('/town');
   const sheet = page.getByRole('dialog');
   await page.getByRole('button', { name: /Bakery, plot 3/ }).click();
   await sheet.getByRole('button', { name: 'Make bread' }).click();
@@ -94,7 +94,7 @@ test('on a 320px map, trading bread for apples leads straight onto the ferry and
   }, JSON.stringify(harvest.town));
   await page.setViewportSize({ width: 320, height: 600 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
+  await page.goto('/town');
   await page.getByRole('button', { name: 'Hide story', exact: true }).click();
   const iona = page.getByRole('button', {
     name: 'Meet Iona · Bread for the ferry',
@@ -143,7 +143,7 @@ test('a shift started in another tab interrupts the trip while the finished char
     if (!localStorage.getItem('willowbrook-town-v1'))
       localStorage.setItem('willowbrook-town-v1', raw);
   }, JSON.stringify(handoff.town));
-  await page.goto('/');
+  await page.goto('/town');
   const openJournal = page.getByRole('button', {
     name: 'Open Maya’s field journal',
   });
@@ -160,7 +160,7 @@ test('a shift started in another tab interrupts the trip while the finished char
 
   const scheduler = await context.newPage();
   await scheduler.emulateMedia({ reducedMotion: 'reduce' });
-  await scheduler.goto('/');
+  await scheduler.goto('/town');
   await scheduler
     .getByRole('button', { name: 'Village board', exact: true })
     .click();
@@ -223,7 +223,7 @@ test('an older pending ferry order buys a return passage to Maya’s charted moo
       localStorage.setItem('willowbrook-town-v1', raw);
   }, JSON.stringify(town));
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
+  await page.goto('/town');
   await page
     .getByRole('button', { name: 'Meet Iona · Bread for the ferry' })
     .click();

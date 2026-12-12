@@ -19,10 +19,10 @@ test('a harvest ordered in a suspended tab cannot collect a replacement batch al
   const winning = await context.newPage();
   const ripeField = (page: Page) =>
     page.getByRole('button', { name: 'Wheat field, plot 1, Ready to collect' });
-  await waiting.goto('/');
+  await waiting.goto('/town');
   await expect(ripeField(waiting)).toBeEnabled();
   await openTownTools(waiting);
-  await winning.goto('/');
+  await winning.goto('/town');
   await expect(ripeField(winning)).toBeEnabled();
   await openTownTools(winning);
   const initial: Town = await waiting.evaluate(() =>

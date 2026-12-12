@@ -7,7 +7,7 @@ test('residents speak on request and yield to the next speaker', async ({
   page.on('request', (request) => {
     if (request.url().includes('/town/voices/')) recordings.push(request.url());
   });
-  await page.goto('/');
+  await page.goto('/town');
   const opening = page.getByRole('complementary', {
     name: 'Village green story',
   });

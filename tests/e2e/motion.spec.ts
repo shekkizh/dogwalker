@@ -16,7 +16,7 @@ for (const { viewport, originalCell } of [
     await page.addInitScript(() => {
       localStorage.setItem('willowbrook-maya:0:0:0', JSON.stringify([40, 80]));
     });
-    await page.goto('/');
+    await page.goto('/town');
     await expect(page.locator('.resident-tea-guest')).toBeAttached();
     const maya = page.locator('.wb-hero-frame img');
     const terrainWidth = () =>
@@ -65,7 +65,7 @@ test('Maya waits for direction, walks with six registered steps, then works at t
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await page.goto('/');
+  await page.goto('/town');
   const maya = page.locator('.wb-hero[data-actor="maya"]');
   await expect(maya).toHaveCount(1);
   await expect(maya).toHaveAttribute('data-phase', 'idle');
@@ -149,7 +149,7 @@ test('a hidden town pauses Maya mid-journey and resumes the same harvest exactly
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await page.goto('/');
+  await page.goto('/town');
   const maya = page.locator('.wb-hero[data-actor="maya"]');
   await expect(maya).toHaveAttribute('data-phase', 'idle');
   const harvests = () =>
@@ -197,7 +197,7 @@ test('a missing scent sprite keeps Maya visible and retries the correct artwork 
 }) => {
   const strip = '**/town/life/maya-sniff.webp';
   await page.route(strip, (route) => route.abort('failed'));
-  await page.goto('/');
+  await page.goto('/town');
   await page.getByRole('button', { name: 'Open Maya’s field journal' }).click();
   await page
     .getByRole('dialog')

@@ -4,7 +4,7 @@ test('a small tablet can reach the district and camera controls with Notices in 
   page,
 }) => {
   await page.setViewportSize({ width: 700, height: 650 });
-  await page.goto('/');
+  await page.goto('/town');
   await page.getByRole('button', { name: 'Town tools', exact: true }).click();
   const dock = await page
     .getByRole('navigation', { name: 'Town tools' })
@@ -26,7 +26,7 @@ test('Maya can leave a shift to help on the farm, and the withdrawn request stay
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
+  await page.goto('/town');
   const board = page.getByRole('button', {
     name: 'Village board',
     exact: true,
@@ -66,7 +66,7 @@ test('a new walker can take a dated village request and resume the same shift', 
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/');
+  await page.goto('/town');
   const noticeboard = page.getByRole('button', {
     name: 'Village board',
     exact: true,
@@ -145,7 +145,7 @@ test('the first hire can take a second request alongside Maya and both return af
     if (!localStorage.getItem('willowbrook-town-v1'))
       localStorage.setItem('willowbrook-town-v1', raw);
   }, JSON.stringify(town));
-  await page.goto('/');
+  await page.goto('/town');
   const open = page.getByRole('button', {
     name: 'Village board',
     exact: true,
@@ -208,7 +208,7 @@ test('Maya can sign a town priority, open the next day and return to the signed 
   }, JSON.stringify(town));
   await page.setViewportSize({ width: 320, height: 568 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
+  await page.goto('/town');
   const open = page.getByRole('button', {
     name: 'Village board',
     exact: true,

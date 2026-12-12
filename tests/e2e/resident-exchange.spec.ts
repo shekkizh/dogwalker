@@ -28,7 +28,7 @@ test.describe('the shared station stop on a landscape phone', () => {
         localStorage.setItem('willowbrook-town-v1', raw);
     }, JSON.stringify(town));
     for (const { resident } of town.orders) {
-      await page.goto('/');
+      await page.goto('/town');
       const contact = page.getByRole('button', {
         name: new RegExp('^Meet ' + resident + ' ·'),
       });
@@ -62,7 +62,7 @@ for (const viewport of [
   }) => {
     await page.setViewportSize(viewport);
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.goto('/');
+    await page.goto('/town');
     const ravi = page.getByRole('button', {
       name: 'Meet Ravi · Orchard picnic',
     });

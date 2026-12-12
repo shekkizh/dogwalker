@@ -31,7 +31,7 @@ test('cloud restore previews both towns, leaves a recoverable copy and checks be
     version++;
     return route.fulfill({ json: { backup: backup() } });
   });
-  await page.goto('/');
+  await page.goto('/town');
   await page.getByRole('button', { name: 'Town settings' }).click();
   const panel = page.getByRole('region', { name: 'Player account' });
   await expect(panel.getByText(player.email)).toBeVisible();
@@ -62,7 +62,7 @@ test('the phone account shortcut puts the signed-out form on screen and returns 
   await page.route('**/api/player', (route) =>
     route.fulfill({ json: { available: true, player: null } }),
   );
-  await page.goto('/');
+  await page.goto('/town');
   const entry = page.getByRole('button', {
     name: 'Player account',
     exact: true,

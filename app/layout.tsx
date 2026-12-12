@@ -2,9 +2,9 @@ import type { Metadata } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Willowbrook · A village with a story',
+  title: 'Willowbrook · The Last Ferry',
   description:
-    'Walk with Maya and Mochi through Willowbrook. Meet the neighbors, hear their stories, and decide what each village green becomes.',
+    'Join Maya and Mochi on a four-chapter adventure. Trace the night ferry’s secret route, solve Gran’s puzzles and save her boat.',
   icons: { icon: '/town/ui/crest.webp' },
 };
 
